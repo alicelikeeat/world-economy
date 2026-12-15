@@ -105,10 +105,10 @@ struct RoutesSheet: View {
     private func routeCard(_ e: GameEngine, _ r: RouteState) -> some View {
         let g = e.cfg.good(r.goodID)
         let est = e.estimate(for: r)
-        let tint: Color = r.smuggling ? GameColor.purple : (r.mode == .air ? GameColor.amber : GameColor.mint)
+        let tint: Color = r.smuggling ? GameColor.purple : GameColor.mode(r.mode)
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 8) {
-                Image(systemName: r.mode == .air ? "airplane" : "ferry.fill").glassText(tint)
+                Image(systemName: r.mode.symbol).glassText(tint)
                     .frame(width: 32, height: 32).gameGlass(Circle(), tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
                     Text("\(e.name(r.origin)) → \(e.name(r.dest))").font(.headline).glassText()
@@ -215,7 +215,8 @@ struct NewRouteSheet: View {
 
     private func fixMode() {
         guard let d = dest else { return }
-        if game.world.country(d)?.port == nil || game.world.country(origin)?.port == nil { mode = .air }
+        if mode == .sea && (game.world.country(d)?.port == nil || game.world.country(origin)?.port == nil) { mode = .air }
+        if mode == .land, let e = game.engine, e.landPath(from: origin, to: d) == nil { mode = .air }
     }
 
     private func submit() async {
@@ -303,8 +304,9 @@ struct NewRouteSheet: View {
         return e.world.countries.compactMap { c -> DestOption? in
             if c.id == origin { return nil }
             if !q.isEmpty && !c.name.contains(q) && !c.nameEn.localizedCaseInsensitiveContains(q) { return nil }
-            let m: TransportMode = (mode == .sea && c.port != nil && o.port != nil) ? .sea : .air
-            let km = m == .sea ? Geo.distanceKm(o.port!.point, c.port!.point) * 1.3 : Geo.distanceKm(o.airport, c.airport)
+            var m: TransportMode = mode
+            if m == .sea && (c.port == nil || o.port == nil) { m = .air }
+            guard let km = e.roughKm(origin: origin, dest: c.id, mode: m) else { return nil }   // 陆运只列陆路相通的国家
             let est = e.estimate(origin: origin, dest: c.id, mode: m, good: g, smuggling: smuggling, lengthKm: km)
             return DestOption(country: c, perDay: est.perDay)
         }
@@ -313,6 +315,7 @@ struct NewRouteSheet: View {
 
     private func modeGoodCard(_ e: GameEngine) -> some View {
         let noPort = dest.map { e.def($0)?.port == nil } == true || e.def(origin)?.port == nil
+        let noLand = dest.map { e.landPath(from: origin, to: $0) == nil } == true || (e.def(origin)?.neighbors.isEmpty ?? true)
         return VStack(alignment: .leading, spacing: 10) {
             label("运输方式")
             HStack(spacing: 8) {
@@ -320,6 +323,8 @@ struct NewRouteSheet: View {
                     .opacity(noPort ? 0.4 : 1)
                 chip("✈️ 空运  快、量小、贵", selected: mode == .air, tint: GameColor.amber) { mode = .air }
             }
+            chip("🚛 陆运  沿陆地走，便宜，过境有关卡", selected: mode == .land, tint: GameColor.sky) { if !noLand { mode = .land } }
+                .opacity(noLand ? 0.4 : 1)
             label("货物")
             ForEach(e.cfg.playableGoods) { g in
                 let unlocked = e.state.unlockedGoods.contains(g.id)
@@ -375,12 +380,17 @@ struct NewRouteSheet: View {
         let o = e.def(origin), dd = e.def(d)
         let km: Double = {
             guard let o, let dd else { return 5000 }
-            if mode == .sea, let op = o.port, let dp = dd.port { return Geo.distanceKm(op.point, dp.point) * 1.3 }
+            if let k = e.roughKm(origin: origin, dest: d, mode: mode) { return k }
             return Geo.distanceKm(o.airport, dd.airport)
         }()
-        let est = e.estimate(origin: origin, dest: d, mode: mode, good: g, smuggling: smuggling, lengthKm: km)
+        let transit = mode == .land ? (e.landPath(from: origin, to: d) ?? []) : []
+        let est = e.estimate(origin: origin, dest: d, mode: mode, good: g, smuggling: smuggling, lengthKm: km, transit: transit)
         return VStack(alignment: .leading, spacing: 8) {
-            label("预计（海运距离按估算，开通后按真实航道计算）")
+            label(mode == .land ? "预计（陆运沿边境走，每过一国多一道关卡）" : "预计（海运距离按估算，开通后按真实航道计算）")
+            if mode == .land {
+                Label(transit.isEmpty ? "两国直接接壤，不用过境" : "途经 \(transit.map(e.name).joined(separator: " → "))，过境 \(transit.count) 次",
+                      systemImage: "road.lanes").font(.caption).glassText(GameColor.sky)
+            }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
                 GridRow { kv("每趟收入", Money.format(est.revenue)); kv("每趟运费", Money.format(est.tripCost)) }
                 GridRow { kv(smuggling ? "被查扣概率" : "关税", smuggling ? "\(Int(est.seizure * 100))%" : "\(Int(est.tariffRate * 100))%"); kv("往返", "\(Int(est.roundTripDays.rounded())) 天") }

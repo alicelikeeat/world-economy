@@ -1,0 +1,576 @@
+import SwiftUI
+import MapKit
+import UIKit
+import Network
+
+// MARK: - 苹果地图 3D 卫星地球
+// 用 MapKit 的真实卫星影像和立体地形做游戏地图：缩远是一颗地球，放大能看到港口和城市。
+// 航线、船、飞机、安全屋、灯塔和包围圈都画在上面，标记用玻璃质感。
+// 没有网络时自动退回离线的 SceneKit 地球（GameMapView 负责切换）。
+
+/// 网络状态：没网就用离线地球
+@MainActor
+final class NetworkStatus: ObservableObject {
+    static let shared = NetworkStatus()
+    @Published private(set) var online = true
+    private let monitor = NWPathMonitor()
+
+    private init() {
+        monitor.pathUpdateHandler = { path in
+            let ok = path.status == .satisfied
+            Task { @MainActor in NetworkStatus.shared.online = ok }
+        }
+        monitor.start(queue: DispatchQueue(label: "darkcurrent.network"))
+    }
+}
+
+/// 游戏地图：默认苹果卫星图，没网或者玩家选了离线时用 SceneKit 地球
+struct GameMapView: View {
+    @ObservedObject var controller: GameController
+    @ObservedObject private var net = NetworkStatus.shared
+    @AppStorage(GameMapView.modeKey) private var mode = "apple"
+
+    static let modeKey = "darkcurrent.mapMode"
+
+    var body: some View {
+        if mode == "apple" && net.online {
+            SatelliteMapView(controller: controller)
+        } else {
+            GlobeView(controller: controller)
+        }
+    }
+}
+
+struct SatelliteMapView: UIViewRepresentable {
+    @ObservedObject var controller: GameController
+
+    func makeCoordinator() -> SatelliteMapCoordinator { SatelliteMapCoordinator(controller: controller) }
+
+    func makeUIView(context: Context) -> MKMapView {
+        let v = MKMapView(frame: .zero)
+        let cfg = MKImageryMapConfiguration(elevationStyle: .realistic)
+        v.preferredConfiguration = cfg
+        v.showsCompass = false
+        v.showsScale = false
+        v.isPitchEnabled = true
+        v.isRotateEnabled = true
+        v.pointOfInterestFilter = .excludingAll
+        v.backgroundColor = .black
+        v.delegate = context.coordinator
+        v.register(GlassMarkerView.self, forAnnotationViewWithReuseIdentifier: GlassMarkerView.reuseID)
+        context.coordinator.attach(v)
+        return v
+    }
+
+    func updateUIView(_ v: MKMapView, context: Context) {
+        context.coordinator.sync()
+    }
+
+    static func dismantleUIView(_ v: MKMapView, coordinator: SatelliteMapCoordinator) {
+        coordinator.detach()
+    }
+}
+
+// MARK: - 标注
+
+final class GameAnnotation: NSObject, MKAnnotation {
+    enum Kind: Equatable {
+        case country(String)
+        case vehicle(routeID: Int)
+        case bubble(Int)
+        case safehouse(String)
+        case beacon
+        case hq
+    }
+
+    let kind: Kind
+    @objc dynamic var coordinate: CLLocationCoordinate2D
+    var symbol: String
+    var tint: UIColor
+    var label: String?
+    var progress: Double?      // 国家标记外圈：渗透率
+    var size: CGFloat
+
+    init(kind: Kind, coordinate: CLLocationCoordinate2D, symbol: String, tint: UIColor, label: String? = nil, progress: Double? = nil, size: CGFloat = 30) {
+        self.kind = kind
+        self.coordinate = coordinate
+        self.symbol = symbol
+        self.tint = tint
+        self.label = label
+        self.progress = progress
+        self.size = size
+    }
+}
+
+final class RouteOverlay: MKPolyline {
+    var routeID = 0
+    var color: UIColor = .white
+    var dashed = false
+    var glow = false
+}
+
+final class HuntRingOverlay: MKCircle {}
+
+// MARK: - 玻璃标记
+
+final class GlassMarkerView: MKAnnotationView {
+    static let reuseID = "glass"
+
+    private let glass = UIVisualEffectView(effect: nil)
+    private let icon = UIImageView()
+    private let text = UILabel()
+    private let ring = CAShapeLayer()
+    private let ringTrack = CAShapeLayer()
+    private var pulsing = false
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        collisionMode = .circle
+        backgroundColor = .clear
+        glass.clipsToBounds = true
+        addSubview(glass)
+        icon.contentMode = .scaleAspectFit
+        addSubview(icon)
+        text.font = .systemFont(ofSize: 10, weight: .bold)
+        text.textColor = .white
+        text.textAlignment = .center
+        text.layer.shadowColor = UIColor.black.cgColor
+        text.layer.shadowOpacity = 0.7
+        text.layer.shadowRadius = 2
+        text.layer.shadowOffset = .zero
+        addSubview(text)
+        ringTrack.fillColor = UIColor.clear.cgColor
+        ringTrack.strokeColor = UIColor.white.withAlphaComponent(0.18).cgColor
+        ringTrack.lineWidth = 2
+        layer.addSublayer(ringTrack)
+        ring.fillColor = UIColor.clear.cgColor
+        ring.lineWidth = 2.2
+        ring.lineCap = .round
+        layer.addSublayer(ring)
+        layer.shadowColor = UIColor.black.cgColor
+        layer.shadowOpacity = 0.35
+        layer.shadowRadius = 5
+        layer.shadowOffset = CGSize(width: 0, height: 2)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var annotation: MKAnnotation? {
+        didSet { configure() }
+    }
+
+    func configure() {
+        guard let a = annotation as? GameAnnotation else { return }
+        let d = a.size
+        let hasLabel = a.label != nil
+        let w = hasLabel ? max(d, CGFloat((a.label?.count ?? 0)) * 7 + d * 0.9) : d
+        frame = CGRect(x: 0, y: 0, width: w, height: d)
+        glass.frame = bounds
+        glass.layer.cornerRadius = d / 2
+        glass.layer.cornerCurve = .continuous
+        glass.effect = Self.glassEffect(tint: a.tint)
+        glass.layer.borderWidth = 0.8
+        glass.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+
+        let cfg = UIImage.SymbolConfiguration(pointSize: d * 0.42, weight: .bold)
+        icon.image = UIImage(systemName: a.symbol, withConfiguration: cfg)?.withTintColor(a.tint, renderingMode: .alwaysOriginal)
+        let iconSide = d * 0.56
+        icon.frame = CGRect(x: (d - iconSide) / 2, y: (d - iconSide) / 2, width: iconSide, height: iconSide)
+        if hasLabel {
+            text.isHidden = false
+            text.text = a.label
+            text.frame = CGRect(x: d * 0.78, y: 0, width: w - d * 0.9, height: d)
+            text.textAlignment = .left
+        } else {
+            text.isHidden = true
+        }
+
+        if let p = a.progress {
+            let r = d / 2 + 2.5
+            let c = CGPoint(x: d / 2, y: d / 2)
+            let full = UIBezierPath(arcCenter: c, radius: r, startAngle: -.pi / 2, endAngle: .pi * 1.5, clockwise: true)
+            ringTrack.path = full.cgPath
+            ring.path = full.cgPath
+            ring.strokeColor = a.tint.cgColor
+            ring.strokeEnd = CGFloat(max(0.02, min(1, p)))
+            ring.isHidden = false
+            ringTrack.isHidden = false
+        } else {
+            ring.isHidden = true
+            ringTrack.isHidden = true
+        }
+        centerOffset = .zero
+        displayPriority = priority(a.kind)
+        zPriority = MKAnnotationViewZPriority(rawValue: zValue(a.kind))
+        setPulse(a.kind == .beacon)
+    }
+
+    private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
+        switch k {
+        case .beacon, .hq, .vehicle, .bubble: return .required
+        case .safehouse: return .defaultHigh
+        case .country: return .defaultLow
+        }
+    }
+
+    private func zValue(_ k: GameAnnotation.Kind) -> Float {
+        switch k {
+        case .beacon: return 1000
+        case .bubble: return 900
+        case .vehicle: return 800
+        case .hq: return 700
+        case .safehouse: return 600
+        case .country: return 100
+        }
+    }
+
+    private func setPulse(_ on: Bool) {
+        guard on != pulsing else { return }
+        pulsing = on
+        layer.removeAnimation(forKey: "pulse")
+        if on {
+            let a = CABasicAnimation(keyPath: "transform.scale")
+            a.fromValue = 0.94
+            a.toValue = 1.12
+            a.duration = 0.8
+            a.autoreverses = true
+            a.repeatCount = .infinity
+            a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            layer.add(a, forKey: "pulse")
+        }
+    }
+
+    static func glassEffect(tint: UIColor) -> UIVisualEffect {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            let g = UIGlassEffect()
+            g.tintColor = tint.withAlphaComponent(0.28)
+            g.isInteractive = true
+            return g
+        }
+        #endif
+        return UIBlurEffect(style: .systemUltraThinMaterialDark)
+    }
+}
+
+// MARK: - 协调器
+
+@MainActor
+final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
+    weak var controller: GameController?
+    private weak var map: MKMapView?
+    private var link: CADisplayLink?
+
+    private var lastStructure = -1
+    private var lastSelected: String?
+    private var countryMarks: [String: GameAnnotation] = [:]
+    private var vehicles: [Int: GameAnnotation] = [:]
+    private var bubbles: [Int: GameAnnotation] = [:]
+    private var agentMarks: [GameAnnotation] = []
+    private var routeOverlays: [Int: (sig: String, overlays: [RouteOverlay])] = [:]
+    private var routeGeo: [Int: (points: [GeoPoint], cumulative: [Double])] = [:]
+    private var ring: HuntRingOverlay?
+    private var ringSig = ""
+    private var placedCamera = false
+
+    init(controller: GameController) {
+        self.controller = controller
+        super.init()
+    }
+
+    func attach(_ v: MKMapView) {
+        map = v
+        let tap = UITapGestureRecognizer(target: self, action: #selector(onTap(_:)))
+        tap.cancelsTouchesInView = false
+        v.addGestureRecognizer(tap)
+        let l = CADisplayLink(target: SatelliteLinkProxy(self), selector: #selector(SatelliteLinkProxy.tick(_:)))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
+        l.add(to: .main, forMode: .common)
+        link = l
+        sync()
+    }
+
+    func detach() {
+        link?.invalidate()
+        link = nil
+    }
+
+    // MARK: 相机
+
+    private func placeCamera(_ e: GameEngine) {
+        guard let v = map, !placedCamera, let hq = e.world.country(e.state.hq) else { return }
+        placedCamera = true
+        let cam = MKMapCamera(lookingAtCenter: hq.labelPoint.coordinate, fromDistance: 16_000_000, pitch: 0, heading: 0)
+        v.setCamera(cam, animated: false)
+    }
+
+    private func focus(on p: GeoPoint) {
+        guard let v = map else { return }
+        let dist = min(v.camera.centerCoordinateDistance, 9_000_000)
+        let cam = MKMapCamera(lookingAtCenter: p.coordinate, fromDistance: max(1_800_000, dist), pitch: v.camera.pitch, heading: v.camera.heading)
+        v.setCamera(cam, animated: true)
+    }
+
+    // MARK: 点击
+
+    @objc private func onTap(_ g: UITapGestureRecognizer) {
+        guard let v = map, let c = controller else { return }
+        let pt = g.location(in: v)
+        // 点在标记上的交给 didSelect
+        if v.hitTest(pt, with: nil) is GlassMarkerView { return }
+        let coord = v.convert(pt, toCoordinateFrom: v)
+        let geo = GeoPoint(lat: coord.latitude, lon: coord.longitude)
+        let country = c.world.countryAt(geo)?.id
+        c.selectedCountry = (country == c.selectedCountry) ? nil : country
+    }
+
+    func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
+        mapView.deselectAnnotation(annotation, animated: false)
+        guard let a = annotation as? GameAnnotation, let c = controller, let e = c.engine else { return }
+        switch a.kind {
+        case .bubble(let id):
+            c.collect(bubble: id)
+        case .country(let id), .safehouse(let id):
+            c.selectedCountry = (c.selectedCountry == id) ? nil : id
+        case .hq:
+            c.selectedCountry = e.state.hq
+        case .beacon:
+            c.selectedCountry = e.state.agent.location
+        case .vehicle(let rid):
+            if let r = e.state.routes.first(where: { $0.id == rid }) { c.selectedCountry = r.dest }
+        }
+    }
+
+    // MARK: 每帧
+
+    fileprivate func step() {
+        guard let c = controller, let e = c.engine, !c.suspended else { return }
+        moveVehicles(e)
+    }
+
+    func sync() {
+        guard let c = controller else { return }
+        link?.isPaused = c.suspended
+        guard let e = c.engine else { return }
+        placeCamera(e)
+        if c.structureVersion != lastStructure || c.selectedCountry != lastSelected {
+            if c.selectedCountry != lastSelected, let sel = c.selectedCountry, let d = c.world.country(sel) {
+                focus(on: d.labelPoint)
+            }
+            lastStructure = c.structureVersion
+            lastSelected = c.selectedCountry
+            rebuild(e, selected: c.selectedCountry)
+        }
+    }
+
+    private func rebuild(_ e: GameEngine, selected: String?) {
+        guard let v = map else { return }
+
+        // 航线
+        let ids = Set(e.state.routes.map(\.id))
+        for (id, entry) in routeOverlays where !ids.contains(id) {
+            v.removeOverlays(entry.overlays)
+            routeOverlays[id] = nil
+            routeGeo[id] = nil
+            if let a = vehicles[id] { v.removeAnnotation(a); vehicles[id] = nil }
+        }
+        for r in e.state.routes {
+            let sig = "\(r.path.count)-\(r.path.first?.lat ?? 0)-\(r.path.last?.lon ?? 0)-\(r.lengthKm)-\(r.smuggling)"
+            if routeOverlays[r.id]?.sig == sig { continue }
+            if let old = routeOverlays[r.id] { v.removeOverlays(old.overlays) }
+            let color = GamePalette.color(for: r)
+            var ovs: [RouteOverlay] = []
+            for seg in Self.splitAtAntimeridian(r.path) where seg.count > 1 {
+                for glow in [true, false] {
+                    let o = RouteOverlay(coordinates: seg, count: seg.count)
+                    o.routeID = r.id
+                    o.color = color
+                    o.dashed = r.smuggling && !glow
+                    o.glow = glow
+                    ovs.append(o)
+                }
+            }
+            v.addOverlays(ovs, level: .aboveRoads)
+            routeOverlays[r.id] = (sig, ovs)
+            var cum: [Double] = [0]
+            for i in 1..<max(1, r.path.count) { cum.append(cum[i - 1] + Geo.distanceKm(r.path[i - 1], r.path[i])) }
+            routeGeo[r.id] = (r.path, cum)
+            if vehicles[r.id] == nil {
+                let a = GameAnnotation(kind: .vehicle(routeID: r.id), coordinate: (r.path.first ?? GeoPoint(lat: 0, lon: 0)).coordinate,
+                                       symbol: r.mode.symbol, tint: color, size: 24)
+                vehicles[r.id] = a
+                v.addAnnotation(a)
+            } else {
+                vehicles[r.id]?.tint = color
+                if let a = vehicles[r.id], let view = v.view(for: a) as? GlassMarkerView { view.configure() }
+            }
+        }
+
+        // 国家标记：已进入的国家显示渗透环，颜色随警觉变化
+        var want: [String: (Double, UIColor, String)] = [:]
+        for (i, cs) in e.state.countries.enumerated() where cs.penetration > 0.02 || e.world.countries[i].id == selected {
+            let d = e.world.countries[i]
+            guard d.id != e.state.hq else { continue }
+            let color = Self.alertColor(cs.alert)
+            let symbol = e.isBranch(d.id) ? "building.2.fill" : (cs.alert >= 60 ? "exclamationmark" : "shippingbox.fill")
+            want[d.id] = (cs.penetration, color, symbol)
+        }
+        for (id, a) in countryMarks where want[id] == nil { v.removeAnnotation(a); countryMarks[id] = nil }
+        for (id, w) in want {
+            guard let d = e.world.country(id) else { continue }
+            let label = id == selected ? "\(d.name) \(Int(w.0 * 100))%" : nil
+            if let a = countryMarks[id] {
+                let changed = a.tint != w.1 || a.symbol != w.2 || abs((a.progress ?? 0) - w.0) > 0.005 || a.label != label
+                if changed {
+                    a.tint = w.1; a.symbol = w.2; a.progress = w.0; a.label = label
+                    if let view = v.view(for: a) as? GlassMarkerView { view.configure() }
+                }
+            } else {
+                let a = GameAnnotation(kind: .country(id), coordinate: d.labelPoint.coordinate, symbol: w.2, tint: w.1,
+                                       label: label, progress: w.0, size: 26)
+                countryMarks[id] = a
+                v.addAnnotation(a)
+            }
+        }
+
+        // 机会气泡
+        let bids = Set(e.state.bubbles.map(\.id))
+        for (id, a) in bubbles where !bids.contains(id) { v.removeAnnotation(a); bubbles[id] = nil }
+        for b in e.state.bubbles where bubbles[b.id] == nil {
+            let a = GameAnnotation(kind: .bubble(b.id), coordinate: b.point.coordinate, symbol: b.reward > 1 ? "sparkles" : "sparkle",
+                                   tint: GamePalette.amber, size: 30)
+            bubbles[b.id] = a
+            v.addAnnotation(a)
+        }
+
+        // 总部、安全屋、灯塔
+        v.removeAnnotations(agentMarks)
+        agentMarks.removeAll()
+        if let hq = e.world.country(e.state.hq) {
+            let pen = e.cstate(hq.id)?.penetration ?? 0
+            agentMarks.append(GameAnnotation(kind: .hq, coordinate: hq.labelPoint.coordinate, symbol: "star.fill", tint: GamePalette.mint,
+                                             label: selected == hq.id ? "\(hq.name) 总部" : nil, progress: pen, size: 32))
+        }
+        for h in e.state.safehouses where h.country != e.state.agent.location {
+            guard let d = e.world.country(h.country) else { continue }
+            let p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4)
+            agentMarks.append(GameAnnotation(kind: .safehouse(h.country), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 26))
+        }
+        if let d = e.world.country(e.state.agent.location) {
+            let p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4)
+            agentMarks.append(GameAnnotation(kind: .beacon, coordinate: p.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
+        }
+        v.addAnnotations(agentMarks)
+
+        // 包围圈
+        let wantRing = e.state.agent.huntLevel >= 2 ? e.state.agent.huntCenter : nil
+        let sig = wantRing.map { "\(Int($0.lat * 10))-\(Int($0.lon * 10))-\(Int(e.state.agent.huntRadius / 20))" } ?? ""
+        if sig != ringSig {
+            ringSig = sig
+            if let r = ring { v.removeOverlay(r); ring = nil }
+            if let c = wantRing {
+                let r = HuntRingOverlay(center: c.coordinate, radius: max(80, e.state.agent.huntRadius) * 1000)
+                ring = r
+                v.addOverlay(r, level: .aboveLabels)
+            }
+        }
+    }
+
+    private func moveVehicles(_ e: GameEngine) {
+        for r in e.state.routes {
+            guard let a = vehicles[r.id], let g = routeGeo[r.id], let total = g.cumulative.last, total > 0, g.points.count > 1 else { continue }
+            let target = r.position * total
+            var lo = 0, hi = g.cumulative.count - 1
+            while lo < hi - 1 {
+                let mid = (lo + hi) / 2
+                if g.cumulative[mid] < target { lo = mid } else { hi = mid }
+            }
+            let seg = max(1e-6, g.cumulative[hi] - g.cumulative[lo])
+            let t = max(0, min(1, (target - g.cumulative[lo]) / seg))
+            let p0 = g.points[lo], p1 = g.points[hi]
+            var dlon = p1.lon - p0.lon
+            if dlon > 180 { dlon -= 360 } else if dlon < -180 { dlon += 360 }
+            var lon = p0.lon + dlon * t
+            if lon > 180 { lon -= 360 } else if lon < -180 { lon += 360 }
+            a.coordinate = CLLocationCoordinate2D(latitude: p0.lat + (p1.lat - p0.lat) * t, longitude: lon)
+        }
+    }
+
+    // MARK: 画线
+
+    func mapView(_ mapView: MKMapView, rendererFor overlay: MKOverlay) -> MKOverlayRenderer {
+        if let o = overlay as? RouteOverlay {
+            let r = MKPolylineRenderer(polyline: o)
+            r.lineCap = .round
+            r.lineJoin = .round
+            if o.glow {
+                r.strokeColor = o.color.withAlphaComponent(0.22)
+                r.lineWidth = 7
+            } else {
+                r.strokeColor = o.color.withAlphaComponent(0.9)
+                r.lineWidth = 2.2
+                if o.dashed { r.lineDashPattern = [6, 5] }
+            }
+            return r
+        }
+        if let c = overlay as? HuntRingOverlay {
+            let r = MKCircleRenderer(circle: c)
+            r.strokeColor = GamePalette.coral.withAlphaComponent(0.9)
+            r.fillColor = GamePalette.coral.withAlphaComponent(0.08)
+            r.lineWidth = 2
+            r.lineDashPattern = [8, 6]
+            return r
+        }
+        return MKOverlayRenderer(overlay: overlay)
+    }
+
+    func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        guard annotation is GameAnnotation else { return nil }
+        let v = mapView.dequeueReusableAnnotationView(withIdentifier: GlassMarkerView.reuseID, for: annotation)
+        (v as? GlassMarkerView)?.configure()
+        return v
+    }
+
+    // MARK: 工具
+
+    static func alertColor(_ alert: Double) -> UIColor {
+        if alert >= 60 { return GamePalette.coral }
+        if alert >= 30 { return GamePalette.amber }
+        return GamePalette.mint
+    }
+
+    /// 跨过 180° 经线的路径拆成几段，免得横穿整张地图
+    static func splitAtAntimeridian(_ pts: [GeoPoint]) -> [[CLLocationCoordinate2D]] {
+        var out: [[CLLocationCoordinate2D]] = []
+        var cur: [CLLocationCoordinate2D] = []
+        for (i, p) in pts.enumerated() {
+            if i > 0 {
+                let q = pts[i - 1]
+                if abs(p.lon - q.lon) > 180 {
+                    // 在经线处插一个点
+                    let east = q.lon > 0
+                    let qLon = q.lon, pLon = p.lon + (east ? 360 : -360)
+                    let edge = east ? 180.0 : -180.0
+                    let t = (edge - qLon) / (pLon - qLon)
+                    let lat = q.lat + (p.lat - q.lat) * t
+                    cur.append(CLLocationCoordinate2D(latitude: lat, longitude: edge))
+                    out.append(cur)
+                    cur = [CLLocationCoordinate2D(latitude: lat, longitude: -edge)]
+                }
+            }
+            cur.append(p.coordinate)
+        }
+        if !cur.isEmpty { out.append(cur) }
+        return out
+    }
+}
+
+private final class SatelliteLinkProxy: NSObject {
+    weak var target: SatelliteMapCoordinator?
+    init(_ t: SatelliteMapCoordinator) { target = t }
+    @MainActor @objc func tick(_ l: CADisplayLink) { target?.step() }
+}
+
+extension GeoPoint {
+    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+}

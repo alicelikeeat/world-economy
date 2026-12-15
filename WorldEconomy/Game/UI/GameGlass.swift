@@ -10,6 +10,15 @@ enum GameColor {
     static let amber = Color(red: 1.0, green: 0.82, blue: 0.40)
     static let coral = Color(red: 1.0, green: 0.42, blue: 0.36)
     static let purple = Color(red: 0.76, green: 0.61, blue: 1.0)
+    static let sky = Color(red: 0.45, green: 0.78, blue: 1.0)     // 陆运
+
+    static func mode(_ m: TransportMode) -> Color {
+        switch m {
+        case .sea: return mint
+        case .air: return amber
+        case .land: return sky
+        }
+    }
 
     static func alert(_ a: Double) -> Color { a >= 80 ? coral : a >= 40 ? amber : mint }
 }

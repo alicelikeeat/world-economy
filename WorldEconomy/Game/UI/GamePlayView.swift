@@ -27,11 +27,12 @@ struct GamePlayView: View {
     @State private var showMenu = false
     @State private var lastSpeed: Double = 1
     @Namespace private var glassNS
+    @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
 
     var body: some View {
         ZStack {
             StarfieldBackground()
-            GlobeView(controller: game)
+            GameMapView(controller: game)
                 .ignoresSafeArea()
             if let e = game.engine {
                 hud(e)
@@ -46,6 +47,9 @@ struct GamePlayView: View {
         .confirmationDialog("游戏菜单", isPresented: $showMenu, titleVisibility: .visible) {
             Button("保存并回到主菜单") { game.quitToMenu() }
             Button("怎么玩") { sheet = .howTo }
+            Button(mapMode == "apple" ? "地图：切换到离线地球" : "地图：切换到苹果 3D 卫星图") {
+                mapMode = mapMode == "apple" ? "globe" : "apple"
+            }
             Button("作弊") { sheet = .cheats }
             Button("继续", role: .cancel) {}
         }
@@ -323,6 +327,7 @@ struct CountryPanel: View {
     let engine: GameEngine
     let country: CountryDef
     let open: (GameSheet) -> Void
+    @State private var easing: Agency?
 
     var body: some View {
         let cs = engine.cstate(country.id) ?? CountryState()
@@ -369,6 +374,7 @@ struct CountryPanel: View {
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .gamePanel(16, tint: GameColor.coral.opacity(0.3))
             }
+            if cs.oversight != nil { oversightRow }
             HStack(spacing: 8) {
                 Button { open(.newRoute(origin: nil, dest: country.id)) } label: {
                     Label("运货到这里", systemImage: "arrow.down.forward.circle").font(.subheadline.weight(.semibold)).glassText()
@@ -391,6 +397,49 @@ struct CountryPanel: View {
         .padding(16)
         .frame(maxWidth: 520)
         .gamePanel(26)
+        .confirmationDialog(easing.map { "\(country.name)\($0.name)：\($0.easeLabel)" } ?? "", isPresented: Binding(get: { easing != nil }, set: { if !$0 { easing = nil } }), titleVisibility: .visible) {
+            if let a = easing {
+                Button("\(a.easeLabel)（影响力 \(engine.easeCost(country.id, a))\(a == .tax ? "，资金 \(Money.format(Double(engine.easeCost(country.id, a)) * 2))" : "")）") {
+                    let id = country.id
+                    game.mutate { _ = $0.ease(id, a) }
+                }
+            }
+        } message: {
+            if let a = easing {
+                Text("现在 \(engine.oversightLevel(country.id, a)) 级：\(a.effectText(engine.oversightLevel(country.id, a)))。降一级，30 天内不能再疏通这个国家。")
+            }
+        }
+    }
+
+    /// 当地警察、海关、税务、情报四个部门的监管力度，点一下可以疏通
+    private var oversightRow: some View {
+        let id = country.id
+        return HStack(spacing: 6) {
+            ForEach(Agency.allCases) { a in
+                let lv = engine.oversightLevel(id, a)
+                let c: Color = lv >= 4 ? GameColor.coral : lv >= 2 ? GameColor.amber : lv >= 1 ? GameColor.sky : .white.opacity(0.55)
+                Button {
+                    if let r = engine.canEase(id, a) { game.showToast("\(a.name) \(lv) 级：\(lv > 0 ? a.effectText(lv) : "还没盯上你")。\(lv > 0 ? r : "")") }
+                    else { easing = a }
+                } label: {
+                    VStack(spacing: 3) {
+                        HStack(spacing: 3) {
+                            Image(systemName: a.symbol).font(.system(size: 10, weight: .bold))
+                            Text(a.name).font(.caption2.weight(.semibold))
+                        }
+                        .glassText(c)
+                        HStack(spacing: 2) {
+                            ForEach(0..<5, id: \.self) { k in
+                                Capsule().fill(k < lv ? c : Color.white.opacity(0.18)).frame(width: 7, height: 3)
+                            }
+                        }
+                    }
+                    .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: lv >= 1 ? c.opacity(0.35) : nil, interactive: true)
+            }
+        }
     }
 
     /// 灯塔在这个国家能做的事：安全屋、转移、暗中资助

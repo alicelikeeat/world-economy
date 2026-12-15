@@ -9,9 +9,15 @@ enum GamePalette {
     static let amber = UIColor(red: 1.0, green: 0.82, blue: 0.40, alpha: 1)    // 预警和空运
     static let coral = UIColor(red: 1.0, green: 0.42, blue: 0.36, alpha: 1)    // 执法和危险
     static let purple = UIColor(red: 0.76, green: 0.61, blue: 1.0, alpha: 1)   // 走私
+    static let sky = UIColor(red: 0.45, green: 0.78, blue: 1.0, alpha: 1)      // 陆运
 
     static func color(for r: RouteState) -> UIColor {
-        r.smuggling ? purple : (r.mode == .air ? amber : mint)
+        if r.smuggling { return purple }
+        switch r.mode {
+        case .sea: return mint
+        case .air: return amber
+        case .land: return sky
+        }
     }
 }
 
@@ -105,7 +111,7 @@ enum RouteBuilder {
         let plane = SCNPlane(width: size, height: size)
         let m = SCNMaterial()
         m.lightingModel = .constant
-        m.diffuse.contents = GlobeTextures.symbol(r.mode == .air ? "airplane" : "ferry.fill", color: GamePalette.color(for: r))
+        m.diffuse.contents = GlobeTextures.symbol(r.mode.symbol, color: GamePalette.color(for: r))
         m.writesToDepthBuffer = false
         m.isDoubleSided = true
         plane.materials = [m]
