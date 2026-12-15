@@ -36,21 +36,7 @@ struct RootView: View {
     }
 
     private var tabs: some View {
-        TabView(selection: $router.tab) {
-            DashboardView()
-                .tabItem { Label("总览", systemImage: "globe.asia.australia") }.tag(0)
-            CountryListView()
-                .tabItem { Label("国家", systemImage: "flag") }.tag(1)
-            CompareView()
-                .tabItem { Label("对比", systemImage: "chart.xyaxis.line") }.tag(2)
-            AnalysisView()
-                .tabItem { Label("分析", systemImage: "function") }.tag(3)
-            LearnView()
-                .tabItem { Label("学堂", systemImage: "graduationcap") }.tag(4)
-            DarkCurrentTab()
-                .tabItem { Label("暗流", systemImage: "light.beacon.max") }.tag(AppRouter.gameTab)
-        }
-        .minimizingTabBar()
+        GlassTabContainer()
     }
 }
 
@@ -62,30 +48,22 @@ enum ShotScreen: String {
 /// 截图模式下直接打开某个页面
 struct ShotHost: View {
     let screen: ShotScreen
-    @State private var tab = 0
+    @EnvironmentObject private var router: AppRouter
 
     var body: some View {
         switch screen {
         case .dashboard, .countries, .compare, .analysis, .learn, .game:
-            TabView(selection: $tab) {
-                DashboardView().tabItem { Label("总览", systemImage: "globe.asia.australia") }.tag(0)
-                CountryListView().tabItem { Label("国家", systemImage: "flag") }.tag(1)
-                CompareView().tabItem { Label("对比", systemImage: "chart.xyaxis.line") }.tag(2)
-                AnalysisView().tabItem { Label("分析", systemImage: "function") }.tag(3)
-                LearnView().tabItem { Label("学堂", systemImage: "graduationcap") }.tag(4)
-                DarkCurrentTab().tabItem { Label("暗流", systemImage: "light.beacon.max") }.tag(5)
-            }
-            .minimizingTabBar()
-            .onAppear {
-                switch screen {
-                case .countries: tab = 1
-                case .compare: tab = 2
-                case .analysis: tab = 3
-                case .learn: tab = 4
-                case .game: tab = 5
-                default: tab = 0
+            GlassTabContainer()
+                .onAppear {
+                    switch screen {
+                    case .countries: router.tab = 1
+                    case .compare: router.tab = 2
+                    case .analysis: router.tab = 3
+                    case .learn: router.tab = 4
+                    case .game: router.tab = 5
+                    default: router.tab = 0
+                    }
                 }
-            }
         case .gameplay:
             DarkCurrentTab(autoDemo: true)
         case .agent:
@@ -111,5 +89,132 @@ struct ShotHost: View {
         case .concept: ConceptDetailView(concept: Concept.all[0])
         default: EmptyView()
         }
+    }
+}
+
+// MARK: - 自定义玻璃标签栏
+// iPhone 的系统标签栏最多放 5 个，第 6 个会被折进「More」。
+// 这里自己排 6 个页面，每个页面第一次打开后一直保留状态，底部是一条 Liquid Glass 标签栏。
+
+struct AppTab: Identifiable {
+    let id: Int
+    let title: String
+    let symbol: String
+
+    static let all: [AppTab] = [
+        AppTab(id: 0, title: "总览", symbol: "globe.asia.australia"),
+        AppTab(id: 1, title: "国家", symbol: "flag"),
+        AppTab(id: 2, title: "对比", symbol: "chart.xyaxis.line"),
+        AppTab(id: 3, title: "分析", symbol: "function"),
+        AppTab(id: 4, title: "学堂", symbol: "graduationcap"),
+        AppTab(id: AppRouter.gameTab, title: "暗流", symbol: "light.beacon.max")
+    ]
+}
+
+struct GlassTabContainer: View {
+    @EnvironmentObject private var router: AppRouter
+    @State private var visited: Set<Int> = []
+
+    private var showBar: Bool { !(router.tab == AppRouter.gameTab && router.hideBar) }
+
+    var body: some View {
+        ZStack {
+            ForEach(AppTab.all) { t in
+                if visited.contains(t.id) || router.tab == t.id {
+                    page(t.id)
+                        .opacity(router.tab == t.id ? 1 : 0)
+                        .allowsHitTesting(router.tab == t.id)
+                        .accessibilityHidden(router.tab != t.id)
+                        .zIndex(router.tab == t.id ? 1 : 0)
+                }
+            }
+        }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            if showBar {
+                GlassTabBar(selection: $router.tab)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+        }
+        .animation(.smooth(duration: 0.3), value: showBar)
+        .ignoresSafeArea(.keyboard, edges: .bottom)
+        .onAppear { visited.insert(router.tab) }
+        .onChange(of: router.tab) { _, t in visited.insert(t) }
+    }
+
+    @ViewBuilder private func page(_ id: Int) -> some View {
+        switch id {
+        case 0: DashboardView()
+        case 1: CountryListView()
+        case 2: CompareView()
+        case 3: AnalysisView()
+        case 4: LearnView()
+        default: DarkCurrentTab()
+        }
+    }
+}
+
+struct GlassTabBar: View {
+    @Binding var selection: Int
+    @Namespace private var ns
+
+    var body: some View {
+        bar
+            .padding(.horizontal, 14)
+            .padding(.bottom, 2)
+            .sensoryFeedback(.selection, trigger: selection)
+    }
+
+    @ViewBuilder private var bar: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: 12) { items }
+        } else {
+            items
+        }
+        #else
+        items
+        #endif
+    }
+
+    private var items: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.all) { t in
+                let on = selection == t.id
+                let tint: Color = t.id == AppRouter.gameTab ? GameColor.purple : .cyan
+                Button {
+                    withAnimation(.smooth(duration: 0.32)) { selection = t.id }
+                } label: {
+                    VStack(spacing: 2) {
+                        Image(systemName: t.symbol)
+                            .symbolVariant(on ? .fill : .none)
+                            .font(.system(size: 17, weight: on ? .semibold : .regular))
+                            .frame(height: 22)
+                        Text(t.title).font(.system(size: 10, weight: on ? .bold : .medium))
+                            .lineLimit(1)
+                    }
+                    .glassText(on ? tint : .white.opacity(0.72))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 7)
+                    .background {
+                        if on {
+                            Capsule()
+                                .fill(tint.opacity(0.16))
+                                .overlay(Capsule().strokeBorder(
+                                    LinearGradient(colors: [.white.opacity(0.55), tint.opacity(0.35), .white.opacity(0.08)],
+                                                   startPoint: .top, endPoint: .bottom), lineWidth: 0.8))
+                                .shadow(color: tint.opacity(0.35), radius: 8)
+                                .matchedGeometryEffect(id: "selected", in: ns)
+                        }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(t.title)
+                .accessibilityAddTraits(on ? .isSelected : [])
+            }
+        }
+        .padding(5)
+        .frame(maxWidth: 560)
+        .gameCapsule(interactive: true)
     }
 }

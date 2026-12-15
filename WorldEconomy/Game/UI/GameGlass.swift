@@ -203,6 +203,8 @@ final class AppDelegate: NSObject, UIApplicationDelegate {
 /// 在学堂之外切换到《暗流》标签
 final class AppRouter: ObservableObject {
     @Published var tab = 0
+    /// 进入对局后收起底部标签栏，让地球占满屏幕
+    @Published var hideBar = false
     static let gameTab = 5
 }
 

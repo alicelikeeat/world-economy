@@ -24,6 +24,7 @@ struct GamePlayView: View {
     @EnvironmentObject var store: DataStore
     @State private var sheet: GameSheet?
     @State private var showMenu = false
+    @State private var lastSpeed: Double = 1
     @Namespace private var glassNS
 
     var body: some View {
@@ -159,52 +160,68 @@ struct GamePlayView: View {
     }
 
     private func statsCapsule(_ e: GameEngine) -> some View {
-        HStack(spacing: 12) {
+        HStack(spacing: 10) {
             stat("资金", Money.format(e.state.cash), e.state.cash < 0 ? GameColor.coral : GameColor.mint)
             stat("影响力", "\(Int(e.state.influence))", GameColor.amber)
             stat("分部", "\(e.countriesAtTarget)/\(e.difficulty.targetCountries)", .white)
         }
-        .padding(.horizontal, 14).padding(.vertical, 8)
+        .padding(.horizontal, 12).padding(.vertical, 7)
+        .fixedSize()
         .gameCapsule()
         .gameGlassID("stats", in: glassNS)
     }
 
     private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
         VStack(alignment: .leading, spacing: 1) {
-            Text(label).font(.caption2).glassText(.white.opacity(0.75))
-            Text(value).font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit().glassText(color)
+            Text(label).font(.caption2).lineLimit(1).glassText(.white.opacity(0.75))
+            Text(value).font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit()
+                .lineLimit(1).fixedSize().glassText(color)
         }
     }
 
+    /// 紧凑的时间胶囊：天数、暂停/继续、倍速循环、菜单
     private func timeCapsule(_ e: GameEngine) -> some View {
-        HStack(spacing: 6) {
-            Text("第 \(e.state.dayInt) 天").font(.system(.footnote, design: .rounded).weight(.semibold)).monospacedDigit().glassText()
-                .padding(.leading, 10)
-            ForEach([0.0, 1, 2, 4], id: \.self) { s in
-                Button {
-                    game.speed = s
-                } label: {
-                    Group {
-                        if s == 0 { Image(systemName: "pause.fill") } else { Text("×\(Int(s))") }
-                    }
-                    .font(.caption.weight(.bold))
-                    .frame(width: 30, height: 28)
-                    .glassText(game.speed == s ? GameColor.mint : .white.opacity(0.7))
-                    .background {
-                        if game.speed == s { Capsule().fill(GameColor.mint.opacity(0.18)).overlay(Capsule().strokeBorder(GameColor.mint.opacity(0.5), lineWidth: 0.7)) }
-                    }
-                    .contentShape(Capsule())
-                }
-                .buttonStyle(.plain)
+        let paused = game.speed == 0
+        return HStack(spacing: 2) {
+            VStack(alignment: .leading, spacing: 1) {
+                Text("第").font(.caption2).glassText(.white.opacity(0.7))
+                Text("\(e.state.dayInt) 天").font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit()
+                    .lineLimit(1).fixedSize().glassText()
             }
+            .padding(.leading, 10).padding(.trailing, 4)
+            Button {
+                game.speed = paused ? max(1, lastSpeed) : 0
+            } label: {
+                Image(systemName: paused ? "play.fill" : "pause.fill")
+                    .font(.caption.weight(.bold))
+                    .frame(width: 30, height: 30)
+                    .glassText(paused ? GameColor.amber : .white.opacity(0.85))
+                    .background { if paused { Circle().fill(GameColor.amber.opacity(0.18)).overlay(Circle().strokeBorder(GameColor.amber.opacity(0.5), lineWidth: 0.7)) } }
+                    .contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+            Button {
+                let next: Double = lastSpeed >= 4 ? 1 : lastSpeed * 2
+                lastSpeed = next
+                game.speed = next
+            } label: {
+                Text("×\(Int(max(1, lastSpeed)))").font(.caption.weight(.heavy)).monospacedDigit()
+                    .frame(width: 34, height: 30)
+                    .glassText(paused ? .white.opacity(0.6) : GameColor.mint)
+                    .background { if !paused { Capsule().fill(GameColor.mint.opacity(0.16)).overlay(Capsule().strokeBorder(GameColor.mint.opacity(0.45), lineWidth: 0.7)) } }
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
             Button { showMenu = true } label: {
-                Image(systemName: "ellipsis").font(.caption.weight(.bold)).frame(width: 28, height: 28).glassText().contentShape(Circle())
+                Image(systemName: "ellipsis").font(.caption.weight(.bold)).frame(width: 30, height: 30).glassText().contentShape(Circle())
             }
             .buttonStyle(.plain)
         }
-        .padding(4)
+        .padding(3)
+        .fixedSize()
         .gameCapsule(interactive: true)
         .gameGlassID("time", in: glassNS)
+        .onChange(of: game.speed) { _, v in if v > 0 { lastSpeed = v } }
     }
 
     private func enforcementBar(_ e: GameEngine) -> some View {

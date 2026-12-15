@@ -128,7 +128,9 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         let om = SCNMaterial()
         om.lightingModel = .constant
         om.diffuse.contents = overlayMap.image(colors: [:], borders: true)
-        om.diffuse.magnificationFilter = .nearest
+        om.diffuse.magnificationFilter = .linear
+        om.diffuse.minificationFilter = .linear
+        om.diffuse.mipFilter = .linear
         om.writesToDepthBuffer = false
         om.isDoubleSided = false
         og.materials = [om]
@@ -273,6 +275,9 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
 
     func sync() {
         guard let c = controller else { return }
+        link?.isPaused = c.suspended
+        view?.rendersContinuously = !c.suspended
+        view?.isPlaying = !c.suspended
         guard let e = c.engine else {
             if lastStructure != -2 {
                 lastStructure = -2
@@ -307,17 +312,17 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
             var rgb = mint
             var a: Float = 0
             if pen > 0.001 {
-                a = 0.16 + 0.42 * min(1, pen / 0.6)
+                a = 0.12 + 0.26 * min(1, pen / 0.6)
                 if alert > 0.2 {
                     let k = min(1, (alert - 0.2) / 0.6)
                     rgb = k < 0.5 ? simd_mix(mint, amber, SIMD3(repeating: k * 2)) : simd_mix(amber, coral, SIMD3(repeating: (k - 0.5) * 2))
-                    a = max(a, 0.25 + 0.3 * k)
+                    a = max(a, 0.18 + 0.22 * k)
                 }
             } else if alert > 0.3 {
-                rgb = coral; a = 0.15 * alert
+                rgb = coral; a = 0.12 * alert
             }
-            if d.id == e.state.hq { rgb = mint; a = 0.7 }
-            if d.id == selected { rgb = simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.45)); a = max(a, 0.42) }
+            if d.id == e.state.hq { rgb = mint; a = 0.48 }
+            if d.id == selected { rgb = simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.25)); a = min(0.5, max(a + 0.1, 0.28)) }
             if a > 0 { colors[d.index] = SIMD4(rgb, a) }
         }
         overlay.geometry?.firstMaterial?.diffuse.contents = overlayMap.image(colors: colors, borders: true)

@@ -11,6 +11,8 @@ final class GameController: ObservableObject {
     @Published var speed: Double = 1           // 0 = 暂停
     @Published var selectedCountry: String?
     @Published var modalPause = false          // 打开面板时暂停
+    /// 切到别的标签时暂停时间和地球渲染
+    @Published var suspended = false
     @Published var toast: String?
     @Published private(set) var computingRoute = false
     @Published private(set) var ended = false
@@ -110,7 +112,7 @@ final class GameController: ObservableObject {
         let dt = min(0.1, t - lastTime)
         lastTime = t
         guard var e = engine else { return }
-        let running = speed > 0 && !modalPause && e.state.pending == nil && !e.state.outcome.isOver
+        let running = speed > 0 && !modalPause && !suspended && e.state.pending == nil && !e.state.outcome.isOver
         if running {
             let before = e.state.routes.count
             e.advance(dt * speed * Self.daysPerSecond)

@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DarkCurrentTab: View {
     @StateObject private var game = GameController()
+    @EnvironmentObject private var router: AppRouter
     @Environment(\.scenePhase) private var phase
     var autoDemo = false
     var demoSheet: GameSheet? = nil
@@ -13,7 +14,6 @@ struct DarkCurrentTab: View {
             Group {
                 if game.engine != nil {
                     GamePlayView(game: game)
-                        .toolbar(.hidden, for: .tabBar)
                         .toolbar(.hidden, for: .navigationBar)
                 } else {
                     GameMenuView(game: game)
@@ -23,7 +23,18 @@ struct DarkCurrentTab: View {
         }
         .environment(\.inDarkCurrent, true)
         .onChange(of: phase) { _, p in if p != .active { game.save() } }
-        .onAppear { if autoDemo && game.engine == nil { game.demo(sheet: demoSheet) } }
+        .onAppear {
+            if autoDemo && game.engine == nil { game.demo(sheet: demoSheet) }
+            game.suspended = !autoDemo && router.tab != AppRouter.gameTab
+        }
+        .onChange(of: game.engine != nil, initial: true) { _, inGame in
+            if !autoDemo { router.hideBar = inGame }
+        }
+        .onChange(of: router.tab) { _, t in
+            guard !autoDemo else { return }
+            game.suspended = t != AppRouter.gameTab
+            if t != AppRouter.gameTab { game.save() }
+        }
     }
 }
 
