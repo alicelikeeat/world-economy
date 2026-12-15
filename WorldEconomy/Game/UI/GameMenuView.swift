@@ -8,6 +8,7 @@ struct DarkCurrentTab: View {
     @Environment(\.scenePhase) private var phase
     var autoDemo = false
     var demoSheet: GameSheet? = nil
+    var demoMode: String? = nil
 
     var body: some View {
         NavigationStack {
@@ -29,7 +30,7 @@ struct DarkCurrentTab: View {
             game.suspended = p != .active || router.tab != AppRouter.gameTab
         }
         .onAppear {
-            if autoDemo && game.engine == nil { game.demo(sheet: demoSheet) }
+            if autoDemo && game.engine == nil { game.demo(sheet: demoSheet, mode: demoMode) }
             game.suspended = !autoDemo && router.tab != AppRouter.gameTab
         }
         .onChange(of: game.engine != nil, initial: true) { _, inGame in
@@ -96,9 +97,9 @@ struct GameMenuView: View {
         }
         .onAppear { hasSave = SaveStore.hasSave }
         .sheet(isPresented: $showNew) {
-            NewGameSheet { hq, diff, endless in
+            NewGameSheet { hq, diff, mode in
                 showNew = false
-                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, endless: endless)
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, endless: mode == 1, spectator: mode == 2)
             }
             .presentationDetents([.large])
             .legacySheetGlass()
@@ -143,10 +144,10 @@ struct GameMenuView: View {
 // MARK: - 新游戏：选总部和难度
 
 struct NewGameSheet: View {
-    let start: (String, String, Bool) -> Void
+    let start: (String, String, Int) -> Void   // 0 普通，1 无限，2 AI 旁观
     @State private var hq = "CHN"
     @State private var difficulty = "normal"
-    @State private var endless = false
+    @State private var mode = 0
     @State private var search = ""
     private let world = WorldData.shared
     private let cfg = GameConfig.shared
@@ -182,9 +183,14 @@ struct NewGameSheet: View {
                         Text("模式").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
                         GlassGroup(spacing: 8) {
                             HStack(spacing: 8) {
-                                modeButton("普通", "达到目标就赢", on: !endless) { endless = false }
-                                modeButton("无限模式", "没有终点，压力越来越大", on: endless) { endless = true }
+                                modeButton("普通", "达到目标就赢", on: mode == 0) { mode = 0 }
+                                modeButton("无限模式", "压力越来越大", on: mode == 1) { mode = 1 }
+                                modeButton("AI 旁观", "看各集团互相厮杀", on: mode == 2) { mode = 2 }
                             }
+                        }
+                        if mode == 2 {
+                            Text("你不用动手：灯塔和四个对手集团都由 AI 操作，谁先称霸谁赢。可以随时加速、暂停、点开帝国面板看战况。")
+                                .font(.caption).glassText(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
@@ -211,8 +217,8 @@ struct NewGameSheet: View {
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
-                    Button { start(hq, difficulty, endless) } label: {
-                        Text("在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
+                    Button { start(hq, difficulty, mode) } label: {
+                        Text(mode == 2 ? "开始观战" : "在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)

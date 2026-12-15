@@ -90,7 +90,7 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
           mkdir -p shots
           i=1
-          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis game gameplay agent gameroutes gameupgrades; do
+          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis game gameplay agent gameroutes gameupgrades gamechase gameempire gamespectate; do
             xcrun simctl terminate "$UDID" com.alicelikeeat.worldeconomy 2>/dev/null || true
             xcrun simctl launch "$UDID" com.alicelikeeat.worldeconomy -shot "$s"
             f="shots/$(printf %02d $i)-$s.png"

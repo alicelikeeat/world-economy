@@ -42,7 +42,7 @@ struct RootView: View {
 
 enum ShotScreen: String {
     case dashboard, countries, country, indicator, compare, analysis, quadrant, learn, school, quiz, bank, concept
-    case game, gameplay, agent, gameroutes, gameupgrades
+    case game, gameplay, agent, gameroutes, gameupgrades, gamechase, gameempire, gamespectate
 }
 
 /// 截图模式下直接打开某个页面
@@ -72,6 +72,12 @@ struct ShotHost: View {
             DarkCurrentTab(autoDemo: true, demoSheet: .routes)
         case .gameupgrades:
             DarkCurrentTab(autoDemo: true, demoSheet: .upgrades)
+        case .gamechase:
+            DarkCurrentTab(autoDemo: true, demoMode: "chase")
+        case .gameempire:
+            DarkCurrentTab(autoDemo: true, demoSheet: .empire(.rivals))
+        case .gamespectate:
+            DarkCurrentTab(autoDemo: true, demoMode: "spectate")
         default:
             NavigationStack { detail.economyScreen() }
         }

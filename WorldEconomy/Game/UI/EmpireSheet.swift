@@ -196,7 +196,7 @@ private struct OperativesPane: View {
                 Button("取消", role: .cancel) {}
             }
         } message: {
-            if let o = sending, let s = e.opDef.specialty(o.specialty) { Text("\(s.name)：\(s.text)") }
+            if let o = sending { let s = e.opDef.specialty(o.specialty); Text("\(s.name)：\(s.text)") }
         }
     }
 
@@ -242,12 +242,12 @@ private struct OperativesPane: View {
         let loyal = o.loyalty >= 60 ? GameColor.mint : o.loyalty >= 35 ? GameColor.amber : GameColor.coral
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Image(systemName: s?.symbol ?? "person.fill").font(.system(size: 14, weight: .bold)).glassText(GameColor.purple)
+                Image(systemName: s.symbol).font(.system(size: 14, weight: .bold)).glassText(GameColor.purple)
                     .frame(width: 34, height: 34).gameGlass(Circle(), tint: GameColor.purple)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(o.codename).font(.subheadline.weight(.bold)).glassText()
-                        Text(s?.name ?? "").font(.caption2.weight(.semibold)).glassText(GameColor.purple)
+                        Text(s.name).font(.caption2.weight(.semibold)).glassText(GameColor.purple)
                     }
                     Text(st.0).font(.caption2).glassText(st.1)
                 }
@@ -287,10 +287,10 @@ private struct OperativesPane: View {
                 let s = e.opDef.specialty(o.specialty)
                 let reason = e.canHire(o)
                 HStack(spacing: 10) {
-                    Image(systemName: s?.symbol ?? "person.fill").font(.system(size: 13, weight: .bold)).glassText(GameColor.amber)
+                    Image(systemName: s.symbol).font(.system(size: 13, weight: .bold)).glassText(GameColor.amber)
                         .frame(width: 30, height: 30).gameGlass(Circle(), tint: GameColor.amber)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(o.codename) · \(s?.name ?? "")").font(.footnote.weight(.semibold)).glassText()
+                        Text("\(o.codename) · \(s.name)").font(.footnote.weight(.semibold)).glassText()
                         Text("\(e.name(o.country)) · 身手 \(Int(o.skill * 100)) · 日薪 \(Money.format(o.salary))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
                     }
                     Spacer(minLength: 4)

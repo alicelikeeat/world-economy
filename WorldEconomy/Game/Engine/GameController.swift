@@ -343,7 +343,8 @@ final class GameController: ObservableObject {
     /// 截图和演示用：进入游戏后自动打开的面板
     @Published var requestedSheet: GameSheet?
 
-    func demo(days: Double = 150, sheet: GameSheet? = nil) {
+    func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
+        if mode == "spectate" { demoSpectate(); return }
         newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: nil)
         stop()
         guard var e = engine else { return }
@@ -396,10 +397,49 @@ final class GameController: ObservableObject {
         e.state.agent.huntLevel = 2
         e.state.agent.huntCenter = GeoPoint(lat: 24, lon: 74)
         e.state.agent.huntRadius = 2400
+        // 帝国面板截图用：几个代理人、一点持仓
+        let pool = e.state.recruits ?? []
+        for o in pool.prefix(3) { e.state.cash = max(e.state.cash, 200); _ = e.hire(o.id) }
+        if mode == "chase" {
+            e.state.chase = nil
+            e.startChase(reason: .raid)
+        }
         engine = e
-        selectedCountry = sheet == nil ? "IND" : nil
+        selectedCountry = (sheet == nil && mode == nil) ? "IND" : nil
         requestedSheet = sheet
         speed = 1
+        bumpStructure()
+        start()
+    }
+}
+
+extension GameController {
+    /// 截图用：AI 旁观模式跑到中盘
+    func demoSpectate() {
+        newGame(hq: "DEU", difficultyID: "normal", weekly: nil, store: nil, spectator: true)
+        stop()
+        guard var e = engine, var p = pilot else { return }
+        var n = 0
+        while e.state.day < 200 && n < 4000 && !e.state.outcome.isOver {
+            if let c = e.state.chase, c.result == nil {
+                let pick = e.safestChaseChoice()
+                e.resolveChase(exitID: pick.exitID, detour: pick.detour)
+            }
+            if e.state.chase != nil { e.endChase() }
+            if let r = p.act(&e), let path = router.route(from: r.origin, to: r.dest, closed: []) {
+                _ = e.openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling,
+                                seaPath: path, closed: [], chokepoints: router.chokepointsOn(path))
+            }
+            e.advance(1)
+            n += 1
+        }
+        if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+        e.state.pending = nil
+        e.state.chase = nil
+        e.state.seenTutorial = true
+        engine = e
+        pilot = p
+        speed = 2
         bumpStructure()
         start()
     }
