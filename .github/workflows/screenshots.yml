@@ -6,6 +6,9 @@ on:
     branches: [main]
     paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/App/**']
 
+permissions:
+  contents: write
+
 jobs:
   shots:
     runs-on: macos-15
@@ -81,6 +84,14 @@ jobs:
         with:
           name: screenshots
           path: shots
+
+      - name: Publish screenshots to release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd shots && zip -q ../screenshots.zip *.png && cd ..
+          gh release view screenshots >/dev/null 2>&1 || gh release create screenshots --prerelease --title "App 截图" --notes "iOS 模拟器里自动截取的页面截图"
+          gh release upload screenshots shots/*.png screenshots.zip --clobber
 
       - name: Upload build log on failure
         if: failure()
