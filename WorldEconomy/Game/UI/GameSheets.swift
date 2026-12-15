@@ -871,9 +871,12 @@ struct HowToPlayView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 section("目标", "经营一家跨国贸易公司。让身家达到目标，同时在足够多的国家把渗透率做到 30% 以上。", "flag.checkered", GameColor.mint)
-                section("开航线", "从总部或分部出发，选目的地、海运或空运、货物，以及合规还是走私。海运慢但量大，空运快但运费高，适合贵重的货。", "point.topleft.down.to.point.bottomright.curvepath", GameColor.mint)
+                section("开航线", "从总部或分部出发，选目的地、运输方式、货物，以及合规还是走私。海运慢但量大；空运快但运费高，适合贵重的货；陆运沿陆地边境走，最便宜，但每过一个国家都有一道关卡。", "point.topleft.down.to.point.bottomright.curvepath", GameColor.mint)
+                section("时间和画面", "顶部可以暂停，或者在 ×1、×2、×4、×8 之间切换速度。打开面板和菜单时时间会停。菜单里能切换「画面」：流畅、均衡、省电，手机变热时会自动省电；也能在苹果 3D 卫星图和离线地球之间切换。", "timer", .cyan)
                 section("渗透和扩散", "货送到一个国家，你在那里的渗透率就会上升，并且像传染一样自己慢慢长大，还会越过陆地边境、借航空枢纽跳到远方。渗透率到 30% 的国家成为分部，可以从那里开新航线。", "circle.hexagongrid", .cyan)
                 section("走私和警觉", "走私不交关税，赚得更多，但海关可能查扣你的货，目的国警觉会上升。太多国家警觉太高，全球联合执法进度就会上涨，到 100% 游戏失败。", "eye", GameColor.purple)
+                section("当地监管", "每个国家都有警察、海关、税务、情报四个部门，各分 5 级。你在一个国家走私越多、越显眼，那里的监管就越严：查扣更多、税更重、扩散更慢、追捕更紧。点国家面板里的部门胶囊，可以花影响力疏通，降一级。", "shield.lefthalf.filled", GameColor.coral)
+                section("地方政府的要求", "地方政府会突然加征关税、核查身份、查账、冻结账户、逐箱验货等等。每张要求卡都有好几种应对：照办、花钱摆平、换身份、躲进安全屋、找朋友疏通，或者干脆撤出，代价各不相同。", "building.columns", GameColor.amber)
                 section("影响力和升级", "渗透里程碑和地图上闪光的机会气泡会给你影响力，用来买物流、渠道、隐蔽与合规三类升级。「全面合规」和「影子船队」只能二选一。", "sparkles", GameColor.amber)
                 section("主角灯塔", "你扮演代号「灯塔」的神秘人，没人知道灯塔的真面目。点顶部的灯塔胶囊查看追捕、身份、安全屋和声望。", "light.beacon.max.fill", GameColor.amber)
                 section("安全屋", "在渗透率够高的国家开安全屋：附近的走私更难被查，还能在里面藏钱、换身份、躲藏。安全屋越多，网络越难被一锅端，但每一间都会慢慢引来当地注意。", "house.fill", GameColor.purple)
@@ -881,7 +884,8 @@ struct HowToPlayView: View {
                 section("伪造死亡", "在被情报机构或军队追捕时，可以伪造一场沉船、爆炸或坠机。追捕立刻结束，执法压力大降，但这个地区的安全屋要全部放弃，还会损失一部分现金，而且很久不能再用。", "theatermasks.fill", GameColor.coral)
                 section("多重身份", "商人、船东、慈善家、收藏家、芯片工程师，每个身份都有自己的通关优势。被查扣和被追捕会让身份暴露度上升，到 100% 就必须到安全屋换一个。", "person.text.rectangle", .cyan)
                 section("暗中行善", "暗中资助一个国家，或者在地震、洪水、不公平的禁运发生时出手相救，能提升民间声望。声望越高，海关越手下留情；受助的国家会暗中给灯塔通风报信。", "heart.circle.fill", GameColor.mint)
-                section("事件", "运河受阻、货币暴跌、贸易战、经济衰退……每个事件都附了一张经济学小卡，能直接跳到学堂里的概念解释。", "newspaper", GameColor.amber)
+                section("事件", "运河受阻、边境关闭、货币暴跌、贸易战、经济衰退……每个事件都附了一张经济学小卡，能直接跳到学堂里的概念解释。", "newspaper", GameColor.amber)
+                section("无限模式", "开局时选「无限模式」就没有终点，压力会越来越大，看你能撑多少天。赢下一局后也可以选择接着玩下去。", "infinity", GameColor.purple)
                 section("说明", "游戏里的走私只涉及普通商品的关税和出口管制，用来体验贸易政策怎样影响商业决策。灯塔和所有角色都是原创虚构的。国家的经济数据来自世界银行，关税和海关数值是近似值。", "info.circle", .white)
             }
             .padding(16)

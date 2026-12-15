@@ -44,7 +44,9 @@ struct GamePlayView: View {
                 .environmentObject(store)
                 .environment(\.inDarkCurrent, true)
         }
-        .onChange(of: sheet) { _, s in game.modalPause = s != nil }
+        .onChange(of: sheet) { _, s in game.modalPause = s != nil || showMenu }
+        // 打开游戏菜单时也暂停时间
+        .onChange(of: showMenu) { _, m in game.modalPause = m || sheet != nil }
         .confirmationDialog("游戏菜单", isPresented: $showMenu, titleVisibility: .visible) {
             Button("保存并回到主菜单") { game.quitToMenu() }
             Button("怎么玩") { sheet = .howTo }
@@ -220,7 +222,8 @@ struct GamePlayView: View {
             }
             .buttonStyle(.plain)
             Button {
-                let next: Double = lastSpeed >= 4 ? 1 : lastSpeed * 2
+                let all = GameController.speeds
+                let next = all[((all.firstIndex(of: lastSpeed) ?? 0) + 1) % all.count]
                 lastSpeed = next
                 game.speed = next
             } label: {

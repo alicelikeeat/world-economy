@@ -2,6 +2,7 @@ import Foundation
 import SwiftUI
 import QuartzCore
 import Combine
+import UIKit
 
 // MARK: - 游戏控制器：把引擎、时间、寻路、存档和界面连起来
 
@@ -69,8 +70,16 @@ final class GameController: ObservableObject {
         return speed > 0 && !modalPause && !suspended && e.state.pending == nil && !e.state.outcome.isOver
     }
 
-    /// 1 倍速时，1 秒 = 1 天
+    /// 1 倍速时，1 秒 = 0.3 天（普通局大约 40 分钟）
     static let daysPerSecond = 0.3
+    /// 倍速档位：点一下循环
+    static let speeds: [Double] = [1, 2, 4, 8]
+
+    // 震动反馈：新分部、追捕升级、弹出需要决定的事件
+    private var lastBranches = -1
+    private var lastHunt = -1
+    private let notify = UINotificationFeedbackGenerator()
+    private let tap = UIImpactFeedbackGenerator(style: .medium)
 
     var isPlaying: Bool { engine != nil && !(engine?.state.outcome.isOver ?? true) }
 
@@ -98,6 +107,8 @@ final class GameController: ObservableObject {
         speed = 1
         selectedCountry = nil
         lastSaveDay = 0
+        lastBranches = -1
+        lastHunt = -1
         bumpStructure()
         SaveStore.save(engine!.state)
         start()
@@ -109,6 +120,8 @@ final class GameController: ObservableObject {
         engine = GameEngine(state: s, world: world, cfg: cfg)
         ended = false
         speed = 1
+        lastBranches = -1
+        lastHunt = -1
         bumpStructure()
         start()
         // 存档里还在等寻路的航线
@@ -172,9 +185,18 @@ final class GameController: ObservableObject {
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }
             if e.state.outcome.isOver && !ended { gameEnded() }
-            if e.state.pending != nil { objectWillChange.send() }
+            if e.state.pending != nil { objectWillChange.send(); tap.impactOccurred() }
+            haptics(e)
         }
         onFrame?(e)
+    }
+
+    private func haptics(_ e: GameEngine) {
+        let b = e.countriesAtTarget, h = e.state.agent.huntLevel
+        if lastBranches >= 0 && b > lastBranches { notify.notificationOccurred(.success) }
+        if lastHunt >= 0 && h > lastHunt { notify.notificationOccurred(.warning) }
+        lastBranches = b
+        lastHunt = h
     }
 
     private func bumpStructure() {
