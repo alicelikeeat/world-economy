@@ -39,13 +39,14 @@ jobs:
           set +e
           OUT=WorldEconomy/Resources/Game/globe_day.jpg
           for u in \
-            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans_12000.jpg?width=5400" \
-            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg?width=5400" \
-            "https://commons.wikimedia.org/wiki/Special:FilePath/Land_shallow_topo_8192.jpg?width=5400" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans_12000.jpg" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Land_shallow_topo_8192.jpg" \
             https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74092/world.topo.bathy.200407.3x5400x2700.jpg; do
-            curl -sSfL --connect-timeout 15 --max-time 120 -A "WorldEconomyCI/1.0 (GitHub Actions build)" -o /tmp/bm.jpg "$u" || continue
+            curl -sSfL --connect-timeout 15 --max-time 240 -A "WorldEconomyCI/1.0 (GitHub Actions build)" -o /tmp/bm.jpg "$u" || continue
             W=$(sips -g pixelWidth /tmp/bm.jpg 2>/dev/null | awk '/pixelWidth/{print $2}')
-            if [ "${W:-0}" -ge 4000 ]; then
+            echo "$u -> width ${W:-?}, $(stat -f%z /tmp/bm.jpg) bytes"
+            if [ "${W:-0}" -ge 3000 ]; then
               sips -z 2048 4096 /tmp/bm.jpg --out "$OUT" >/dev/null && sips -s formatOptions 82 "$OUT" >/dev/null
               ls -l "$OUT"; echo "Blue Marble from $u"; break
             fi

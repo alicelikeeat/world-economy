@@ -264,7 +264,8 @@ extension GameEngine {
 
         // 失去这个地区的安全屋（连同藏在里面的钱）
         let lost = state.safehouses.filter { def($0.country)?.region == region }
-        state.safehouses.removeAll { def($0.country)?.region == region }
+        let lostIDs = Set(lost.map(\.id))
+        state.safehouses.removeAll { lostIDs.contains($0.id) }
         state.cash -= max(0, state.cash) * fd.cashLoss
 
         // 地区警觉下降，全球执法松懈
