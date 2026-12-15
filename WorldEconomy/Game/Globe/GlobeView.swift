@@ -126,7 +126,8 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         // 国家图层
         let og = GlobeMesh.sphere(radius: 1.0025, rows: 72, cols: 144)
         let om = SCNMaterial()
-        om.lightingModel = .constant
+        // 和地球一起受光，颜色像一层薄玻璃罩在卫星图上，而不是发光的色块
+        om.lightingModel = .lambert
         om.diffuse.contents = overlayMap.image(colors: [:], borders: true)
         om.diffuse.magnificationFilter = .linear
         om.diffuse.minificationFilter = .linear
@@ -312,17 +313,17 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
             var rgb = mint
             var a: Float = 0
             if pen > 0.001 {
-                a = 0.12 + 0.26 * min(1, pen / 0.6)
+                a = 0.07 + 0.17 * min(1, pen / 0.6)
                 if alert > 0.2 {
                     let k = min(1, (alert - 0.2) / 0.6)
                     rgb = k < 0.5 ? simd_mix(mint, amber, SIMD3(repeating: k * 2)) : simd_mix(amber, coral, SIMD3(repeating: (k - 0.5) * 2))
-                    a = max(a, 0.18 + 0.22 * k)
+                    a = max(a, 0.10 + 0.15 * k)
                 }
             } else if alert > 0.3 {
-                rgb = coral; a = 0.12 * alert
+                rgb = coral; a = 0.10 * alert
             }
-            if d.id == e.state.hq { rgb = mint; a = 0.48 }
-            if d.id == selected { rgb = simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.25)); a = min(0.5, max(a + 0.1, 0.28)) }
+            if d.id == e.state.hq { rgb = mint; a = 0.3 }
+            if d.id == selected { rgb = simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.25)); a = min(0.36, max(a + 0.08, 0.2)) }
             if a > 0 { colors[d.index] = SIMD4(rgb, a) }
         }
         overlay.geometry?.firstMaterial?.diffuse.contents = overlayMap.image(colors: colors, borders: true)
@@ -507,32 +508,30 @@ enum GlobeTextures {
     }
 }
 
-// MARK: - 国家图层贴图（CPU 生成，1024×512）
+// MARK: - 国家图层贴图（CPU 生成，和国家编号图同样的分辨率）
 
 final class OverlayMap {
     static let shared = OverlayMap(world: WorldData.shared)
-    let w = 1024, h = 512
+    let w: Int, h: Int
     private let ids: [UInt8]
     private let border: [Bool]
 
+    /// 直接用全分辨率国家编号图，边界更细、更平滑
     init(world: WorldData) {
-        var ids = [UInt8](repeating: 0, count: 1024 * 512)
-        let sw = world.idMapWidth
-        for y in 0..<512 {
-            for x in 0..<1024 {
-                ids[y * 1024 + x] = world.idMap[(y * 2) * sw + x * 2]
-            }
-        }
-        var b = [Bool](repeating: false, count: 1024 * 512)
-        for y in 1..<511 {
-            for x in 0..<1024 {
-                let i = y * 1024 + x
+        let w = world.idMapWidth, h = world.idMap.count / max(1, world.idMapWidth)
+        let ids = world.idMap
+        var b = [Bool](repeating: false, count: w * h)
+        for y in 1..<(h - 1) {
+            for x in 0..<w {
+                let i = y * w + x
                 let v = ids[i]
                 if v == 0 { continue }
-                let r = ids[y * 1024 + (x + 1) % 1024], d = ids[i + 1024]
+                let r = ids[y * w + (x + 1) % w], d = ids[i + w]
                 if (r != v && r != 0) || (d != v && d != 0) { b[i] = true }
             }
         }
+        self.w = w
+        self.h = h
         self.ids = ids
         self.border = b
     }
@@ -544,8 +543,14 @@ final class OverlayMap {
             let r = UInt32(max(0, min(255, c.x * a * 255))), g = UInt32(max(0, min(255, c.y * a * 255))), b = UInt32(max(0, min(255, c.z * a * 255)))
             return r | (g << 8) | (b << 16) | (UInt32(a * 255) << 24)
         }
-        for (k, c) in colors where k >= 0 && k < 256 { lut[k] = pack(c) }
-        let borderColor = pack(SIMD4(1, 1, 1, 0.22))
+        var borderLut = [UInt32](repeating: 0, count: 256)
+        for (k, c) in colors where k >= 0 && k < 256 {
+            lut[k] = pack(c)
+            // 有颜色的国家，边界是一条更亮的细线（像玻璃的高光边）
+            let hi = simd_mix(SIMD3(c.x, c.y, c.z), SIMD3(repeating: 1), SIMD3(repeating: 0.35))
+            borderLut[k] = pack(SIMD4(hi, min(0.85, c.w * 2.2)))
+        }
+        let borderColor = pack(SIMD4(1, 1, 1, 0.18))
         var px = [UInt32](repeating: 0, count: w * h)
         ids.withUnsafeBufferPointer { ip in
             border.withUnsafeBufferPointer { bp in
@@ -553,7 +558,7 @@ final class OverlayMap {
                     for i in 0..<(w * h) {
                         let c = lut[Int(ip[i])]
                         if borders && bp[i] {
-                            out[i] = c == 0 ? borderColor : (c | 0xFF000000)
+                            out[i] = c == 0 ? borderColor : borderLut[Int(ip[i])]
                         } else {
                             out[i] = c
                         }
@@ -566,6 +571,6 @@ final class OverlayMap {
         return CGImage(width: w, height: h, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: w * 4,
                        space: CGColorSpaceCreateDeviceRGB(),
                        bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder32Little.rawValue),
-                       provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent)
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }
