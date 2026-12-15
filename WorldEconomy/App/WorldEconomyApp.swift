@@ -29,5 +29,6 @@ struct RootView: View {
             DataSettingsView()
                 .tabItem { Label("数据", systemImage: "externaldrive") }
         }
+        .minimizingTabBar()
     }
 }

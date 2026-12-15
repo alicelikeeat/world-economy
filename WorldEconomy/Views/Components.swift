@@ -1,11 +1,13 @@
 import SwiftUI
 import Charts
 
-// MARK: - 液态玻璃风格
+// MARK: - 液态玻璃风格（iOS 26 原生 Liquid Glass，旧系统回退为磨砂材质）
 
 struct GlassCard: ViewModifier {
     var cornerRadius: CGFloat = 22
     var padding: CGFloat = 16
+    var tint: Color? = nil
+    var interactive = false
 
     func body(content: Content) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
@@ -14,7 +16,7 @@ struct GlassCard: ViewModifier {
             content
                 .padding(padding)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .glassEffect(.regular, in: shape)
+                .glassEffect(glass, in: shape)
         } else {
             fallback(content, shape)
         }
@@ -22,6 +24,16 @@ struct GlassCard: ViewModifier {
         fallback(content, shape)
         #endif
     }
+
+    #if compiler(>=6.2)
+    @available(iOS 26.0, *)
+    private var glass: Glass {
+        var g = Glass.regular
+        if let tint { g = g.tint(tint.opacity(0.18)) }
+        if interactive { g = g.interactive() }
+        return g
+    }
+    #endif
 
     private func fallback(_ content: Content, _ shape: RoundedRectangle) -> some View {
         content
@@ -32,9 +44,74 @@ struct GlassCard: ViewModifier {
     }
 }
 
+/// 把一组玻璃元素放进同一个容器，靠近时会像液体一样融合
+struct GlassGroup<Content: View>: View {
+    var spacing: CGFloat = 12
+    @ViewBuilder var content: Content
+
+    var body: some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            GlassEffectContainer(spacing: spacing) { content }
+        } else {
+            content
+        }
+        #else
+        content
+        #endif
+    }
+}
+
 extension View {
-    func glassCard(cornerRadius: CGFloat = 22, padding: CGFloat = 16) -> some View {
-        modifier(GlassCard(cornerRadius: cornerRadius, padding: padding))
+    /// 胶囊形玻璃标签
+    @ViewBuilder
+    func glassChip(tint: Color? = nil) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.padding(.horizontal, 12).padding(.vertical, 7)
+                .glassEffect(tint.map { Glass.regular.tint($0.opacity(0.35)).interactive() } ?? Glass.regular.interactive(), in: Capsule())
+        } else {
+            self.padding(.horizontal, 12).padding(.vertical, 7)
+                .background(.ultraThinMaterial, in: Capsule())
+        }
+        #else
+        self.padding(.horizontal, 12).padding(.vertical, 7)
+            .background(.ultraThinMaterial, in: Capsule())
+        #endif
+    }
+
+    /// 玻璃按钮
+    @ViewBuilder
+    func glassButton(prominent: Bool = false) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            if prominent { self.buttonStyle(.glassProminent) } else { self.buttonStyle(.glass) }
+        } else {
+            if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
+        }
+        #else
+        if prominent { self.buttonStyle(.borderedProminent) } else { self.buttonStyle(.bordered) }
+        #endif
+    }
+
+    /// 标签栏在向下滚动时收起（iOS 26）
+    @ViewBuilder
+    func minimizingTabBar() -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            self.tabBarMinimizeBehavior(.onScrollDown)
+        } else {
+            self
+        }
+        #else
+        self
+        #endif
+    }
+}
+
+extension View {
+    func glassCard(cornerRadius: CGFloat = 22, padding: CGFloat = 16, tint: Color? = nil, interactive: Bool = false) -> some View {
+        modifier(GlassCard(cornerRadius: cornerRadius, padding: padding, tint: tint, interactive: interactive))
     }
 
     /// 统一的背景 + 目的地注册

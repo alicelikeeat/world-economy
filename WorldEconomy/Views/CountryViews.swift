@@ -72,12 +72,14 @@ struct CountryDetailView: View {
                 ForEach(IndicatorCategory.allCases) { cat in
                     let inds = Indicator.all.filter { $0.category == cat }
                     SectionHeader(title: cat.rawValue)
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(inds) { ind in
-                            NavigationLink(value: IndicatorRoute(country: country, indicator: ind)) {
-                                IndicatorTile(country: country, indicator: ind)
+                    GlassGroup {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach(inds) { ind in
+                                NavigationLink(value: IndicatorRoute(country: country, indicator: ind)) {
+                                    IndicatorTile(country: country, indicator: ind)
+                                }
+                                .buttonStyle(.plain)
                             }
-                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -152,7 +154,7 @@ struct IndicatorTile: View {
                 Spacer(minLength: 34)
             }
         }
-        .glassCard(cornerRadius: 18, padding: 12)
+        .glassCard(cornerRadius: 18, padding: 12, interactive: true)
     }
 }
 

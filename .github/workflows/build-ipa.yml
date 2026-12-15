@@ -22,6 +22,8 @@ jobs:
           echo "Using $XC"
           sudo xcode-select -s "$XC/Contents/Developer"
           xcodebuild -version
+          MAJOR=$(xcodebuild -version | head -1 | awk '{print $2}' | cut -d. -f1)
+          if [ "$MAJOR" -lt 26 ]; then echo "::error::需要 Xcode 26 才能编译 Liquid Glass"; exit 1; fi
 
       - name: Install XcodeGen
         run: brew install xcodegen

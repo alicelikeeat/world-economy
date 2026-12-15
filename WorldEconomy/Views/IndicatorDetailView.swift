@@ -52,7 +52,8 @@ struct IndicatorDetailView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(indicator.name).font(.headline)
                 if let s = selected {
-                    Text("\(String(s.year)) 年：\(Fmt.value(s.value, indicator.unit))").font(.subheadline.monospacedDigit()).foregroundStyle(.cyan)
+                    Text("\(String(s.year)) 年：\(Fmt.value(s.value, indicator.unit))").font(.subheadline.monospacedDigit().bold())
+                        .glassChip(tint: .cyan)
                 } else if let last = full.last {
                     Text("最新 \(String(last.year)) 年：\(Fmt.value(last.value, indicator.unit))").font(.subheadline.monospacedDigit()).foregroundStyle(.secondary)
                 }

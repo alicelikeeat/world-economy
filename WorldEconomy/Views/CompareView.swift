@@ -70,20 +70,21 @@ struct CompareView: View {
                 IndicatorPicker(title: "指标", selection: $indicatorID)
             }
             ScrollView(.horizontal, showsIndicators: false) {
+                GlassGroup(spacing: 8) {
                 HStack(spacing: 8) {
                     ForEach(Array(countries.enumerated()), id: \.element.id) { i, c in
                         HStack(spacing: 4) {
                             Circle().fill(Palette.series[i % Palette.series.count]).frame(width: 8, height: 8)
                             Text(c.label).font(.caption)
                         }
-                        .padding(.horizontal, 10).padding(.vertical, 6)
-                        .background(.white.opacity(0.08), in: Capsule())
+                        .glassChip(tint: Palette.series[i % Palette.series.count])
                     }
                     Button { showPicker = true } label: {
-                        Label("选择", systemImage: "plus.circle").font(.caption.bold())
+                        Label("选择", systemImage: "plus").font(.caption.bold())
                     }
-                    .buttonStyle(.bordered)
-                    .buttonBorderShape(.capsule)
+                    .glassButton(prominent: true)
+                }
+                .padding(.vertical, 2)
                 }
             }
             Picker("范围", selection: $range) {

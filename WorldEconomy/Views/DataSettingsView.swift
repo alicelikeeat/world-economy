@@ -32,6 +32,7 @@ struct DataSettingsView: View {
                         Text(e).font(.footnote).foregroundStyle(.red)
                     }
                     Button("恢复为安装包自带数据", role: .destructive) { confirmReset = true }
+                        .foregroundStyle(.red)
                 } header: {
                     Text("操作")
                 } footer: {

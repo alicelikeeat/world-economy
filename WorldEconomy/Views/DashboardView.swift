@@ -14,10 +14,12 @@ struct DashboardView: View {
                     }
                     WorldHeaderCard()
                     SectionHeader(title: "主要经济体", subtitle: "实际 GDP 增速，点开看详情")
-                    LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
-                        ForEach(Country.majors) { c in
-                            NavigationLink(value: c) { EconomyTile(country: c) }
-                                .buttonStyle(.plain)
+                    GlassGroup {
+                        LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
+                            ForEach(Country.majors) { c in
+                                NavigationLink(value: c) { EconomyTile(country: c) }
+                                    .buttonStyle(.plain)
+                            }
                         }
                     }
                     GDPShareCard()
@@ -31,6 +33,14 @@ struct DashboardView: View {
             }
             .navigationTitle("世界经济")
             .refreshable { await store.refresh() }
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { Task { await store.refresh() } } label: {
+                        Image(systemName: store.isRefreshing ? "hourglass" : "arrow.clockwise")
+                    }
+                    .disabled(store.isRefreshing)
+                }
+            }
             .economyScreen()
         }
     }
@@ -68,7 +78,7 @@ struct WorldHeaderCard: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .glassCard()
+        .glassCard(tint: .cyan, interactive: true)
     }
 }
 
@@ -96,7 +106,7 @@ struct EconomyTile: View {
                       color: growth.map { Palette.growthColor($0.value) } ?? .cyan, showZero: true)
                 .frame(height: 34)
         }
-        .glassCard(cornerRadius: 18, padding: 12)
+        .glassCard(cornerRadius: 18, padding: 12, tint: growth.map { Palette.growthColor($0.value) }, interactive: true)
     }
 }
 

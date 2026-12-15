@@ -44,7 +44,9 @@ struct AnalysisView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 12) {
-                    ForEach(Tool.allCases) { tool in
+                    GlassGroup {
+                VStack(spacing: 12) {
+                ForEach(Tool.allCases) { tool in
                         NavigationLink(value: tool) {
                             HStack(spacing: 14) {
                                 Image(systemName: tool.symbol)
@@ -59,10 +61,12 @@ struct AnalysisView: View {
                                 Image(systemName: "chevron.right").foregroundStyle(.tertiary)
                             }
                             .contentShape(Rectangle())
-                            .glassCard()
+                            .glassCard(interactive: true)
                         }
                         .buttonStyle(.plain)
                     }
+                }
+                }
                     DataSourceFootnote()
                 }
                 .padding()
