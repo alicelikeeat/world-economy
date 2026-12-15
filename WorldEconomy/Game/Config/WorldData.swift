@@ -1,5 +1,7 @@
 import Foundation
+#if canImport(simd)
 import simd
+#endif
 
 // MARK: - 世界数据：国家、港口、航道网格、国家编号地图
 // 由 scripts/game/build_world.py 用 Natural Earth 数据生成；
@@ -123,7 +125,7 @@ final class WorldData {
     }
 
     private static func resource(_ name: String, _ ext: String) -> Data {
-        guard let url = Bundle.main.url(forResource: name, withExtension: ext),
+        guard let url = gameResourceURL(name, ext),
               let d = try? Data(contentsOf: url) else { fatalError("缺少游戏资源 \(name).\(ext)") }
         return d
     }
@@ -203,4 +205,14 @@ enum Geo {
         let la = p.lat * .pi / 180, lo = p.lon * .pi / 180
         return SIMD3<Double>(cos(la) * sin(lo), sin(la), cos(la) * cos(lo))
     }
+}
+
+
+/// 游戏资源的位置：平时在 app 包里；命令行平衡测试时用环境变量 DARKCURRENT_RESOURCES 指定目录
+func gameResourceURL(_ name: String, _ ext: String) -> URL? {
+    if let dir = ProcessInfo.processInfo.environment["DARKCURRENT_RESOURCES"] {
+        let u = URL(fileURLWithPath: dir).appendingPathComponent("\(name).\(ext)")
+        if FileManager.default.fileExists(atPath: u.path) { return u }
+    }
+    return Bundle.main.url(forResource: name, withExtension: ext)
 }

@@ -233,7 +233,7 @@ struct GameConfig: Codable {
     func difficulty(_ id: String) -> DifficultyDef { difficulties.first { $0.id == id } ?? difficulties[0] }
 
     static let shared: GameConfig = {
-        guard let url = Bundle.main.url(forResource: "game_config", withExtension: "json"),
+        guard let url = gameResourceURL("game_config", "json"),
               let data = try? Data(contentsOf: url),
               let cfg = try? JSONDecoder().decode(GameConfig.self, from: data) else {
             fatalError("game_config.json 缺失或格式错误")
