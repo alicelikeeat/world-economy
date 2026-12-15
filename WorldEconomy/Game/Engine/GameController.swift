@@ -1,6 +1,7 @@
 import Foundation
 import SwiftUI
 import QuartzCore
+import Combine
 
 // MARK: - 游戏控制器：把引擎、时间、寻路、存档和界面连起来
 
@@ -11,8 +12,8 @@ final class GameController: ObservableObject {
     @Published var speed: Double = 1           // 0 = 暂停
     @Published var selectedCountry: String?
     @Published var modalPause = false          // 打开面板时暂停
-    /// 切到别的标签时暂停时间和地球渲染
-    @Published var suspended = false
+    /// 切到别的标签、或者 app 到后台时，暂停时间和地图渲染
+    @Published var suspended = false { didSet { link?.isPaused = suspended } }
     @Published var toast: String?
     @Published private(set) var computingRoute = false
     @Published private(set) var ended = false
@@ -33,6 +34,40 @@ final class GameController: ObservableObject {
     private var lastStructureDay = -1
     private var lastSaveDay = 0
     private var rerouting = Set<Int>()
+    /// 时间停着的时候（暂停、看面板、等决定）只用很低的频率醒来
+    private var linkIdle = false
+    private var energy: EnergyMode = .balanced
+    private var energySub: AnyCancellable?
+
+    init() {
+        energy = EnergyMonitor.shared.effective
+        energySub = EnergyMonitor.shared.objectWillChange.sink { [weak self] _ in
+            // objectWillChange 在改值之前发，下一轮再读
+            DispatchQueue.main.async { self?.energyChanged() }
+        }
+    }
+
+    private func energyChanged() {
+        let m = EnergyMonitor.shared
+        let new = m.effective
+        guard new != energy else { return }
+        let wasForced = energy != .saver && new == .saver && m.forcedSaver
+        energy = new
+        applyRate()
+        objectWillChange.send()
+        if wasForced && engine != nil {
+            showToast(m.lowPower ? "低电量模式：画面已切到省电" : "手机有点热，画面已自动切到省电")
+        }
+    }
+
+    /// 当前用的画面档位（地图那边按它调刷新频率和标记数量）
+    var energyMode: EnergyMode { energy }
+
+    /// 时间是不是在走（船和飞机只有这时才会动）
+    var advancing: Bool {
+        guard let e = engine else { return false }
+        return speed > 0 && !modalPause && !suspended && e.state.pending == nil && !e.state.outcome.isOver
+    }
 
     /// 1 倍速时，1 秒 = 1 天
     static let daysPerSecond = 0.3
@@ -98,9 +133,21 @@ final class GameController: ObservableObject {
         stop()
         lastTime = CACurrentMediaTime()
         let l = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.tick(_:)))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
         l.add(to: .main, forMode: .common)
+        l.isPaused = suspended
         link = l
+        linkIdle = false
+        applyRate()
+    }
+
+    private func applyRate() {
+        guard let l = link else { return }
+        if linkIdle {
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: 2, maximum: 4, preferred: 4)
+        } else {
+            let f = energy.simFPS
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, f), maximum: f, preferred: f)
+        }
     }
 
     func stop() {
@@ -112,14 +159,15 @@ final class GameController: ObservableObject {
         let dt = min(0.1, t - lastTime)
         lastTime = t
         guard var e = engine else { return }
-        let running = speed > 0 && !modalPause && !suspended && e.state.pending == nil && !e.state.outcome.isOver
+        let running = advancing
+        if running == linkIdle { linkIdle = !running; applyRate() }
         if running {
             let before = e.state.routes.count
             e.advance(dt * speed * Self.daysPerSecond)
             publishNow = false
             engine = e
             publishNow = true
-            if t - lastPublish > 0.25 { lastPublish = t; objectWillChange.send() }
+            if t - lastPublish > energy.publishInterval { lastPublish = t; objectWillChange.send() }
             if e.state.routes.count != before || e.state.dayInt != lastStructureDay { bumpStructure() }
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }

@@ -22,7 +22,12 @@ struct DarkCurrentTab: View {
             }
         }
         .environment(\.inDarkCurrent, true)
-        .onChange(of: phase) { _, p in if p != .active { game.save() } }
+        .onChange(of: phase) { _, p in
+            if p != .active { game.save() }
+            // 到后台或者锁屏时，时间和地图都停下来
+            guard !autoDemo else { return }
+            game.suspended = p != .active || router.tab != AppRouter.gameTab
+        }
         .onAppear {
             if autoDemo && game.engine == nil { game.demo(sheet: demoSheet) }
             game.suspended = !autoDemo && router.tab != AppRouter.gameTab

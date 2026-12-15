@@ -48,8 +48,7 @@ struct SatelliteMapView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> MKMapView {
         let v = MKMapView(frame: .zero)
-        let cfg = MKImageryMapConfiguration(elevationStyle: .realistic)
-        v.preferredConfiguration = cfg
+        v.preferredConfiguration = SatelliteMapCoordinator.configuration(for: controller.energyMode)
         v.showsCompass = false
         v.showsScale = false
         v.isPitchEnabled = true
@@ -146,10 +145,6 @@ final class GlassMarkerView: MKAnnotationView {
         text.font = .systemFont(ofSize: 10, weight: .bold)
         text.textColor = .white
         text.textAlignment = .center
-        text.layer.shadowColor = UIColor.black.cgColor
-        text.layer.shadowOpacity = 0.7
-        text.layer.shadowRadius = 2
-        text.layer.shadowOffset = .zero
         addSubview(text)
         ringTrack.fillColor = UIColor.clear.cgColor
         ringTrack.strokeColor = UIColor.white.withAlphaComponent(0.18).cgColor
@@ -165,6 +160,19 @@ final class GlassMarkerView: MKAnnotationView {
         layer.shadowOffset = CGSize(width: 0, height: 2)
     }
 
+    /// 呼吸动画会让地图每帧重新合成，只有「流畅」档一直呼吸，其他档呼吸几下就停
+    static var continuousPulse = false
+
+    /// 文字阴影直接画进字里，不用图层阴影（图层阴影每帧都要额外渲染一遍）
+    static func shadowed(_ s: String?, font: UIFont, color: UIColor = .white) -> NSAttributedString? {
+        guard let s else { return nil }
+        let sh = NSShadow()
+        sh.shadowColor = UIColor.black.withAlphaComponent(0.75)
+        sh.shadowBlurRadius = 2
+        sh.shadowOffset = .zero
+        return NSAttributedString(string: s, attributes: [.font: font, .foregroundColor: color, .shadow: sh])
+    }
+
     required init?(coder: NSCoder) { fatalError() }
 
     override var annotation: MKAnnotation? {
@@ -175,10 +183,11 @@ final class GlassMarkerView: MKAnnotationView {
         guard let a = annotation as? GameAnnotation else { return }
         let d = a.size
         let hasLabel = a.label != nil
-        text.text = a.label
+        text.attributedText = Self.shadowed(a.label, font: text.font)
         let w = hasLabel ? max(d, min(180, text.intrinsicContentSize.width) + d * 0.9 + 4) : d
         frame = CGRect(x: 0, y: 0, width: w, height: d)
         glass.frame = bounds
+        layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: d / 2).cgPath
         glass.layer.cornerRadius = d / 2
         glass.layer.cornerCurve = .continuous
         glass.effect = Self.glassEffect(tint: a.tint)
@@ -191,7 +200,6 @@ final class GlassMarkerView: MKAnnotationView {
         icon.frame = CGRect(x: (d - iconSide) / 2, y: (d - iconSide) / 2, width: iconSide, height: iconSide)
         if hasLabel {
             text.isHidden = false
-            text.text = a.label
             text.frame = CGRect(x: d * 0.78, y: 0, width: w - d * 0.9, height: d)
             text.textAlignment = .left
         } else {
@@ -215,7 +223,7 @@ final class GlassMarkerView: MKAnnotationView {
         centerOffset = .zero
         displayPriority = priority(a.kind)
         zPriority = MKAnnotationViewZPriority(rawValue: zValue(a.kind))
-        setPulse(a.kind == .beacon)
+        setPulse(a.kind == .beacon, forever: Self.continuousPulse)
     }
 
     private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
@@ -237,9 +245,11 @@ final class GlassMarkerView: MKAnnotationView {
         }
     }
 
-    private func setPulse(_ on: Bool) {
-        guard on != pulsing else { return }
+    private var pulseForever = false
+    private func setPulse(_ on: Bool, forever: Bool) {
+        guard on != pulsing || (on && forever != pulseForever) else { return }
         pulsing = on
+        pulseForever = forever
         layer.removeAnimation(forKey: "pulse")
         if on {
             let a = CABasicAnimation(keyPath: "transform.scale")
@@ -247,18 +257,18 @@ final class GlassMarkerView: MKAnnotationView {
             a.toValue = 1.12
             a.duration = 0.8
             a.autoreverses = true
-            a.repeatCount = .infinity
+            a.repeatCount = forever ? .infinity : 3
             a.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
             layer.add(a, forKey: "pulse")
         }
     }
 
-    static func glassEffect(tint: UIColor) -> UIVisualEffect {
+    static func glassEffect(tint: UIColor, interactive: Bool = true) -> UIVisualEffect {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
             let g = UIGlassEffect()
             g.tintColor = tint.withAlphaComponent(0.28)
-            g.isInteractive = true
+            g.isInteractive = interactive
             return g
         }
         #endif
@@ -285,10 +295,6 @@ final class PlaceMarkerView: MKAnnotationView {
         addSubview(icon)
         text.font = .systemFont(ofSize: 10, weight: .semibold)
         text.textColor = .white
-        text.layer.shadowColor = UIColor.black.cgColor
-        text.layer.shadowOpacity = 0.8
-        text.layer.shadowRadius = 2
-        text.layer.shadowOffset = .zero
         addSubview(text)
     }
 
@@ -306,13 +312,13 @@ final class PlaceMarkerView: MKAnnotationView {
         case .airport: tint = GamePalette.sky
         }
         let h: CGFloat = 20
-        text.text = p.name
+        text.attributedText = GlassMarkerView.shadowed(p.name, font: text.font)
         let tw = min(150, text.intrinsicContentSize.width)
         frame = CGRect(x: 0, y: 0, width: h + tw + 8, height: h)
         glass.frame = bounds
         glass.layer.cornerRadius = h / 2
         glass.layer.cornerCurve = .continuous
-        glass.effect = GlassMarkerView.glassEffect(tint: tint)
+        glass.effect = GlassMarkerView.glassEffect(tint: tint, interactive: false)
         glass.layer.borderWidth = 0.6
         glass.layer.borderColor = UIColor.white.withAlphaComponent(0.3).cgColor
         let cfg = UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
@@ -346,6 +352,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var ringSig = ""
     private var placedCamera = false
     private var placeMarks: [Int: PlaceAnnotation] = [:]
+    private var agentSig = ""
+    private var energy: EnergyMode?
+    private var linkHz: Float = 0
     /// 相机高于这个距离时不显示城市、港口和机场（整个地球看太挤）
     static let placesMaxDistance: CLLocationDistance = 7_000_000
 
@@ -360,7 +369,6 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         tap.cancelsTouchesInView = false
         v.addGestureRecognizer(tap)
         let l = CADisplayLink(target: SatelliteLinkProxy(self), selector: #selector(SatelliteLinkProxy.tick(_:)))
-        l.preferredFrameRateRange = CAFrameRateRange(minimum: 15, maximum: 30, preferred: 30)
         l.add(to: .main, forMode: .common)
         link = l
         sync()
@@ -420,7 +428,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             if d > 180 { d = 360 - d }
             return d <= lonHalf
         }
-        let want = PlacesData.shared.all.filter { inView($0.point) }.sorted { $0.importance > $1.importance }.prefix(360)
+        let cap = controller?.energyMode.placeCap ?? 150
+        let want = PlacesData.shared.all.filter { inView($0.point) }.sorted { $0.importance > $1.importance }.prefix(cap)
         let wantIDs = Set(want.map(\.id))
         let gone = placeMarks.filter { !wantIDs.contains($0.key) }
         if !gone.isEmpty {
@@ -463,13 +472,33 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     // MARK: 每帧
 
     fileprivate func step() {
-        guard let c = controller, let e = c.engine, !c.suspended else { return }
+        guard let c = controller, let e = c.engine, c.advancing else { return }
         moveVehicles(e)
+    }
+
+    static func configuration(for mode: EnergyMode) -> MKMapConfiguration {
+        MKImageryMapConfiguration(elevationStyle: mode.realisticElevation ? .realistic : .flat)
     }
 
     func sync() {
         guard let c = controller else { return }
-        link?.isPaused = c.suspended
+        // 只有时间在走、船和飞机真的在动时才逐帧刷新；暂停或看面板时地图完全静止
+        link?.isPaused = !c.advancing
+        let mode = c.energyMode
+        if mode != energy {
+            let first = energy == nil
+            energy = mode
+            GlassMarkerView.continuousPulse = mode == .smooth
+            agentSig = ""   // 灯塔的呼吸方式变了，重建一次
+            if let l = link, linkHz != mode.vehicleHz {
+                linkHz = mode.vehicleHz
+                l.preferredFrameRateRange = CAFrameRateRange(minimum: min(4, linkHz), maximum: linkHz, preferred: linkHz)
+            }
+            if !first, let v = map {
+                v.preferredConfiguration = Self.configuration(for: mode)
+                updatePlaces()
+            }
+        }
         guard let e = c.engine else { return }
         placeCamera(e)
         if c.structureVersion != lastStructure || c.selectedCountry != lastSelected {
@@ -562,7 +591,21 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             v.addAnnotation(a)
         }
 
-        // 总部、安全屋、灯塔
+        // 总部、安全屋、灯塔：只有真的变了才换，免得每天把玻璃标记拆了重建
+        let hqPen = Int((e.cstate(e.state.hq)?.penetration ?? 0) * 200)
+        let agentKey = "\(e.state.hq)|\(hqPen)|\(selected == e.state.hq)|\(e.state.agent.location)|"
+            + e.state.safehouses.map(\.country).joined(separator: ",")
+        if agentKey != agentSig {
+            agentSig = agentKey
+            rebuildAgentMarks(e, selected: selected)
+        }
+
+        // 包围圈
+        rebuildRing(e)
+    }
+
+    private func rebuildAgentMarks(_ e: GameEngine, selected: String?) {
+        guard let v = map else { return }
         v.removeAnnotations(agentMarks)
         agentMarks.removeAll()
         if let hq = e.world.country(e.state.hq) {
@@ -580,8 +623,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             agentMarks.append(GameAnnotation(kind: .beacon, coordinate: p.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         }
         v.addAnnotations(agentMarks)
+    }
 
-        // 包围圈
+    private func rebuildRing(_ e: GameEngine) {
+        guard let v = map else { return }
         let wantRing = e.state.agent.huntLevel >= 2 ? e.state.agent.huntCenter : nil
         let sig = wantRing.map { "\(Int($0.lat * 10))-\(Int($0.lon * 10))-\(Int(e.state.agent.huntRadius / 20))" } ?? ""
         if sig != ringSig {
@@ -596,6 +641,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     }
 
     private func moveVehicles(_ e: GameEngine) {
+        guard let v = map else { return }
+        // 只挪屏幕里（加一圈余量）的船和飞机；屏幕外的等进入视野再说
+        let vis = v.visibleMapRect.insetBy(dx: -v.visibleMapRect.width * 0.25, dy: -v.visibleMapRect.height * 0.25)
+        let wholeWorld = vis.width >= MKMapRect.world.width * 0.9
         for r in e.state.routes {
             guard let a = vehicles[r.id], let g = routeGeo[r.id], let total = g.cumulative.last, total > 0, g.points.count > 1 else { continue }
             let target = r.position * total
@@ -611,7 +660,11 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             if dlon > 180 { dlon -= 360 } else if dlon < -180 { dlon += 360 }
             var lon = p0.lon + dlon * t
             if lon > 180 { lon -= 360 } else if lon < -180 { lon += 360 }
-            a.coordinate = CLLocationCoordinate2D(latitude: p0.lat + (p1.lat - p0.lat) * t, longitude: lon)
+            let c = CLLocationCoordinate2D(latitude: p0.lat + (p1.lat - p0.lat) * t, longitude: lon)
+            if !wholeWorld && !vis.contains(MKMapPoint(c)) && !vis.contains(MKMapPoint(a.coordinate)) { continue }
+            // 动得太少（不到约 50 米）就不动，省掉一次重画
+            if abs(c.latitude - a.coordinate.latitude) < 0.0005 && abs(c.longitude - a.coordinate.longitude) < 0.0005 { continue }
+            a.coordinate = c
         }
     }
 

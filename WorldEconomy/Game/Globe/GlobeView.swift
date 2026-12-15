@@ -16,8 +16,9 @@ struct GlobeView: UIViewRepresentable {
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView(frame: .zero)
         v.backgroundColor = .clear
-        v.antialiasingMode = .multisampling4X
-        v.preferredFramesPerSecond = 60
+        let mode = controller.energyMode
+        v.antialiasingMode = mode == .smooth ? .multisampling4X : (mode == .balanced ? .multisampling2X : .none)
+        v.preferredFramesPerSecond = interactive ? mode.globeFPS : min(30, mode.globeFPS)
         v.rendersContinuously = true
         v.scene = context.coordinator.scene
         v.pointOfView = context.coordinator.cameraNode
@@ -49,6 +50,7 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
     private weak var view: SCNView?
     private var link: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
+    private var energy: EnergyMode?
 
     // 相机
     private var camLat: Double = 22
@@ -279,6 +281,15 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         link?.isPaused = c.suspended
         view?.rendersContinuously = !c.suspended
         view?.isPlaying = !c.suspended
+        let mode = c.energyMode
+        if mode != energy {
+            energy = mode
+            // 主菜单后面转的那颗地球不用太高帧率
+            let fps = interactive ? mode.globeFPS : min(30, mode.globeFPS)
+            view?.preferredFramesPerSecond = fps
+            view?.antialiasingMode = mode == .smooth ? .multisampling4X : (mode == .balanced ? .multisampling2X : .none)
+            link?.preferredFrameRateRange = CAFrameRateRange(minimum: Float(min(15, fps)), maximum: Float(fps), preferred: Float(fps))
+        }
         guard let e = c.engine else {
             if lastStructure != -2 {
                 lastStructure = -2

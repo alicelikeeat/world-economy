@@ -28,6 +28,7 @@ struct GamePlayView: View {
     @State private var lastSpeed: Double = 1
     @Namespace private var glassNS
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
+    @ObservedObject private var energy = EnergyMonitor.shared
 
     var body: some View {
         ZStack {
@@ -50,6 +51,10 @@ struct GamePlayView: View {
             Button(mapMode == "apple" ? "地图：切换到离线地球" : "地图：切换到苹果 3D 卫星图") {
                 mapMode = mapMode == "apple" ? "globe" : "apple"
             }
+            Button("\(energy.label)（点一下切换）") {
+                energy.cycle()
+                game.showToast("画面：\(energy.chosen.name)。\(Self.energyHint(energy.chosen))")
+            }
             Button("作弊") { sheet = .cheats }
             Button("继续", role: .cancel) {}
         }
@@ -62,6 +67,14 @@ struct GamePlayView: View {
             }
         }
         .onDisappear { OrientationLock.set(false) }
+    }
+
+    static func energyHint(_ m: EnergyMode) -> String {
+        switch m {
+        case .smooth: return "动画最顺，手机会热一些"
+        case .balanced: return "顺滑和发热之间折中"
+        case .saver: return "最凉最省电，地图平面、标记少一些"
+        }
     }
 
     @ViewBuilder
