@@ -39,10 +39,11 @@ jobs:
           set +e
           OUT=WorldEconomy/Resources/Game/globe_day.jpg
           for u in \
-            https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74092/world.topo.bathy.200407.3x5400x2700.jpg \
-            https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg \
-            https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73751/world.topo.bathy.200407.3x5400x2700.jpg; do
-            curl -sSfL --max-time 120 -o /tmp/bm.jpg "$u" || continue
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans_12000.jpg?width=5400" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Whole_world_-_land_and_oceans.jpg?width=5400" \
+            "https://commons.wikimedia.org/wiki/Special:FilePath/Land_shallow_topo_8192.jpg?width=5400" \
+            https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74092/world.topo.bathy.200407.3x5400x2700.jpg; do
+            curl -sSfL --connect-timeout 15 --max-time 120 -A "WorldEconomyCI/1.0 (GitHub Actions build)" -o /tmp/bm.jpg "$u" || continue
             W=$(sips -g pixelWidth /tmp/bm.jpg 2>/dev/null | awk '/pixelWidth/{print $2}')
             if [ "${W:-0}" -ge 4000 ]; then
               sips -z 2048 4096 /tmp/bm.jpg --out "$OUT" >/dev/null && sips -s formatOptions 82 "$OUT" >/dev/null

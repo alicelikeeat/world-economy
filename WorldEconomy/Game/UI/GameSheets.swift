@@ -642,7 +642,7 @@ struct AgentSheet: View {
             Text("在地图上点一个国家，选「暗中资助」，或者在灾难发生时出手相救。声望越高，各国海关越手下留情；受助的国家会暗中帮灯塔通风报信，让包围圈收得更慢。")
                 .font(.caption).glassText(.white.opacity(0.75))
             if !a.allies.isEmpty {
-                FlowChips(items: a.allies.map { e.name($0) })
+                AllyChips(items: a.allies.map { e.name($0) })
             }
             Text("善举 \(a.heroActs) 次 · 盟友 \(a.allies.count) 个").font(.caption2).glassText(.white.opacity(0.6))
         }
@@ -686,7 +686,7 @@ struct AgentSheet: View {
 }
 
 /// 一排会自动换行的玻璃小标签
-struct FlowChips: View {
+struct AllyChips: View {
     let items: [String]
     var body: some View {
         let rows = stride(from: 0, to: items.count, by: 4).map { Array(items[$0..<min(items.count, $0 + 4)]) }
