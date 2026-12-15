@@ -2,6 +2,10 @@ name: Simulator screenshots
 
 on:
   workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label (macos-15 or macos-15-intel when arm64 is busy)"
+        default: macos-15
   push:
     branches: [main]
     paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/**']
@@ -12,7 +16,7 @@ permissions:
 jobs:
   shots:
     if: "!contains(github.event.head_commit.message, '[no-ipa]')"
-    runs-on: macos-15
+    runs-on: ${{ inputs.runner || 'macos-15' }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
