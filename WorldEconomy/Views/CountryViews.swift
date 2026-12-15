@@ -26,7 +26,7 @@ struct CountryListView: View {
                 }
             }
             .scrollContentBackground(.hidden)
-            .searchable(text: $query, prompt: "搜索国家、地区或代码")
+            .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "搜索国家、地区或代码")
             .navigationTitle("国家与地区")
             .economyScreen()
         }
