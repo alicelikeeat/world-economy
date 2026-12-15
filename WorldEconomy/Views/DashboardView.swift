@@ -3,6 +3,8 @@ import Charts
 
 struct DashboardView: View {
     @EnvironmentObject var store: DataStore
+    @State private var showSettings = false
+    @State private var factOffset = 0
 
     var body: some View {
         NavigationStack {
@@ -13,6 +15,7 @@ struct DashboardView: View {
                             .glassCard(padding: 12)
                     }
                     WorldHeaderCard()
+                    FunFactCard(offset: $factOffset)
                     SectionHeader(title: "主要经济体", subtitle: "实际 GDP 增速，点开看详情")
                     GlassGroup {
                         LazyVGrid(columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)], spacing: 12) {
@@ -40,6 +43,14 @@ struct DashboardView: View {
                     }
                     .disabled(store.isRefreshing)
                 }
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button { showSettings = true } label: { Image(systemName: "gearshape") }
+                }
+            }
+            .sheet(isPresented: $showSettings) {
+                DataSettingsView()
+                    .environmentObject(store)
+                    .presentationDetents([.large])
             }
             .economyScreen()
         }

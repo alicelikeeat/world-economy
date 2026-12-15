@@ -26,8 +26,8 @@ struct RootView: View {
                 .tabItem { Label("对比", systemImage: "chart.xyaxis.line") }
             AnalysisView()
                 .tabItem { Label("分析", systemImage: "function") }
-            DataSettingsView()
-                .tabItem { Label("数据", systemImage: "externaldrive") }
+            LearnView()
+                .tabItem { Label("学堂", systemImage: "graduationcap") }
         }
         .minimizingTabBar()
     }

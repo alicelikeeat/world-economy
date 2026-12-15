@@ -19,11 +19,13 @@ struct IndicatorDetailView: View {
         ScrollView {
             VStack(spacing: 14) {
                 chartCard
-                if !full.isEmpty {
+                if let last = full.last {
+                    SchoolTakesCard(country: country, indicator: indicator, value: last.value)
                     statsCard
                     rankCard
                 }
                 aboutCard
+                ConceptLinksCard(indicator: indicator)
                 if !full.isEmpty { tableCard }
                 DataSourceFootnote()
             }

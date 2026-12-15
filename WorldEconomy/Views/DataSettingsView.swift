@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DataSettingsView: View {
     @EnvironmentObject var store: DataStore
+    @Environment(\.dismiss) private var dismiss
     @State private var confirmReset = false
 
     var body: some View {
@@ -56,7 +57,11 @@ struct DataSettingsView: View {
             }
             .scrollContentBackground(.hidden)
             .background(AppBackground())
-            .navigationTitle("数据")
+            .navigationTitle("数据与设置")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .confirmationAction) { Button("完成") { dismiss() } }
+            }
             .confirmationDialog("恢复为安装包自带数据？", isPresented: $confirmReset, titleVisibility: .visible) {
                 Button("恢复", role: .destructive) { store.resetToBundled() }
             } message: {

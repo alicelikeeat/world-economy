@@ -120,6 +120,15 @@ extension View {
             .background(AppBackground())
             .navigationDestination(for: Country.self) { CountryDetailView(country: $0) }
             .navigationDestination(for: IndicatorRoute.self) { IndicatorDetailView(country: $0.country, indicator: $0.indicator) }
+            .navigationDestination(for: School.self) { SchoolDetailView(school: $0) }
+            .navigationDestination(for: Concept.self) { ConceptDetailView(concept: $0) }
+            .navigationDestination(for: LearnRoute.self) { route in
+                switch route {
+                case .quiz: QuizView()
+                case .centralBank: CentralBankGame()
+                case .timeline: SchoolTimelineView()
+                }
+            }
     }
 
     /// 年份坐标轴，避免显示成 "2,015"
