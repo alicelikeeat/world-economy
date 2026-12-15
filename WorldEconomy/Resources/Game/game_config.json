@@ -1,5 +1,5 @@
 {
- "version": 2,
+ "version": 3,
  "goods": [
   {
    "id": "electronics",
@@ -714,8 +714,8 @@
    "id": "easy",
    "name": "轻松",
    "startCash": 45,
-   "targetNetWorth": 500,
-   "targetCountries": 8,
+   "targetNetWorth": 1800,
+   "targetCountries": 14,
    "enforcementScale": 0.6,
    "seizureScale": 0.8,
    "eventScale": 0.8
@@ -724,8 +724,8 @@
    "id": "normal",
    "name": "标准",
    "startCash": 32,
-   "targetNetWorth": 800,
-   "targetCountries": 12,
+   "targetNetWorth": 3000,
+   "targetCountries": 20,
    "enforcementScale": 1.0,
    "seizureScale": 1.0,
    "eventScale": 1.0
@@ -734,8 +734,8 @@
    "id": "hard",
    "name": "困难",
    "startCash": 24,
-   "targetNetWorth": 1200,
-   "targetCountries": 18,
+   "targetNetWorth": 4500,
+   "targetCountries": 28,
    "enforcementScale": 1.4,
    "seizureScale": 1.2,
    "eventScale": 1.3
@@ -743,19 +743,23 @@
  ],
  "balance": {
   "startInfluence": 3,
-  "baseSpread": 0.032,
-  "deliverySeed": 0.018,
+  "baseSpread": 0.01,
+  "deliverySeed": 0.008,
   "passivePerTrillion": 0.07,
-  "alertDecay": 0.18,
-  "enforcementGain": 0.55,
-  "enforcementDecay": 0.02,
+  "alertDecay": 0.12,
+  "enforcementGain": 1.4,
+  "enforcementDecay": 0.03,
   "seizureEnforcement": 0.4,
-  "landSpill": 0.012,
-  "airSeed": 0.0035,
+  "landSpill": 0.004,
+  "airSeed": 0.0012,
   "branchThreshold": 0.3,
   "eventChancePerDay": 0.012,
   "bubbleChancePerDay": 0.06,
-  "licenseCost": 0.12
+  "licenseCost": 0.12,
+  "legalAlert": 0.12,
+  "smuggleAlert": 0.9,
+  "governmentChancePerDay": 0.025,
+  "governmentMinDay": 40
  },
  "protagonist": {
   "codename": "灯塔",
@@ -901,5 +905,863 @@
   "repDecayPerDay": 0.02,
   "seizureCutAt100": 0.25,
   "tipChancePerDayPerAlly": 0.002
- }
+ },
+ "government": [
+  {
+   "id": "gov_tariff",
+   "kind": "government",
+   "weight": 1.4,
+   "minDay": 40,
+   "days": 0,
+   "symbol": "percent",
+   "concept": "tariff",
+   "title": "{country}要对你的货加征关税",
+   "text": "{country}财政部说外国公司赚走了太多钱，准备对你运来的货加征 15 点关税，为期 120 天。",
+   "choices": [
+    {
+     "label": "照单全收",
+     "effects": [
+      {
+       "type": "tariffHike",
+       "value": 15,
+       "days": 120
+      }
+     ],
+     "hint": "关税 +15 点，持续 120 天",
+     "symbol": "checkmark.seal"
+    },
+    {
+     "label": "游说议会",
+     "effects": [
+      {
+       "type": "influenceCost",
+       "value": 3
+      },
+      {
+       "type": "tariffHike",
+       "value": 5,
+       "days": 120
+      }
+     ],
+     "hint": "花 3 点影响力，只加 5 点",
+     "requires": [
+      "influence:3"
+     ],
+     "symbol": "building.columns"
+    },
+    {
+     "label": "在当地建厂（花 {cost} 的两倍）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -2,
+       "scaleCost": true
+      },
+      {
+       "type": "penetration",
+       "value": 0.04
+      },
+      {
+       "type": "alert",
+       "value": -10
+      }
+     ],
+     "hint": "不加税，渗透 +4%，警觉 −10",
+     "symbol": "hammer"
+    },
+    {
+     "label": "以慈善家身份出面谈判",
+     "effects": [
+      {
+       "type": "reputation",
+       "value": 2
+      },
+      {
+       "type": "alert",
+       "value": -5
+      }
+     ],
+     "hint": "不加税，声望 +2",
+     "requires": [
+      "identity:philanthropist",
+      "reputation:15"
+     ],
+     "symbol": "heart"
+    },
+    {
+     "label": "撤出{country}",
+     "effects": [
+      {
+       "type": "closeRoutes"
+      },
+      {
+       "type": "penetration",
+       "value": -0.05
+      },
+      {
+       "type": "alert",
+       "value": -20
+      }
+     ],
+     "hint": "关掉所有通往{country}的航线，渗透 −5%",
+     "requires": [
+      "notHQ"
+     ],
+     "symbol": "arrow.uturn.backward"
+    }
+   ]
+  },
+  {
+   "id": "gov_idcheck",
+   "kind": "government",
+   "weight": 1.2,
+   "minDay": 60,
+   "days": 0,
+   "needsAlert": 20,
+   "atAgent": true,
+   "symbol": "person.text.rectangle",
+   "concept": "institutions",
+   "title": "{country}边检突击核查灯塔的身份",
+   "text": "灯塔在{country}落脚时，边检和移民局突然上门核对证件，问得很细。",
+   "choices": [
+    {
+     "label": "拿出证件，硬扛过去",
+     "effects": [
+      {
+       "type": "identityExposure",
+       "value": 25
+      }
+     ],
+     "hint": "身份暴露度 +25",
+     "requires": [
+      "notBurned"
+     ],
+     "symbol": "person.badge.shield.checkmark"
+    },
+    {
+     "label": "换上备用身份（{cost} 的一半）",
+     "effects": [
+      {
+       "type": "newIdentity"
+      },
+      {
+       "type": "cash",
+       "value": -0.5,
+       "scaleCost": true
+      }
+     ],
+     "hint": "换一个新身份，暴露度清零",
+     "requires": [
+      "spareIdentity",
+      "safehouseHere"
+     ],
+     "symbol": "theatermasks"
+    },
+    {
+     "label": "躲进安全屋避风头",
+     "effects": [
+      {
+       "type": "travelBan",
+       "days": 30
+      },
+      {
+       "type": "exposureCut",
+       "value": 10
+      }
+     ],
+     "hint": "30 天走不了，但没被查到，暴露度 −10",
+     "requires": [
+      "safehouseHere"
+     ],
+     "symbol": "house.lodge"
+    },
+    {
+     "label": "让当地的朋友打招呼",
+     "effects": [
+      {
+       "type": "exposureCut",
+       "value": 20
+      }
+     ],
+     "hint": "暴露度 −20",
+     "requires": [
+      "ally"
+     ],
+     "symbol": "person.2"
+    },
+    {
+     "label": "连夜出境",
+     "effects": [
+      {
+       "type": "agentFlee"
+      },
+      {
+       "type": "alert",
+       "value": 8
+      },
+      {
+       "type": "identityExposure",
+       "value": 10
+      }
+     ],
+     "hint": "躲到最安全的另一处安全屋，{country}警觉 +8",
+     "requires": [
+      "otherSafehouse",
+      "notBanned"
+     ],
+     "symbol": "airplane.departure"
+    }
+   ]
+  },
+  {
+   "id": "gov_audit",
+   "kind": "government",
+   "weight": 1.2,
+   "minDay": 80,
+   "days": 0,
+   "needsAlert": 25,
+   "symbol": "doc.text.magnifyingglass",
+   "concept": "institutions",
+   "title": "{country}税务局要查你公司的账",
+   "text": "{country}税务局发来通知：你在当地的公司要接受全面审计，账本、合同和货单都要交出来。",
+   "choices": [
+    {
+     "label": "配合审计",
+     "effects": [
+      {
+       "type": "localPause",
+       "days": 20
+      },
+      {
+       "type": "alert",
+       "value": -15
+      }
+     ],
+     "hint": "往{country}的货停 20 天，查完警觉 −15",
+     "symbol": "checkmark.seal"
+    },
+    {
+     "label": "补税了事（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "alert",
+       "value": -5
+      }
+     ],
+     "hint": "花钱买平安，警觉 −5",
+     "symbol": "dollarsign.circle"
+    },
+    {
+     "label": "做一套干净的账",
+     "effects": [
+      {
+       "type": "influenceCost",
+       "value": 2
+      },
+      {
+       "type": "alert",
+       "value": 25,
+       "chance": 0.3
+      }
+     ],
+     "hint": "花 2 点影响力；七成能过关，三成被识破（警觉 +25）",
+     "requires": [
+      "influence:2"
+     ],
+     "symbol": "doc.on.doc"
+    },
+    {
+     "label": "先停掉走私再说",
+     "effects": [
+      {
+       "type": "stopSmuggling"
+      },
+      {
+       "type": "alert",
+       "value": -10
+      }
+     ],
+     "hint": "往{country}的走私航线全部改成合规，警觉 −10",
+     "requires": [
+      "smuggling"
+     ],
+     "symbol": "shippingbox"
+    },
+    {
+     "label": "以商人身份应付",
+     "effects": [
+      {
+       "type": "alert",
+       "value": -8
+      },
+      {
+       "type": "identityExposure",
+       "value": 8
+      }
+     ],
+     "hint": "商人对账本很熟，警觉 −8，暴露度 +8",
+     "requires": [
+      "identity:merchant"
+     ],
+     "symbol": "briefcase"
+    }
+   ]
+  },
+  {
+   "id": "gov_freeze",
+   "kind": "government",
+   "weight": 1.0,
+   "minDay": 120,
+   "days": 0,
+   "needsAlert": 50,
+   "symbol": "snowflake",
+   "concept": "sanctions",
+   "title": "{country}冻结了你公司的账户",
+   "text": "{country}金融监管部门以“涉嫌违规资金往来”为由，要冻结你公司的一部分资金。",
+   "choices": [
+    {
+     "label": "打官司等解冻",
+     "effects": [
+      {
+       "type": "freeze",
+       "value": 0.25,
+       "days": 90
+      }
+     ],
+     "hint": "账上 25% 的钱冻结 90 天，到期还回来",
+     "symbol": "scalemass"
+    },
+    {
+     "label": "钱早就转进了安全屋",
+     "effects": [
+      {
+       "type": "freeze",
+       "value": 0.08,
+       "days": 60
+      }
+     ],
+     "hint": "只冻住 8%，60 天后还回来",
+     "requires": [
+      "safehouseHere"
+     ],
+     "symbol": "house.lodge"
+    },
+    {
+     "label": "找朋友疏通",
+     "effects": [
+      {
+       "type": "freeze",
+       "value": 0.1,
+       "days": 30
+      }
+     ],
+     "hint": "只冻住 10%，30 天后还回来",
+     "requires": [
+      "ally"
+     ],
+     "symbol": "person.2"
+    },
+    {
+     "label": "认罚了结（{cost} 的两倍）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -2,
+       "scaleCost": true
+      },
+      {
+       "type": "alert",
+       "value": -15
+      }
+     ],
+     "hint": "不冻结，警觉 −15",
+     "symbol": "dollarsign.circle"
+    },
+    {
+     "label": "撤出{country}",
+     "effects": [
+      {
+       "type": "closeRoutes"
+      },
+      {
+       "type": "penetration",
+       "value": -0.1
+      },
+      {
+       "type": "alert",
+       "value": -30
+      }
+     ],
+     "hint": "不冻结，但关掉航线，渗透 −10%",
+     "requires": [
+      "notHQ"
+     ],
+     "symbol": "arrow.uturn.backward"
+    }
+   ]
+  },
+  {
+   "id": "gov_partner",
+   "kind": "government",
+   "weight": 0.8,
+   "minDay": 150,
+   "days": 0,
+   "needsAlert": 15,
+   "symbol": "person.2.badge.gearshape",
+   "concept": "institutions",
+   "title": "{country}要求你和国企合资",
+   "text": "{country}政府要求外国公司必须和当地国企合资经营，对方要拿走一半的收入。",
+   "choices": [
+    {
+     "label": "接受",
+     "effects": [
+      {
+       "type": "profitShare",
+       "value": 0.5,
+       "days": 150
+      },
+      {
+       "type": "alert",
+       "value": -20
+      }
+     ],
+     "hint": "150 天里在{country}的收入少一半，警觉 −20",
+     "symbol": "checkmark.seal"
+    },
+    {
+     "label": "讨价还价",
+     "effects": [
+      {
+       "type": "influenceCost",
+       "value": 4
+      },
+      {
+       "type": "profitShare",
+       "value": 0.25,
+       "days": 150
+      }
+     ],
+     "hint": "花 4 点影响力，只分走 25%",
+     "requires": [
+      "influence:4"
+     ],
+     "symbol": "arrow.left.arrow.right"
+    },
+    {
+     "label": "把船挂当地国旗",
+     "effects": [
+      {
+       "type": "profitShare",
+       "value": 0.15,
+       "days": 150
+      },
+      {
+       "type": "penetration",
+       "value": 0.03
+      }
+     ],
+     "hint": "只分走 15%，渗透 +3%",
+     "requires": [
+      "identity:shipowner"
+     ],
+     "symbol": "ferry"
+    },
+    {
+     "label": "拒绝",
+     "effects": [
+      {
+       "type": "alert",
+       "value": 20
+      },
+      {
+       "type": "tariffHike",
+       "value": 10,
+       "days": 120
+      }
+     ],
+     "hint": "警觉 +20，关税 +10 点",
+     "symbol": "xmark.octagon"
+    }
+   ]
+  },
+  {
+   "id": "gov_inspect",
+   "kind": "government",
+   "weight": 1.2,
+   "minDay": 60,
+   "days": 0,
+   "needsAlert": 30,
+   "symbol": "magnifyingglass",
+   "concept": "tariff",
+   "title": "{country}港口要逐箱检查你的货",
+   "text": "{country}海关决定对你的每一批货开箱检查，走私货很难再混过去。",
+   "choices": [
+    {
+     "label": "让他们查",
+     "effects": [
+      {
+       "type": "localSeizure",
+       "value": 1.8,
+       "days": 60
+      }
+     ],
+     "hint": "60 天里走私货被查扣的概率 ×1.8",
+     "symbol": "checkmark.seal"
+    },
+    {
+     "label": "暂停往{country}走私",
+     "effects": [
+      {
+       "type": "localSmugglePause",
+       "days": 60
+      }
+     ],
+     "hint": "走私船停 60 天，合规货照常",
+     "requires": [
+      "smuggling"
+     ],
+     "symbol": "pause.circle"
+    },
+    {
+     "label": "打点港务局（{cost} 的六成）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -0.6,
+       "scaleCost": true
+      },
+      {
+       "type": "alert",
+       "value": 30,
+       "chance": 0.25
+      }
+     ],
+     "hint": "不加查，但有四分之一可能被举报（警觉 +30）",
+     "symbol": "dollarsign.circle"
+    },
+    {
+     "label": "全部改成合规",
+     "effects": [
+      {
+       "type": "stopSmuggling"
+      },
+      {
+       "type": "alert",
+       "value": -8
+      }
+     ],
+     "hint": "往{country}的走私航线改成合规，警觉 −8",
+     "requires": [
+      "smuggling"
+     ],
+     "symbol": "checkmark.shield"
+    },
+    {
+     "label": "朋友提前通风报信",
+     "effects": [
+      {
+       "type": "localSeizure",
+       "value": 1.2,
+       "days": 60
+      }
+     ],
+     "hint": "查扣概率只 ×1.2",
+     "requires": [
+      "ally"
+     ],
+     "symbol": "person.2"
+    }
+   ]
+  },
+  {
+   "id": "gov_travelban",
+   "kind": "government",
+   "weight": 1.0,
+   "minDay": 100,
+   "days": 0,
+   "needsAlert": 50,
+   "atAgent": true,
+   "symbol": "airplane.circle",
+   "concept": "institutions",
+   "title": "{country}禁止灯塔出境",
+   "text": "{country}把灯塔现在用的身份列进了限制出境名单，机场和港口都在等他。",
+   "choices": [
+    {
+     "label": "等风头过去",
+     "effects": [
+      {
+       "type": "travelBan",
+       "days": 60
+      }
+     ],
+     "hint": "60 天不能离开{country}",
+     "symbol": "hourglass"
+    },
+    {
+     "label": "换新身份出境（{cost} 的一半）",
+     "effects": [
+      {
+       "type": "newIdentity"
+      },
+      {
+       "type": "agentFlee"
+      },
+      {
+       "type": "cash",
+       "value": -0.5,
+       "scaleCost": true
+      }
+     ],
+     "hint": "换身份，躲到另一处安全屋",
+     "requires": [
+      "spareIdentity",
+      "otherSafehouse"
+     ],
+     "symbol": "theatermasks"
+    },
+    {
+     "label": "搭自己的走私船走",
+     "effects": [
+      {
+       "type": "agentFlee"
+      },
+      {
+       "type": "identityExposure",
+       "value": 30
+      },
+      {
+       "type": "alert",
+       "value": 10
+      }
+     ],
+     "hint": "马上走，暴露度 +30，{country}警觉 +10",
+     "requires": [
+      "otherSafehouse",
+      "smuggling"
+     ],
+     "symbol": "ferry"
+    },
+    {
+     "label": "朋友帮忙疏通",
+     "effects": [
+      {
+       "type": "travelBan",
+       "days": 15
+      }
+     ],
+     "hint": "只限制 15 天",
+     "requires": [
+      "ally"
+     ],
+     "symbol": "person.2"
+    },
+    {
+     "label": "伪造死亡现场",
+     "effects": [
+      {
+       "type": "fakeDeath"
+      }
+     ],
+     "hint": "甩掉追捕，但会失去这个地区的安全屋",
+     "requires": [
+      "fakeDeathReady"
+     ],
+     "symbol": "flame"
+    }
+   ]
+  },
+  {
+   "id": "gov_media",
+   "kind": "government",
+   "weight": 1.0,
+   "minDay": 90,
+   "days": 0,
+   "needsAlert": 35,
+   "symbol": "newspaper",
+   "concept": "institutions",
+   "title": "{country}官方媒体点名批评你的公司",
+   "text": "{country}的官方电视台连播三天，说你的公司扰乱市场、偷逃税款。邻国也在关注。",
+   "choices": [
+    {
+     "label": "不回应",
+     "effects": [
+      {
+       "type": "alert",
+       "value": 10
+      },
+      {
+       "type": "regionAlert",
+       "value": 5
+      }
+     ],
+     "hint": "{country}警觉 +10，整个地区 +5",
+     "symbol": "speaker.slash"
+    },
+    {
+     "label": "公关反击（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "alert",
+       "value": -10
+      }
+     ],
+     "hint": "警觉 −10",
+     "symbol": "megaphone"
+    },
+    {
+     "label": "匿名捐建一所学校（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "reputation",
+       "value": 5
+      },
+      {
+       "type": "alert",
+       "value": -15
+      }
+     ],
+     "hint": "声望 +5，警觉 −15",
+     "requires": [
+      "reputation:10"
+     ],
+     "symbol": "graduationcap"
+    },
+    {
+     "label": "收缩业务",
+     "effects": [
+      {
+       "type": "penetration",
+       "value": -0.05
+      },
+      {
+       "type": "alert",
+       "value": -20
+      }
+     ],
+     "hint": "渗透 −5%，警觉 −20",
+     "symbol": "arrow.down.right.circle"
+    }
+   ]
+  },
+  {
+   "id": "gov_nationalize",
+   "kind": "government",
+   "weight": 0.6,
+   "minDay": 200,
+   "days": 0,
+   "needsAlert": 75,
+   "symbol": "building.columns.fill",
+   "concept": "sanctions",
+   "title": "{country}要没收你在当地的仓库和货",
+   "text": "{country}政府宣布对你的公司“依法接管”，仓库、货物和账户都要充公。",
+   "choices": [
+    {
+     "label": "认栽",
+     "effects": [
+      {
+       "type": "penetration",
+       "value": -0.15
+      },
+      {
+       "type": "stashSeize",
+       "value": 1.0
+      },
+      {
+       "type": "safehouseLost"
+      }
+     ],
+     "hint": "渗透 −15%，当地安全屋和里面的钱都没了",
+     "symbol": "xmark.bin"
+    },
+    {
+     "label": "提前把钱和人转走",
+     "effects": [
+      {
+       "type": "stashMove"
+      },
+      {
+       "type": "safehouseLost"
+      },
+      {
+       "type": "penetration",
+       "value": -0.08
+      }
+     ],
+     "hint": "安全屋的钱转到别处，渗透 −8%",
+     "requires": [
+      "safehouseHere",
+      "otherSafehouse"
+     ],
+     "symbol": "arrow.right.circle"
+    },
+    {
+     "label": "找国际仲裁（{cost} 的两倍）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -2,
+       "scaleCost": true
+      },
+      {
+       "type": "penetration",
+       "value": -0.05
+      },
+      {
+       "type": "alert",
+       "value": -10
+      }
+     ],
+     "hint": "渗透只 −5%，警觉 −10",
+     "symbol": "scalemass"
+    },
+    {
+     "label": "朋友在内部拦下来",
+     "effects": [
+      {
+       "type": "alert",
+       "value": -20
+      }
+     ],
+     "hint": "什么都没丢，警觉 −20",
+     "requires": [
+      "ally",
+      "reputation:40"
+     ],
+     "symbol": "person.2"
+    },
+    {
+     "label": "伪造死亡，让公司就此消失",
+     "effects": [
+      {
+       "type": "fakeDeath"
+      },
+      {
+       "type": "penetration",
+       "value": -0.1
+      }
+     ],
+     "hint": "甩掉追捕，渗透 −10%",
+     "requires": [
+      "fakeDeathReady"
+     ],
+     "symbol": "flame"
+    }
+   ]
+  }
+ ]
 }

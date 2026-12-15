@@ -14,7 +14,7 @@ struct GameEngine {
 
     // MARK: 开局
 
-    static func newGame(world: WorldData, cfg: GameConfig, hq: String, difficultyID: String, seed: UInt64, weekly: String?, econ: [CountryEcon]? = nil) -> GameEngine {
+    static func newGame(world: WorldData, cfg: GameConfig, hq: String, difficultyID: String, seed: UInt64, weekly: String?, econ: [CountryEcon]? = nil, endless: Bool = false) -> GameEngine {
         let diff = cfg.difficulty(difficultyID)
         let e = econ ?? world.countries.map { CountryEcon(population: $0.population, gdpPerCapita: $0.gdpPerCapita, tariff: $0.tariff, tradeShare: $0.tradeShare) }
         var countries = [CountryState](repeating: CountryState(), count: world.countries.count)
@@ -29,6 +29,7 @@ struct GameEngine {
                            agent: AgentState(location: hq, identity: cfg.identities.first?.id ?? "merchant",
                                              huntRadius: cfg.hunt.startRadiusKm))
         st.safehouses = [Safehouse(id: 0, country: hq, builtDay: 0)]
+        if endless { st.endless = true }
         var eng = GameEngine(state: st, world: world, cfg: cfg)
         let name = world.country(hq)?.name ?? hq
         eng.news("你在\(name)成立了贸易公司。先开一条航线，把货卖出去。", .info)
@@ -119,6 +120,7 @@ struct GameEngine {
             if e.kind == "tariffWar", e.targets.contains(o), e.targets.contains(d) { t += e.value }
             if e.kind == "fta", let r = e.target, def(o)?.region == r, def(d)?.region == r { t = 0 }
         }
+        for e in state.effects where e.kind == "tariffHike" && e.target == d { t += e.value }
         return max(0, t)
     }
 
@@ -153,6 +155,7 @@ struct GameEngine {
         p *= agentSeizureFactor(i)
         let region = world.countries[i].region
         if state.effects.contains(where: { $0.kind == "seizureBoost" && $0.target == region }) { p *= 1.6 }
+        for e in state.effects where e.kind == "localSeizure" && e.target == dest { p *= e.value }
         return min(0.92, max(0.01, p))
     }
 
@@ -319,6 +322,10 @@ struct GameEngine {
         if r.mode == .sea && !r.chokepoints.isEmpty && !closedChokepoints.isDisjoint(with: r.chokepoints) && r.lastResult == "找不到可走的航道，暂时停航" { return true }
         if r.smuggling, let region = def(r.dest)?.region,
            state.effects.contains(where: { $0.kind == "smugglePause" && $0.target == region }) { return true }
+        for e in state.effects where e.target == r.dest {
+            if e.kind == "localPause" { return true }
+            if e.kind == "localSmugglePause" && r.smuggling { return true }
+        }
         return false
     }
 
@@ -370,7 +377,8 @@ struct GameEngine {
             addExposure(cfg.identityRules.exposurePerSeizure * g.risk)
             news("\(name(r.dest))海关查扣了你的一批\(g.name)", .bad)
         } else {
-            let rev = est.revenue
+            var rev = est.revenue
+            for e in state.effects where e.kind == "profitShare" && e.target == r.dest { rev *= max(0, 1 - e.value) }
             state.cash += rev
             state.totalRevenue += rev
             state.routes[ri].profit += rev
@@ -460,10 +468,13 @@ struct GameEngine {
         // 警觉
         let alertMult = max(0.2, 1 + effect("alertGain"))
         let decay = balance.alertDecay * (1 + effect("alertDecay"))
+        let pressure = pressureScale
         var enforcementGain = 0.0
         for i in 0..<n {
             var c = state.countries[i]
-            c.alert += 0.4 * c.penetration * c.smuggleShare * world.countries[i].customs * alertMult
+            let customs = world.countries[i].customs
+            c.alert += (balance.smuggleAlert ?? 0.4) * c.penetration * c.smuggleShare * customs * alertMult * pressure
+            c.alert += (balance.legalAlert ?? 0) * c.penetration * customs * alertMult * pressure
             c.alert = min(100, max(0, c.alert - decay))
             let level = c.alert >= 100 ? 4 : c.alert >= 80 ? 3 : c.alert >= 60 ? 2 : c.alert >= 40 ? 1 : 0
             if level > c.alertLevel {
@@ -487,7 +498,7 @@ struct GameEngine {
         }
 
         // 全球联合执法
-        state.enforcement += enforcementGain * balance.enforcementGain * difficulty.enforcementScale
+        state.enforcement += enforcementGain * balance.enforcementGain * difficulty.enforcementScale * pressure
         state.enforcement -= balance.enforcementDecay + effect("enforcementDecay")
         state.enforcement = min(100, max(0, state.enforcement))
         state.maxEnforcement = max(state.maxEnforcement, state.enforcement)
@@ -502,6 +513,9 @@ struct GameEngine {
                 for i in state.routes.indices where state.routes[i].mode == .sea && state.routes[i].closedAtCompute.contains(e.target ?? "") {
                     state.routes[i].needsReroute = true
                 }
+            case "frozen":
+                state.cash += e.value
+                news("\(name(e.target ?? ""))解冻了你的账户，\(Money.format(e.value)) 回到了账上", .good)
             default:
                 news("「\(e.title)」的影响结束了", .info)
             }
@@ -510,6 +524,9 @@ struct GameEngine {
         // 新事件
         if state.pending == nil && day > 15 && state.rng.chance(balance.eventChancePerDay * difficulty.eventScale) {
             triggerRandomEvent()
+        }
+        if state.pending == nil && day > (balance.governmentMinDay ?? 40) {
+            maybeTriggerGovernment()
         }
 
         // 机会气泡
@@ -534,7 +551,7 @@ struct GameEngine {
         checkHQ()
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
-        else if netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
+        else if !state.isEndless && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
 
         if state.news.count > 80 { state.news.removeFirst(state.news.count - 80) }
     }
@@ -561,16 +578,37 @@ struct GameEngine {
         state.endDay = state.dayInt
         if o == .won {
             var s = 1
-            if state.dayInt <= 540 { s += 1 }
+            if state.dayInt <= 900 { s += 1 }
             if state.maxEnforcement < 50 { s += 1 }
             state.stars = s
         }
     }
 
+    /// 普通模式赢了以后接着玩：从现在起没有胜利目标，压力越来越大
+    mutating func continueAfterWin() {
+        guard state.outcome == .won else { return }
+        state.wonDay = state.endDay
+        state.continuedAfterWin = true
+        state.outcome = .playing
+        state.endDay = nil
+        news("灯塔没有收手。各国政府也没有。", .warn)
+    }
+
+    /// 无限模式（以及赢了接着玩）里，压力随时间越来越大
+    var pressureScale: Double {
+        guard state.isEndless else { return 1 }
+        let start = Double(state.wonDay ?? 0)
+        return 1 + max(0, state.day - start) / 600
+    }
+
     var score: Int {
         let base = max(0, netWorth)
+        if state.isEndless {
+            let survived = Double(state.endDay ?? state.dayInt)
+            return Int(base * 0.5 + survived * 4) + state.agent.heroActs * 40 + state.stars * 150
+        }
         if state.outcome == .won {
-            let speedBonus = max(0, 720 - Double(state.endDay ?? state.dayInt)) / 720
+            let speedBonus = max(0, 1500 - Double(state.endDay ?? state.dayInt)) / 1500
             return Int(base * (1 + speedBonus)) + state.stars * 150
         }
         return Int(base * 0.5)
@@ -656,11 +694,16 @@ struct GameEngine {
 
         let title = fill(e.title, country: country, a: a, b: b, region: region, cost: cost)
         let text = fill(e.text, country: country, a: a, b: b, region: region, cost: cost)
-        let choices = (e.choices ?? []).map { ChoiceDef(label: fill($0.label, country: country, a: a, b: b, region: region, cost: cost), effects: $0.effects) }
+        let choices = (e.choices ?? []).map { c -> ChoiceDef in
+            var c = c
+            c = ChoiceDef(label: fill(c.label, country: country, a: a, b: b, region: region, cost: cost), effects: c.effects,
+                          requires: c.requires, hint: c.hint.map { fill($0, country: country, a: a, b: b, region: region, cost: cost) }, symbol: c.symbol)
+            return c
+        }
         let tone: NewsItem.Tone = e.kind == "demand" && (e.value ?? 1) > 1 ? .good : (e.kind == "fta" ? .good : (e.kind == "disaster" ? .info : .warn))
         news(title, tone, concept: e.concept)
         state.pending = PendingEvent(eventID: e.id, title: title, text: text, concept: e.concept, choices: choices,
-                                     country: country, region: region, cost: cost)
+                                     country: country, region: region, cost: cost, symbol: e.symbol)
     }
 
     private mutating func addEffect(kind: String, days: Int, target: String?, value: Double, title: String) {
@@ -689,6 +732,11 @@ struct GameEngine {
         guard let p = state.pending else { return }
         state.pending = nil
         guard let choice, choice >= 0, choice < p.choices.count else { return }
+        // 条件不够的选项不能选；万一传进来了，就当没选
+        if choiceBlockReason(p.choices[choice], in: p) != nil {
+            state.pending = p
+            return
+        }
         let ci = p.country.flatMap { idx($0) }
         for ef in p.choices[choice].effects {
             if let ch = ef.chance, !state.rng.chance(ch) { continue }
@@ -729,7 +777,7 @@ struct GameEngine {
             case "identityExposure":
                 addExposure(ef.amount)
             default:
-                break
+                applyGovernmentEffect(ef, pending: p)
             }
         }
     }

@@ -71,6 +71,7 @@ struct UpgradeDef: Codable, Identifiable, Hashable {
 struct EffectDef: Codable, Hashable {
     let type: String
     var value: Double? = nil
+    var days: Int? = nil
     var chance: Double? = nil
     var scaleCost: Bool? = nil
     var scaleNetWorth: Double? = nil
@@ -80,6 +81,13 @@ struct EffectDef: Codable, Hashable {
 struct ChoiceDef: Codable, Hashable {
     let label: String
     let effects: [EffectDef]
+    /// 需要的条件：safehouseHere / otherSafehouse / agentHere / ally / notBurned / fakeDeathReady /
+    /// identity:<身份> / reputation:<数值> / influence:<数值> / branch
+    var requires: [String]? = nil
+    /// 选项下面的一行说明：选了会怎样
+    var hint: String? = nil
+    /// 选项的图标
+    var symbol: String? = nil
 }
 
 struct EventDef: Codable, Identifiable, Hashable {
@@ -92,6 +100,9 @@ struct EventDef: Codable, Identifiable, Hashable {
     var value: Double? = nil
     var needsAlert: Double? = nil
     var needsHunt: Int? = nil
+    /// 当地政府施压：落在灯塔所在的国家
+    var atAgent: Bool? = nil
+    var symbol: String? = nil
     let title: String
     let text: String
     let concept: String?
@@ -123,6 +134,13 @@ struct BalanceDef: Codable, Hashable {
     let branchThreshold: Double
     let eventChancePerDay: Double
     let bubbleChancePerDay: Double
+    /// 外国公司渗透越深，本地政府越警觉（合规贸易也算）
+    var legalAlert: Double? = nil
+    /// 走私让警觉上升的速度
+    var smuggleAlert: Double? = nil
+    /// 当地政府施压：每天的基础概率
+    var governmentChancePerDay: Double? = nil
+    var governmentMinDay: Int? = nil
     let licenseCost: Double
 }
 
@@ -211,6 +229,8 @@ struct GameConfig: Codable {
     let vehicles: [VehicleDef]
     let upgrades: [UpgradeDef]
     let events: [EventDef]
+    /// 当地政府施压（加税、查身份、查账……）
+    var government: [EventDef]? = nil
     let difficulties: [DifficultyDef]
     let balance: BalanceDef
     let protagonist: ProtagonistDef

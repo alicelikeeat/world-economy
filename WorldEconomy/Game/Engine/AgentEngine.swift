@@ -106,9 +106,14 @@ extension GameEngine {
     func canMove(to country: String) -> String? {
         if country == state.agent.location { return "灯塔已经在这里" }
         guard safehouse(in: country) != nil else { return "只能转移到自己的安全屋" }
+        if isTravelBanned { return "\(name(state.agent.location))限制灯塔出境，暂时走不了" }
         if moveCooldownLeft > 0 { return "还要等 \(moveCooldownLeft) 天才能再次转移" }
         if state.cash < cfg.safehouse.moveCost { return "资金不够" }
         return nil
+    }
+
+    var isTravelBanned: Bool {
+        state.effects.contains { $0.kind == "travelBan" && $0.target == state.agent.location }
     }
 
     var fakeDeathCooldownLeft: Int {
@@ -401,7 +406,11 @@ extension GameEngine {
             }
             state.agent.huntRadius -= huntShrinkPerDay
             let margin = huntMarginKm ?? 1
-            if margin <= 0 || state.agent.huntRadius <= 60 {
+            if (margin <= 0 || state.agent.huntRadius <= 60) && state.invincible == true {
+                state.agent.huntCenter = nil
+                state.agent.huntRadius = cfg.hunt.startRadiusKm
+                news("包围圈收拢的那一刻，灯塔又一次凭空消失了", .info)
+            } else if margin <= 0 || state.agent.huntRadius <= 60 {
                 news("包围圈在\(name(state.agent.location))收拢，灯塔被捕了", .bad)
                 finish(.lostCaptured)
                 return

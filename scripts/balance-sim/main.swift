@@ -5,7 +5,7 @@ import Foundation
 
 let args = CommandLine.arguments
 let runs = args.count > 1 ? Int(args[1]) ?? 20 : 20
-let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard"]
+let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "endless"]
 let world = WorldData.shared
 let cfg = GameConfig.shared
 let router = SeaRouter(world: world)
@@ -20,11 +20,18 @@ func seaPath(_ a: String, _ b: String) -> [GeoPoint]? {
     return p
 }
 
+var govSeen = 0, blockedSeen = 0, choicesSeen = 0
+
 struct Bot {
     var rng: SeededRNG
     mutating func act(_ e: inout GameEngine) {
         // 事件：选第一个选项（如果有）
-        if let p = e.state.pending { e.resolvePending(choice: p.choices.isEmpty ? nil : Int(rng.next() % UInt64(p.choices.count))) }
+        if let p = e.state.pending {
+            let ok = p.choices.indices.filter { e.choiceBlockReason(p.choices[$0], in: p) == nil }
+            if p.government == true { govSeen += 1; blockedSeen += p.choices.count - ok.count; choicesSeen += p.choices.count }
+            e.resolvePending(choice: ok.isEmpty ? nil : ok[Int(rng.next() % UInt64(ok.count))])
+            if e.state.pending != nil { e.state.pending = nil }
+        }
         // 气泡
         for b in e.state.bubbles { _ = e.collectBubble(b.id) }
         // 升级：最便宜的可买项，不选「全面合规」
@@ -64,23 +71,27 @@ for diff in difficulties {
     var days: [Int] = [], outcomes: [String: Int] = [:]
     for r in 0..<runs {
         let seed = UInt64(1000 + r * 7919)
-        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: diff, seed: seed, weekly: nil)
+        let endless = diff == "endless"
+        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: endless ? "normal" : diff, seed: seed, weekly: nil, endless: endless)
         e.state.seenTutorial = true
         var bot = Bot(rng: SeededRNG(seed: seed ^ 0xABCDEF))
-        var firstBranch = -1, level2 = -1
+        var firstBranch = -1, level2 = -1, maxAlert = 0.0
         while !e.state.outcome.isOver && e.state.day < 4000 {
             bot.act(&e)
             e.advance(1)
             if firstBranch < 0 && e.countriesAtTarget >= 2 { firstBranch = e.state.dayInt }
             if level2 < 0 && e.agent.huntLevel >= 2 { level2 = e.state.dayInt }
+            maxAlert = max(maxAlert, e.state.countries.map(\.alert).max() ?? 0)
         }
         let o = e.state.outcome.isOver ? "\(e.state.outcome)" : "timeout"
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
-        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d",
+        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
-                     e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2))
+                     e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count))
     }
     let s = days.sorted()
+    print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen)")
+    govSeen = 0; blockedSeen = 0; choicesSeen = 0
     print("== \(diff): median day \(s[s.count / 2]), min \(s.first!), max \(s.last!), outcomes \(outcomes)")
 }

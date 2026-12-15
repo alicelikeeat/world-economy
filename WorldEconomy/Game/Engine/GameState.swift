@@ -114,6 +114,9 @@ struct PendingEvent: Codable, Hashable {
     var country: String?
     var region: String?
     var cost: Double
+    var symbol: String? = nil
+    /// 当地政府施压的事件（卡片上显示「当地政府」）
+    var government: Bool? = nil
 }
 
 enum GameOutcome: String, Codable {
@@ -168,8 +171,19 @@ struct GameState: Codable {
     var seenTutorial = false
     var agent: AgentState
     var safehouses: [Safehouse] = []
+    /// 无限模式：没有胜利目标，压力越来越大
+    var endless: Bool? = nil
+    /// 普通模式赢了以后选择接着玩
+    var continuedAfterWin: Bool? = nil
+    var wonDay: Int? = nil
+    var governmentEvents: Int? = nil
+    /// 这局开过作弊（不进排行榜）
+    var cheated: Bool? = nil
+    /// 作弊：灯塔不会被捕
+    var invincible: Bool? = nil
 
     var dayInt: Int { Int(day) }
+    var isEndless: Bool { endless == true || continuedAfterWin == true }
 }
 
 /// 存档文件
