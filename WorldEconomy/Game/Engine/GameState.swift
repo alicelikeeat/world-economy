@@ -1,0 +1,188 @@
+import Foundation
+
+// MARK: - 游戏状态（可存档）
+// 纯数据，不依赖界面。存档带版本号，以后改结构时在 GameSave.migrate 里升级旧存档。
+
+/// 可复现的随机数（SplitMix64），同一个种子每次结果一样，用于每周挑战
+struct SeededRNG: Codable, Hashable {
+    var state: UInt64
+
+    init(seed: UInt64) { state = seed &+ 0x9E3779B97F4A7C15 }
+
+    mutating func next() -> UInt64 {
+        state &+= 0x9E3779B97F4A7C15
+        var z = state
+        z = (z ^ (z >> 30)) &* 0xBF58476D1CE4E5B9
+        z = (z ^ (z >> 27)) &* 0x94D049BB133111EB
+        return z ^ (z >> 31)
+    }
+
+    mutating func double() -> Double { Double(next() >> 11) / Double(1 << 53) }
+    mutating func chance(_ p: Double) -> Bool { double() < p }
+    mutating func int(_ n: Int) -> Int { n <= 0 ? 0 : Int(next() % UInt64(n)) }
+
+    mutating func weighted<T>(_ items: [(T, Double)]) -> T? {
+        let total = items.reduce(0) { $0 + max(0, $1.1) }
+        guard total > 0 else { return nil }
+        var r = double() * total
+        for (item, w) in items {
+            r -= max(0, w)
+            if r <= 0 { return item }
+        }
+        return items.last?.0
+    }
+}
+
+struct CountryEcon: Codable, Hashable {
+    var population: Double
+    var gdpPerCapita: Double
+    var tariff: Double
+    var tradeShare: Double
+    var gdp: Double { population * gdpPerCapita }
+}
+
+struct CountryState: Codable, Hashable {
+    var penetration: Double = 0
+    var alert: Double = 0
+    var smuggleShare: Double = 0      // 最近运到这里的货里走私的比例
+    var milestones: Int = 0           // 1 = 10%，2 = 30%，4 = 60%
+    var alertLevel: Int = 0           // 已经播报过的警觉等级
+    var joinedEnforcement = false
+    var revenue: Double = 0
+    var deliveries: Int = 0
+    var seizures: Int = 0
+}
+
+struct RouteState: Codable, Identifiable, Hashable {
+    var id: Int
+    var origin: String
+    var dest: String
+    var mode: TransportMode
+    var goodID: String
+    var smuggling: Bool
+    var path: [GeoPoint]              // 已加密的路径点
+    var lengthKm: Double
+    var progress: Double = 0          // 0…1
+    var outbound = true
+    var trips = 0
+    var profit: Double = 0
+    var seized = 0
+    var lastResult: String? = nil
+    var chokepoints: [String] = []    // 路径经过的海峡
+    var closedAtCompute: [String] = [] // 计算路径时关着的海峡
+    var needsReroute = false
+    var openCost: Double = 0
+    var openedDay: Int = 0
+
+    /// 当前载具在路径上的位置（0 = 起点，1 = 终点）
+    var position: Double { outbound ? progress : 1 - progress }
+}
+
+struct ActiveEffect: Codable, Identifiable, Hashable {
+    var id: Int
+    var kind: String          // chokepoint / countryDemand / tariffWar / demand / fta / storm / smugglePause / seizureBoost
+    var endsDay: Double
+    var target: String?       // 海峡、国家或地区
+    var targets: [String] = []
+    var value: Double
+    var title: String
+}
+
+struct NewsItem: Codable, Identifiable, Hashable {
+    enum Tone: String, Codable { case good, bad, info, warn }
+    var id: Int
+    var day: Int
+    var text: String
+    var tone: Tone
+    var concept: String? = nil
+}
+
+struct Bubble: Codable, Identifiable, Hashable {
+    var id: Int
+    var country: String
+    var point: GeoPoint
+    var expires: Double
+    var reward: Int
+}
+
+struct PendingEvent: Codable, Hashable {
+    var eventID: String
+    var title: String
+    var text: String
+    var concept: String?
+    var choices: [ChoiceDef]
+    var country: String?
+    var region: String?
+    var cost: Double
+}
+
+enum GameOutcome: String, Codable {
+    case playing, won, lostEnforcement, lostBankrupt, lostHQ, lostCaptured
+
+    var isOver: Bool { self != .playing }
+    var title: String {
+        switch self {
+        case .playing: return "进行中"
+        case .won: return "生意做成了"
+        case .lostEnforcement: return "全球联合执法收网"
+        case .lostBankrupt: return "资金链断了"
+        case .lostHQ: return "总部被查封"
+        case .lostCaptured: return "灯塔被捕"
+        }
+    }
+}
+
+struct GameState: Codable {
+    static let currentVersion = 2
+
+    var version = GameState.currentVersion
+    var seed: UInt64
+    var rng: SeededRNG
+    var difficultyID: String
+    var weekly: String?               // 每周挑战的周编号，比如 2026-W51
+    var hq: String
+    var day: Double = 0
+    var lastSettledDay = 0
+    var cash: Double
+    var influence: Double
+    var enforcement: Double = 0
+    var maxEnforcement: Double = 0
+    var econ: [CountryEcon]
+    var countries: [CountryState]
+    var routes: [RouteState] = []
+    var nextID = 1
+    var upgrades: Set<String> = []
+    var unlockedGoods: Set<String>
+    var effects: [ActiveEffect] = []
+    var news: [NewsItem] = []
+    var bubbles: [Bubble] = []
+    var pending: PendingEvent? = nil
+    var outcome: GameOutcome = .playing
+    var negativeCashDays = 0
+    var backupUsed = false
+    var totalRevenue: Double = 0
+    var totalSeizures = 0
+    var passiveAdjust: Double = 0
+    var endDay: Int? = nil
+    var stars = 0
+    var seenTutorial = false
+    var agent: AgentState
+    var safehouses: [Safehouse] = []
+
+    var dayInt: Int { Int(day) }
+}
+
+/// 存档文件
+struct GameSave: Codable {
+    var version: Int
+    var savedAt: Date
+    var state: GameState
+
+    static func migrate(_ data: Data) -> GameState? {
+        guard let save = try? JSONDecoder().decode(GameSave.self, from: data) else { return nil }
+        var s = save.state
+        // 以后升级存档结构时，在这里按 save.version 逐级迁移
+        if save.version < GameState.currentVersion { s.version = GameState.currentVersion }
+        return s
+    }
+}

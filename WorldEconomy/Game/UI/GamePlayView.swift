@@ -1,0 +1,572 @@
+import SwiftUI
+
+// MARK: - 游戏主界面：地球 + 玻璃 HUD
+
+enum GameSheet: Identifiable, Equatable {
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo
+
+    var id: String {
+        switch self {
+        case .routes: return "routes"
+        case .upgrades: return "upgrades"
+        case .world: return "world"
+        case .intel: return "intel"
+        case .agent: return "agent"
+        case .newRoute(let o, let d): return "new-\(o ?? "")-\(d ?? "")"
+        case .concept(let c): return "concept-\(c)"
+        case .howTo: return "howto"
+        }
+    }
+}
+
+struct GamePlayView: View {
+    @ObservedObject var game: GameController
+    @EnvironmentObject var store: DataStore
+    @State private var sheet: GameSheet?
+    @State private var showMenu = false
+    @Namespace private var glassNS
+
+    var body: some View {
+        ZStack {
+            StarfieldBackground()
+            GlobeView(controller: game)
+                .ignoresSafeArea()
+            if let e = game.engine {
+                hud(e)
+            }
+        }
+        .sheet(item: $sheet) { s in
+            GameSheetHost(game: game, sheet: s, open: { sheet = $0 })
+                .environmentObject(store)
+                .environment(\.inDarkCurrent, true)
+        }
+        .onChange(of: sheet) { _, s in game.modalPause = s != nil }
+        .confirmationDialog("游戏菜单", isPresented: $showMenu, titleVisibility: .visible) {
+            Button("保存并回到主菜单") { game.quitToMenu() }
+            Button("怎么玩") { sheet = .howTo }
+            Button("继续", role: .cancel) {}
+        }
+        .onAppear {
+            OrientationLock.set(true)
+            if let r = game.requestedSheet { game.requestedSheet = nil; sheet = r; return }
+            if let e = game.engine, !e.state.seenTutorial {
+                game.mutate { $0.state.seenTutorial = true }
+                sheet = .howTo
+            }
+        }
+        .onDisappear { OrientationLock.set(false) }
+    }
+
+    @ViewBuilder
+    private func hud(_ e: GameEngine) -> some View {
+        GlassGroup(spacing: 14) {
+            VStack(spacing: 10) {
+                topBar(e)
+                if let n = e.state.news.last {
+                    newsTicker(n)
+                }
+                Spacer(minLength: 0)
+                if let sel = game.selectedCountry, let d = e.world.country(sel) {
+                    CountryPanel(game: game, engine: e, country: d, open: { sheet = $0 })
+                        .gameGlassID("panel", in: glassNS)
+                        .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                }
+                bottomBar(e)
+            }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 8)
+        }
+        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedCountry)
+
+        if let p = e.state.pending {
+            Color.black.opacity(0.35).ignoresSafeArea()
+            EventCard(pending: p, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
+                .padding(24)
+                .frame(maxWidth: 460)
+                .transition(.scale.combined(with: .opacity))
+        }
+        if e.state.outcome.isOver {
+            Color.black.opacity(0.45).ignoresSafeArea()
+            EndCard(game: game, engine: e)
+                .padding(24)
+                .frame(maxWidth: 480)
+        }
+        if let t = game.toast {
+            VStack {
+                Spacer()
+                Text(t).font(.subheadline.weight(.semibold)).glassText()
+                    .padding(.horizontal, 16).padding(.vertical, 10)
+                    .gameCapsule(tint: GameColor.amber)
+                    .padding(.bottom, 120)
+            }
+            .transition(.move(edge: .bottom).combined(with: .opacity))
+        }
+    }
+
+    // MARK: 顶部
+
+    private func topBar(_ e: GameEngine) -> some View {
+        VStack(spacing: 8) {
+            HStack(alignment: .top, spacing: 8) {
+                statsCapsule(e)
+                Spacer(minLength: 4)
+                timeCapsule(e)
+            }
+            enforcementBar(e)
+            agentChip(e)
+        }
+    }
+
+    /// 主角「灯塔」的状态胶囊：追捕等级、身份、包围圈倒计时
+    private func agentChip(_ e: GameEngine) -> some View {
+        let a = e.agent
+        let lv = e.huntLevelDef
+        let danger: Color = a.huntLevel >= 3 ? GameColor.coral : a.huntLevel >= 2 ? GameColor.amber : GameColor.mint
+        return Button { sheet = .agent } label: {
+            HStack(spacing: 8) {
+                Image(systemName: e.protagonist.symbol).font(.system(size: 13, weight: .bold)).glassText(GameColor.amber)
+                    .frame(width: 26, height: 26)
+                    .gameGlass(Circle(), tint: GameColor.amber)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(e.protagonist.codename).font(.caption.weight(.bold)).glassText()
+                    Text(e.identityDef.map { "身份：\($0.name)" } ?? "身份已暴露").font(.caption2)
+                        .glassText(e.identityDef == nil ? GameColor.coral : .white.opacity(0.7))
+                }
+                GlassDivider(vertical: true).frame(height: 22)
+                Image(systemName: lv.symbol).font(.caption.weight(.bold)).glassText(danger)
+                Text(lv.name).font(.caption.weight(.semibold)).lineLimit(1).glassText(danger)
+                Spacer(minLength: 4)
+                if let d = e.daysUntilCaptured {
+                    Text("包围圈 \(d) 天").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.coral)
+                        .padding(.horizontal, 8).padding(.vertical, 3)
+                        .gameCapsule(tint: GameColor.coral)
+                } else {
+                    HStack(spacing: 3) {
+                        Image(systemName: "house.fill").font(.caption2)
+                        Text("\(e.state.safehouses.count)").font(.caption.weight(.bold)).monospacedDigit()
+                    }
+                    .glassText(GameColor.purple)
+                }
+                Image(systemName: "chevron.right").font(.caption2).glassText(.white.opacity(0.6))
+            }
+            .padding(.leading, 6).padding(.trailing, 12).padding(.vertical, 5)
+            .frame(maxWidth: 520)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: a.huntLevel >= 2 ? danger : nil, interactive: true)
+        .gameGlassID("agent", in: glassNS)
+    }
+
+    private func statsCapsule(_ e: GameEngine) -> some View {
+        HStack(spacing: 12) {
+            stat("资金", Money.format(e.state.cash), e.state.cash < 0 ? GameColor.coral : GameColor.mint)
+            stat("影响力", "\(Int(e.state.influence))", GameColor.amber)
+            stat("分部", "\(e.countriesAtTarget)/\(e.difficulty.targetCountries)", .white)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .gameCapsule()
+        .gameGlassID("stats", in: glassNS)
+    }
+
+    private func stat(_ label: String, _ value: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(label).font(.caption2).glassText(.white.opacity(0.75))
+            Text(value).font(.system(.subheadline, design: .rounded).weight(.bold)).monospacedDigit().glassText(color)
+        }
+    }
+
+    private func timeCapsule(_ e: GameEngine) -> some View {
+        HStack(spacing: 6) {
+            Text("第 \(e.state.dayInt) 天").font(.system(.footnote, design: .rounded).weight(.semibold)).monospacedDigit().glassText()
+                .padding(.leading, 10)
+            ForEach([0.0, 1, 2, 4], id: \.self) { s in
+                Button {
+                    game.speed = s
+                } label: {
+                    Group {
+                        if s == 0 { Image(systemName: "pause.fill") } else { Text("×\(Int(s))") }
+                    }
+                    .font(.caption.weight(.bold))
+                    .frame(width: 30, height: 28)
+                    .glassText(game.speed == s ? GameColor.mint : .white.opacity(0.7))
+                    .background {
+                        if game.speed == s { Capsule().fill(GameColor.mint.opacity(0.18)).overlay(Capsule().strokeBorder(GameColor.mint.opacity(0.5), lineWidth: 0.7)) }
+                    }
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+            }
+            Button { showMenu = true } label: {
+                Image(systemName: "ellipsis").font(.caption.weight(.bold)).frame(width: 28, height: 28).glassText().contentShape(Circle())
+            }
+            .buttonStyle(.plain)
+        }
+        .padding(4)
+        .gameCapsule(interactive: true)
+        .gameGlassID("time", in: glassNS)
+    }
+
+    private func enforcementBar(_ e: GameEngine) -> some View {
+        let v = e.state.enforcement / 100
+        let color = v > 0.7 ? GameColor.coral : v > 0.4 ? GameColor.amber : GameColor.coral.opacity(0.85)
+        return HStack(spacing: 10) {
+            Image(systemName: "shield.lefthalf.filled").font(.caption).glassText(color)
+            Text("全球联合执法").font(.caption.weight(.semibold)).glassText()
+            GlassMeter(value: v, color: color, height: 8)
+            Text("\(Int(e.state.enforcement))%").font(.caption.weight(.bold)).monospacedDigit().glassText(color)
+                .frame(width: 38, alignment: .trailing)
+        }
+        .padding(.horizontal, 14).padding(.vertical, 8)
+        .frame(maxWidth: 520)
+        .gameCapsule(tint: v > 0.6 ? GameColor.coral : nil)
+        .gameGlassID("enforcement", in: glassNS)
+    }
+
+    private func newsTicker(_ n: NewsItem) -> some View {
+        Button { sheet = .intel } label: {
+            HStack(spacing: 8) {
+                GlassDot(color: toneColor(n.tone), size: 8)
+                Text(n.text).font(.caption).lineLimit(1).glassText()
+                Spacer(minLength: 0)
+                Image(systemName: "chevron.right").font(.caption2).glassText(.white.opacity(0.6))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 8)
+            .frame(maxWidth: 520)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(interactive: true)
+        .gameGlassID("news", in: glassNS)
+        .id(n.id)
+    }
+
+    // MARK: 底部
+
+    private func bottomBar(_ e: GameEngine) -> some View {
+        HStack(spacing: 10) {
+            HStack(spacing: 2) {
+                navButton("航线", "point.topleft.down.to.point.bottomright.curvepath", badge: e.state.routes.count) { sheet = .routes }
+                navButton("升级", "sparkles", dot: hasAffordableUpgrade(e)) { sheet = .upgrades }
+                navButton("世界", "globe.asia.australia", badge: e.countriesEntered) { sheet = .world }
+                navButton("情报", "dot.radiowaves.left.and.right", dot: !e.state.effects.isEmpty) { sheet = .intel }
+            }
+            .padding(4)
+            .gameCapsule(interactive: true)
+            .gameGlassID("nav", in: glassNS)
+
+            Button { sheet = .newRoute(origin: nil, dest: nil) } label: {
+                Label("新航线", systemImage: "plus").font(.subheadline.weight(.bold)).glassText()
+                    .padding(.horizontal, 14).frame(height: 50)
+                    .contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .gameCapsule(tint: GameColor.mint, interactive: true)
+            .gameGlassID("new", in: glassNS)
+        }
+        .frame(maxWidth: 560)
+    }
+
+    private func navButton(_ title: String, _ symbol: String, badge: Int? = nil, dot: Bool = false, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Image(systemName: symbol).font(.system(size: 17, weight: .semibold))
+                    .overlay(alignment: .topTrailing) {
+                        if dot { GlassDot(color: GameColor.amber, size: 7).offset(x: 6, y: -3) }
+                    }
+                Text(title).font(.caption2.weight(.medium))
+            }
+            .glassText()
+            .frame(maxWidth: .infinity, minHeight: 42)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+    }
+
+    private func hasAffordableUpgrade(_ e: GameEngine) -> Bool {
+        e.cfg.upgrades.contains { e.upgradeStatus($0).available }
+    }
+
+    func toneColor(_ t: NewsItem.Tone) -> Color {
+        switch t {
+        case .good: return GameColor.mint
+        case .bad: return GameColor.coral
+        case .warn: return GameColor.amber
+        case .info: return .white.opacity(0.8)
+        }
+    }
+}
+
+// MARK: - 国家面板
+
+struct CountryPanel: View {
+    @ObservedObject var game: GameController
+    let engine: GameEngine
+    let country: CountryDef
+    let open: (GameSheet) -> Void
+
+    var body: some View {
+        let cs = engine.cstate(country.id) ?? CountryState()
+        let isHQ = country.id == engine.state.hq
+        let branch = engine.isBranch(country.id)
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(alignment: .firstTextBaseline) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(country.name).font(.title3.bold()).glassText()
+                    Text("\(country.regionName) · \(isHQ ? "总部" : branch ? "分部" : cs.penetration > 0 ? "已进入" : "未进入")")
+                        .font(.caption).glassText(.white.opacity(0.7))
+                }
+                Spacer()
+                HStack(spacing: 6) {
+                    if engine.agent.location == country.id { badge("light.beacon.max.fill", GameColor.amber) }
+                    if engine.safehouse(in: country.id) != nil { badge("house.fill", GameColor.purple) }
+                    if engine.isAlly(country.id) { badge("hand.raised.fill", GameColor.mint) }
+                }
+                GlassIconButton(symbol: "xmark", size: 30) { game.selectedCountry = nil }
+            }
+            HStack(spacing: 14) {
+                meter("渗透", cs.penetration, "\(Int(cs.penetration * 100))%", GameColor.mint)
+                meter("警觉", cs.alert / 100, "\(Int(cs.alert))", GameColor.alert(cs.alert))
+            }
+            GlassDivider()
+            HStack(spacing: 0) {
+                fact("关税", String(format: "%.1f%%", engine.tariff(from: engine.state.hq, to: country.id)))
+                fact("海关", customsText(country.customs))
+                fact("人均 GDP", "$" + compact(engine.state.econ[engine.idx(country.id) ?? 0].gdpPerCapita))
+                fact("港口", country.port?.name ?? "内陆")
+            }
+            HStack(spacing: 8) {
+                Button { open(.newRoute(origin: nil, dest: country.id)) } label: {
+                    Label("运货到这里", systemImage: "arrow.down.forward.circle").font(.subheadline.weight(.semibold)).glassText()
+                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: GameColor.mint, interactive: true)
+                .disabled(isHQ && engine.origins.count == 1)
+                if branch {
+                    Button { open(.newRoute(origin: country.id, dest: nil)) } label: {
+                        Label("从这里出发", systemImage: "arrow.up.forward.circle").font(.subheadline.weight(.semibold)).glassText()
+                            .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .gameCapsule(interactive: true)
+                }
+            }
+            agentActions
+        }
+        .padding(16)
+        .frame(maxWidth: 520)
+        .gamePanel(26)
+    }
+
+    /// 灯塔在这个国家能做的事：安全屋、转移、暗中资助
+    private var agentActions: some View {
+        let id = country.id
+        let hasHouse = engine.safehouse(in: id) != nil
+        let here = engine.agent.location == id
+        return HStack(spacing: 8) {
+            if hasHouse {
+                smallAction(here ? "灯塔在这里" : "转移到这里", "figure.walk.motion", tint: GameColor.purple,
+                            reason: here ? "灯塔已经在这里" : engine.canMove(to: id)) {
+                    game.mutate { _ = $0.moveAgent(to: id) }
+                }
+            } else {
+                smallAction("建安全屋 \(Money.format(engine.safehouseCost))", "house.badge.plus", tint: GameColor.purple,
+                            reason: engine.canBuildSafehouse(id)) {
+                    game.mutate { _ = $0.buildSafehouse(id) }
+                }
+            }
+            smallAction("暗中资助 \(Money.format(engine.heroCost))", "heart.circle", tint: GameColor.mint,
+                        reason: engine.canHelp(id)) {
+                game.mutate { _ = $0.help(id) }
+            }
+        }
+    }
+
+    private func smallAction(_ title: String, _ symbol: String, tint: Color, reason: String?, action: @escaping () -> Void) -> some View {
+        Button {
+            if let reason { game.showToast(reason) } else { action() }
+        } label: {
+            Label(title, systemImage: symbol).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                .glassText(reason == nil ? .white : .white.opacity(0.5))
+                .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: reason == nil ? tint : nil, interactive: true)
+    }
+
+    private func badge(_ symbol: String, _ c: Color) -> some View {
+        Image(systemName: symbol).font(.system(size: 11, weight: .bold)).glassText(c)
+            .frame(width: 26, height: 26)
+            .gameGlass(Circle(), tint: c)
+    }
+
+    private func meter(_ label: String, _ v: Double, _ text: String, _ c: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            HStack { Text(label).font(.caption).glassText(.white.opacity(0.75)); Spacer(); Text(text).font(.caption.bold()).monospacedDigit().glassText(c) }
+            GlassMeter(value: v, color: c, height: 7)
+        }
+    }
+
+    private func fact(_ label: String, _ value: String) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(label).font(.caption2).glassText(.white.opacity(0.65))
+            Text(value).font(.footnote.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).glassText()
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func customsText(_ c: Double) -> String { c >= 0.75 ? "严格" : c >= 0.5 ? "一般" : "宽松" }
+}
+
+func compact(_ v: Double) -> String {
+    if v >= 1_000_000 { return String(format: "%.1fM", v / 1_000_000) }
+    if v >= 1000 { return String(format: "%.1fk", v / 1000) }
+    return String(format: "%.0f", v)
+}
+
+// MARK: - 事件卡
+
+struct EventCard: View {
+    let pending: PendingEvent
+    let onChoose: (Int?) -> Void
+    let onConcept: (String) -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(spacing: 10) {
+                Image(systemName: icon).font(.title2).glassText(GameColor.amber)
+                    .frame(width: 46, height: 46)
+                    .gameGlass(Circle(), tint: GameColor.amber)
+                Text(pending.title).font(.title3.bold()).glassText()
+            }
+            Text(pending.text).font(.subheadline).lineSpacing(3).glassText(.white.opacity(0.9))
+            if let cid = pending.concept, let c = Concept.with(id: cid) {
+                Button { onConcept(cid) } label: {
+                    HStack(spacing: 8) {
+                        Text(c.emoji)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("经济学小卡").font(.caption2).glassText(.white.opacity(0.7))
+                            Text(c.term).font(.footnote.weight(.semibold)).glassText()
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.caption).glassText(.white.opacity(0.6))
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 9)
+                    .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: .cyan, interactive: true)
+            }
+            GlassGroup(spacing: 8) {
+                VStack(spacing: 8) {
+                    if pending.choices.isEmpty {
+                        choiceButton("知道了", prominent: true) { onChoose(nil) }
+                    } else {
+                        ForEach(Array(pending.choices.enumerated()), id: \.offset) { i, c in
+                            choiceButton(c.label, prominent: i == 0) { onChoose(i) }
+                        }
+                    }
+                }
+            }
+        }
+        .padding(20)
+        .gamePanel(30)
+    }
+
+    private func choiceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.subheadline.weight(.semibold)).glassText()
+                .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: prominent ? GameColor.mint : nil, interactive: true)
+    }
+
+    private var icon: String {
+        switch pending.concept {
+        case "chokepoint": return "ferry"
+        case "fx": return "dollarsign.arrow.circlepath"
+        case "tariff": return "building.columns"
+        case "multiplier": return "chart.line.downtrend.xyaxis"
+        case "comparative": return "hand.raised.fingers.spread"
+        case "sanctions": return "shield.lefthalf.filled"
+        case "institutions": return "envelope.badge"
+        default: return "exclamationmark.bubble"
+        }
+    }
+}
+
+// MARK: - 结算
+
+struct EndCard: View {
+    @ObservedObject var game: GameController
+    let engine: GameEngine
+    @State private var showBoard = false
+
+    var body: some View {
+        let s = engine.state
+        let won = s.outcome == .won
+        VStack(spacing: 16) {
+            Image(systemName: won ? "crown.fill" : "xmark.octagon.fill")
+                .font(.system(size: 34)).glassText(won ? GameColor.amber : GameColor.coral)
+                .frame(width: 70, height: 70)
+                .gameGlass(Circle(), tint: won ? GameColor.amber : GameColor.coral)
+            Text(s.outcome.title).font(.title2.bold()).glassText()
+            if won {
+                HStack(spacing: 10) {
+                    ForEach(0..<3, id: \.self) { i in
+                        Image(systemName: i < s.stars ? "star.fill" : "star").font(.title2)
+                            .glassText(i < s.stars ? GameColor.amber : .white.opacity(0.4))
+                    }
+                }
+            }
+            Text(reason).font(.subheadline).multilineTextAlignment(.center).glassText(.white.opacity(0.85))
+            GlassDivider()
+            Grid(horizontalSpacing: 18, verticalSpacing: 8) {
+                GridRow { stat("天数", "\(s.endDay ?? s.dayInt)"); stat("身家", Money.format(engine.netWorth)) }
+                GridRow { stat("进入国家", "\(engine.countriesEntered)"); stat("分部", "\(engine.countriesAtTarget)") }
+                GridRow { stat("被查扣", "\(s.totalSeizures) 次"); stat("执法最高", "\(Int(s.maxEnforcement))%") }
+            }
+            Text("得分 \(engine.score)").font(.system(.title3, design: .rounded).weight(.heavy)).monospacedDigit().glassText(GameColor.mint)
+                .padding(.horizontal, 18).padding(.vertical, 8).gameCapsule(tint: GameColor.mint)
+            if let w = s.weekly { Text("每周挑战 \(w)").font(.caption).glassText(.white.opacity(0.7)) }
+            GlassGroup(spacing: 8) {
+                HStack(spacing: 8) {
+                    endButton("排行榜", tint: nil) { showBoard = true }
+                    endButton("回到主菜单", tint: GameColor.mint) { game.quitToMenu() }
+                }
+            }
+        }
+        .padding(22)
+        .gamePanel(32)
+        .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
+    }
+
+    private var reason: String {
+        switch engine.state.outcome {
+        case .won: return "身家和分部数都达到了目标。"
+        case .lostEnforcement: return "太多国家盯上了你的走私网络，联合执法把它连根拔起。"
+        case .lostBankrupt: return "资金连续 30 天是负数，供应商不再给你发货。"
+        case .lostHQ: return "总部所在国的警觉到顶，公司被查封了。"
+        case .lostCaptured: return "包围圈收拢，灯塔没能及时转移，也来不及伪造死亡。"
+        case .playing: return ""
+        }
+    }
+
+    private func stat(_ l: String, _ v: String) -> some View {
+        VStack(spacing: 2) {
+            Text(l).font(.caption2).glassText(.white.opacity(0.65))
+            Text(v).font(.subheadline.weight(.bold)).monospacedDigit().glassText()
+        }
+        .frame(maxWidth: .infinity)
+    }
+
+    private func endButton(_ t: String, tint: Color?, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t).font(.subheadline.weight(.semibold)).glassText().frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: tint, interactive: true)
+    }
+}

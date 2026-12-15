@@ -1,0 +1,280 @@
+import SwiftUI
+
+// MARK: - 《暗流》标签页入口
+
+struct DarkCurrentTab: View {
+    @StateObject private var game = GameController()
+    @Environment(\.scenePhase) private var phase
+    var autoDemo = false
+    var demoSheet: GameSheet? = nil
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if game.engine != nil {
+                    GamePlayView(game: game)
+                        .toolbar(.hidden, for: .tabBar)
+                        .toolbar(.hidden, for: .navigationBar)
+                } else {
+                    GameMenuView(game: game)
+                        .toolbar(.hidden, for: .navigationBar)
+                }
+            }
+        }
+        .environment(\.inDarkCurrent, true)
+        .onChange(of: phase) { _, p in if p != .active { game.save() } }
+        .onAppear { if autoDemo && game.engine == nil { game.demo(sheet: demoSheet) } }
+    }
+}
+
+// MARK: - 主菜单
+
+struct GameMenuView: View {
+    @ObservedObject var game: GameController
+    @EnvironmentObject var store: DataStore
+    @State private var showNew = false
+    @State private var showBoard = false
+    @State private var showHow = false
+    @State private var hasSave = SaveStore.hasSave
+    @Namespace private var ns
+    private let weekly = WeeklyChallenge.current()
+
+    var body: some View {
+        ZStack {
+            StarfieldBackground()
+            GeometryReader { geo in
+                GlobeView(controller: game, interactive: false)
+                    .frame(width: geo.size.width, height: geo.size.width * 1.05)
+                    .offset(y: geo.size.height * 0.04)
+                    .opacity(0.95)
+            }
+            .ignoresSafeArea()
+            VStack(spacing: 14) {
+                Spacer()
+                VStack(spacing: 6) {
+                    Text("暗流").font(.system(size: 56, weight: .heavy, design: .serif)).glassText()
+                        .shadow(color: GameColor.purple.opacity(0.6), radius: 18)
+                    Text("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭").font(.subheadline).glassText(.white.opacity(0.8))
+                }
+                .padding(.horizontal, 26).padding(.vertical, 16)
+                .gamePanel(28)
+                GlassGroup(spacing: 10) {
+                    VStack(spacing: 10) {
+                        if hasSave {
+                            menuButton("继续游戏", "play.fill", tint: GameColor.mint, id: "continue") { game.continueGame() }
+                        }
+                        menuButton("新游戏", "plus", tint: hasSave ? nil : GameColor.mint, id: "new") { showNew = true }
+                        weeklyButton
+                        HStack(spacing: 10) {
+                            menuButton("排行榜", "list.number", tint: nil, id: "board") { showBoard = true }
+                            menuButton("怎么玩", "questionmark", tint: nil, id: "how") { showHow = true }
+                        }
+                    }
+                }
+                Text(game.cloud.statusText).font(.caption2).multilineTextAlignment(.center).glassText(.white.opacity(0.6))
+                    .padding(.horizontal, 14).padding(.vertical, 6).gameCapsule()
+            }
+            .padding(.horizontal, 22)
+            .padding(.bottom, 24)
+            .frame(maxWidth: 520)
+        }
+        .onAppear { hasSave = SaveStore.hasSave }
+        .sheet(isPresented: $showNew) {
+            NewGameSheet { hq, diff in
+                showNew = false
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store)
+            }
+            .presentationDetents([.large])
+            .legacySheetGlass()
+        }
+        .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
+        .sheet(isPresented: $showHow) { NavigationStack { HowToPlayView() }.legacySheetGlass() }
+    }
+
+    private var weeklyButton: some View {
+        Button {
+            game.newGame(hq: weekly.hq, difficultyID: weekly.difficultyID, weekly: weekly, store: store)
+        } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "calendar.badge.clock").font(.title3).glassText(GameColor.amber)
+                    .frame(width: 40, height: 40).gameGlass(Circle(), tint: GameColor.amber)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text("每周挑战 · \(weekly.title)").font(.headline).glassText()
+                    Text("总部固定在\(game.world.country(weekly.hq)?.name ?? weekly.hq)，所有人同一个随机种子").font(.caption).glassText(.white.opacity(0.75))
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption).glassText(.white.opacity(0.6))
+            }
+            .padding(.horizontal, 14).padding(.vertical, 10)
+            .contentShape(RoundedRectangle(cornerRadius: 22))
+        }
+        .buttonStyle(.plain)
+        .gamePanel(24, tint: GameColor.amber, interactive: true)
+        .gameGlassID("weekly", in: ns)
+    }
+
+    private func menuButton(_ title: String, _ symbol: String, tint: Color?, id: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(title, systemImage: symbol).font(.headline).glassText()
+                .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: tint, interactive: true)
+        .gameGlassID(id, in: ns)
+    }
+}
+
+// MARK: - 新游戏：选总部和难度
+
+struct NewGameSheet: View {
+    let start: (String, String) -> Void
+    @State private var hq = "CHN"
+    @State private var difficulty = "normal"
+    @State private var search = ""
+    private let world = WorldData.shared
+    private let cfg = GameConfig.shared
+
+    private let picks: [(String, String)] = [
+        ("CHN", "超大市场，起步收入高"), ("SGP", "航运枢纽，但本国市场小"), ("NLD", "欧洲门户，关税低"),
+        ("ARE", "航空枢纽，连接亚非欧"), ("USA", "最大经济体，海关严格"), ("BRA", "南美大国，关税高"),
+        ("NGA", "非洲人口大国，难度高"), ("IND", "高关税，走私诱惑大"), ("TUR", "横跨欧亚的陆路枢纽")
+    ]
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 14) {
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("难度").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+                        GlassGroup(spacing: 8) {
+                            HStack(spacing: 8) {
+                                ForEach(cfg.difficulties) { d in
+                                    Button { difficulty = d.id } label: {
+                                        VStack(spacing: 2) {
+                                            Text(d.name).font(.subheadline.weight(.semibold))
+                                            Text("目标 \(Money.format(d.targetNetWorth)) · \(d.targetCountries) 国").font(.caption2)
+                                        }
+                                        .glassText(difficulty == d.id ? GameColor.mint : .white)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain)
+                                    .gameCapsule(tint: difficulty == d.id ? GameColor.mint : nil, interactive: true)
+                                }
+                            }
+                        }
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
+
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("总部设在哪里").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+                        TextField("搜索有港口的国家", text: $search)
+                            .textFieldStyle(.plain).padding(.horizontal, 12).padding(.vertical, 9).gameCapsule()
+                        ForEach(options, id: \.0) { (id, note) in
+                            Button { hq = id } label: {
+                                HStack {
+                                    VStack(alignment: .leading, spacing: 1) {
+                                        Text(world.country(id)?.name ?? id).font(.subheadline.weight(.semibold)).glassText()
+                                        Text(note).font(.caption).glassText(.white.opacity(0.7))
+                                    }
+                                    Spacer()
+                                    if hq == id { Image(systemName: "checkmark.circle.fill").glassText(GameColor.mint) }
+                                }
+                                .padding(.vertical, 7).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            GlassDivider()
+                        }
+                    }
+                    .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
+
+                    Button { start(hq, difficulty) } label: {
+                        Text("在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
+                            .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .gameCapsule(tint: GameColor.mint, interactive: true)
+                }
+                .padding(16)
+            }
+            .navigationTitle("新游戏")
+            .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var options: [(String, String)] {
+        let q = search.trimmingCharacters(in: .whitespaces)
+        if q.isEmpty { return picks }
+        return world.countries.filter { $0.port != nil && ($0.name.contains(q) || $0.nameEn.localizedCaseInsensitiveContains(q)) }
+            .prefix(20).map { ($0.id, $0.regionName) }
+    }
+}
+
+// MARK: - 排行榜
+
+struct LeaderboardView: View {
+    @ObservedObject var game: GameController
+    @State private var weeklyOnly = true
+    @State private var entries: [ScoreEntry] = []
+    private let weekly = WeeklyChallenge.current()
+
+    var body: some View {
+        NavigationStack {
+            ScrollView {
+                VStack(spacing: 12) {
+                    GlassGroup(spacing: 8) {
+                        HStack(spacing: 8) {
+                            tab("本周挑战", weeklyOnly) { weeklyOnly = true }
+                            tab("全部成绩", !weeklyOnly) { weeklyOnly = false }
+                        }
+                    }
+                    if entries.isEmpty {
+                        Text(weeklyOnly ? "本周还没有成绩。玩一局每周挑战试试。" : "还没有成绩。")
+                            .font(.subheadline).glassText(.white.opacity(0.8))
+                            .padding(20).frame(maxWidth: .infinity).gamePanel(22)
+                    } else {
+                        VStack(spacing: 0) {
+                            ForEach(Array(entries.enumerated()), id: \.element.id) { i, s in
+                                HStack(spacing: 12) {
+                                    Text("\(i + 1)").font(.system(.headline, design: .rounded).weight(.heavy)).monospacedDigit()
+                                        .glassText(i < 3 ? GameColor.amber : .white.opacity(0.7))
+                                        .frame(width: 34, height: 34).gameGlass(Circle(), tint: i < 3 ? GameColor.amber : nil)
+                                    VStack(alignment: .leading, spacing: 2) {
+                                        Text("\(s.player) · 总部\(game.world.country(s.hq)?.name ?? s.hq)").font(.subheadline.weight(.semibold)).glassText()
+                                        Text("\(s.won ? "胜利" : "失败") · 第 \(s.days) 天 · \(s.date.formatted(date: .abbreviated, time: .omitted))").font(.caption).glassText(.white.opacity(0.65))
+                                    }
+                                    Spacer()
+                                    VStack(alignment: .trailing, spacing: 2) {
+                                        Text("\(s.score)").font(.subheadline.weight(.bold)).monospacedDigit().glassText(GameColor.mint)
+                                        if s.stars > 0 {
+                                            HStack(spacing: 1) { ForEach(0..<s.stars, id: \.self) { _ in Image(systemName: "star.fill").font(.system(size: 9)) } }.glassText(GameColor.amber)
+                                        }
+                                    }
+                                }
+                                .padding(.vertical, 8)
+                                GlassDivider()
+                            }
+                        }
+                        .padding(14).gamePanel(22)
+                    }
+                    Text(game.cloud.statusText + "。联网排行榜和云存档要接一个服务器，接上之后这里会显示所有玩家的成绩。")
+                        .font(.caption2).glassText(.white.opacity(0.6))
+                        .padding(12).frame(maxWidth: .infinity, alignment: .leading).gamePanel(18)
+                }
+                .padding(16)
+            }
+            .navigationTitle(weeklyOnly ? "排行榜 · \(weekly.title)" : "排行榜")
+            .navigationBarTitleDisplayMode(.inline)
+            .task(id: weeklyOnly) { entries = await game.cloud.leaderboard(week: weeklyOnly ? weekly.id : nil) }
+        }
+        .legacySheetGlass()
+    }
+
+    private func tab(_ t: String, _ on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t).font(.subheadline.weight(.semibold)).glassText(on ? GameColor.mint : .white.opacity(0.8))
+                .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: on ? GameColor.mint : nil, interactive: true)
+    }
+}

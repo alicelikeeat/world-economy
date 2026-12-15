@@ -1,0 +1,891 @@
+import SwiftUI
+
+// MARK: - 游戏里的各个面板（iOS 26 上的半屏面板本身就是 Liquid Glass）
+
+struct GameSheetHost: View {
+    @ObservedObject var game: GameController
+    let sheet: GameSheet
+    let open: (GameSheet) -> Void
+
+    var body: some View {
+        Group {
+            switch sheet {
+            case .routes: RoutesSheet(game: game, open: open)
+            case .upgrades: UpgradesSheet(game: game)
+            case .world: WorldSheet(game: game)
+            case .intel: IntelSheet(game: game, open: open)
+            case .agent: AgentSheet(game: game)
+            case .newRoute(let o, let d): NewRouteSheet(game: game, origin: o, dest: d, open: open)
+            case .concept(let c): ConceptSheet(conceptID: c)
+            case .howTo: NavigationStack { HowToPlayView() }
+            }
+        }
+        .presentationDetents(detents)
+        .presentationDragIndicator(.visible)
+        .legacySheetGlass()
+        .preferredColorScheme(.dark)
+    }
+
+    private var detents: Set<PresentationDetent> {
+        switch sheet {
+        case .newRoute, .concept, .howTo, .agent: return [.large]
+        default: return [.medium, .large]
+        }
+    }
+}
+
+extension View {
+    /// iOS 26 的半屏面板自带 Liquid Glass；旧系统用磨砂材质代替
+    @ViewBuilder
+    func legacySheetGlass() -> some View {
+        if #available(iOS 26.0, *) { self } else { self.presentationBackground(.ultraThinMaterial) }
+    }
+}
+
+/// 面板里的玻璃卡片
+private extension View {
+    func sheetCard(tint: Color? = nil) -> some View {
+        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(20, tint: tint)
+    }
+}
+
+struct SheetTitle: View {
+    let title: String
+    var subtitle: String? = nil
+    var body: some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).font(.title2.bold()).glassText()
+            if let subtitle { Text(subtitle).font(.footnote).glassText(.white.opacity(0.7)) }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.top, 18)
+    }
+}
+
+// MARK: 航线列表
+
+struct RoutesSheet: View {
+    @ObservedObject var game: GameController
+    let open: (GameSheet) -> Void
+    @State private var closing: RouteState?
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                GlassGroup(spacing: 10) {
+                    VStack(spacing: 10) {
+                        SheetTitle(title: "航线", subtitle: "\(e.state.routes.count) 条航线 · 被动收入每天 \(Money.format(e.dailyPassive))")
+                        if e.state.routes.isEmpty {
+                            Text("还没有航线。点「新航线」，把第一批货运出去。").font(.subheadline).glassText(.white.opacity(0.8)).sheetCard()
+                        }
+                        ForEach(e.state.routes) { r in routeCard(e, r) }
+                        Button { open(.newRoute(origin: nil, dest: nil)) } label: {
+                            Label("开一条新航线", systemImage: "plus").font(.headline).glassText()
+                                .frame(maxWidth: .infinity).padding(.vertical, 14).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .gameCapsule(tint: GameColor.mint, interactive: true)
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 30)
+                }
+            }
+        }
+        .confirmationDialog("关闭这条航线？", isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } }), titleVisibility: .visible) {
+            Button("关闭航线", role: .destructive) {
+                if let r = closing { game.mutate { $0.closeRoute(r.id) } }
+                closing = nil
+            }
+        } message: {
+            Text("会收回开通费的 30%。")
+        }
+    }
+
+    private func routeCard(_ e: GameEngine, _ r: RouteState) -> some View {
+        let g = e.cfg.good(r.goodID)
+        let est = e.estimate(for: r)
+        let tint: Color = r.smuggling ? GameColor.purple : (r.mode == .air ? GameColor.amber : GameColor.mint)
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 8) {
+                Image(systemName: r.mode == .air ? "airplane" : "ferry.fill").glassText(tint)
+                    .frame(width: 32, height: 32).gameGlass(Circle(), tint: tint)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("\(e.name(r.origin)) → \(e.name(r.dest))").font(.headline).glassText()
+                    Text("\(g?.emoji ?? "") \(g?.name ?? r.goodID) · \(r.mode.name) · \(Int(r.lengthKm)) 公里").font(.caption).glassText(.white.opacity(0.7))
+                }
+                Spacer()
+                Button { closing = r } label: {
+                    Image(systemName: "trash").font(.caption).glassText(.white.opacity(0.7)).frame(width: 28, height: 28).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+            }
+            HStack(spacing: 0) {
+                miniStat("送达", "\(r.trips) 趟")
+                miniStat("累计利润", Money.format(r.profit), r.profit >= 0 ? GameColor.mint : GameColor.coral)
+                miniStat("预计每天", est.map { Money.format($0.perDay) } ?? "-")
+                miniStat("被查扣", "\(r.seized) 次", r.seized > 0 ? GameColor.coral : .white)
+            }
+            if let last = r.lastResult {
+                Text(r.needsReroute ? "正在改道…" : last).font(.caption).glassText(.white.opacity(0.75))
+            }
+            if e.smugglingAllowed || r.smuggling {
+                Toggle(isOn: Binding(get: { r.smuggling }, set: { v in game.mutate { $0.setSmuggling(r.id, v) } })) {
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text("走私").font(.subheadline.weight(.semibold)).glassText(r.smuggling ? GameColor.purple : .white)
+                        Text(r.smuggling ? "不交关税，被查扣概率约 \(Int((est?.seizure ?? 0) * 100))%" : "现在合规报关，关税约 \(Int((est?.tariffRate ?? 0) * 100))%")
+                            .font(.caption2).glassText(.white.opacity(0.7))
+                    }
+                }
+                .tint(GameColor.purple)
+            }
+        }
+        .sheetCard(tint: r.smuggling ? GameColor.purple : nil)
+    }
+
+    private func miniStat(_ l: String, _ v: String, _ c: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(l).font(.caption2).glassText(.white.opacity(0.6))
+            Text(v).font(.footnote.weight(.semibold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).glassText(c)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+// MARK: 新航线
+
+struct NewRouteSheet: View {
+    @ObservedObject var game: GameController
+    @Environment(\.dismiss) private var dismiss
+    let open: (GameSheet) -> Void
+    @State private var origin: String
+    @State private var dest: String?
+    @State private var mode: TransportMode = .sea
+    @State private var goodID = "electronics"
+    @State private var smuggling = false
+    @State private var search = ""
+    @State private var working = false
+    @State private var error: String?
+
+    init(game: GameController, origin: String?, dest: String?, open: @escaping (GameSheet) -> Void) {
+        self.game = game
+        self.open = open
+        let e = game.engine
+        var o = origin ?? e?.state.hq ?? "CHN"
+        if let d = dest, d == o, let alt = e?.origins.first(where: { $0 != d }) { o = alt }
+        _origin = State(initialValue: o)
+        _dest = State(initialValue: dest)
+        if let d = dest, let def = game.world.country(d), def.port == nil || game.world.country(o)?.port == nil {
+            _mode = State(initialValue: .air)
+        }
+    }
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                GlassGroup(spacing: 10) {
+                    VStack(spacing: 12) {
+                        SheetTitle(title: "新航线", subtitle: "开通费 \(Money.format(e.openCost(mode)))，航线越多越贵")
+                        originCard(e)
+                        destCard(e)
+                        modeGoodCard(e)
+                        legalityCard(e)
+                        if let d = dest { estimateCard(e, d) }
+                        if let error { Text(error).font(.footnote).glassText(GameColor.coral).sheetCard(tint: GameColor.coral) }
+                        Button { Task { await submit() } } label: {
+                            HStack {
+                                if working || game.computingRoute { ProgressView().tint(.white) }
+                                Text(working ? "正在规划航线…" : "开通航线").font(.headline)
+                            }
+                            .glassText()
+                            .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .gameCapsule(tint: GameColor.mint, interactive: true)
+                        .disabled(dest == nil || working)
+                        .opacity(dest == nil ? 0.5 : 1)
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 30)
+                }
+            }
+        }
+        .onChange(of: origin) { _, _ in fixMode() }
+        .onChange(of: dest) { _, _ in fixMode() }
+    }
+
+    private func fixMode() {
+        guard let d = dest else { return }
+        if game.world.country(d)?.port == nil || game.world.country(origin)?.port == nil { mode = .air }
+    }
+
+    private func submit() async {
+        guard let d = dest else { return }
+        working = true
+        error = nil
+        let err = await game.openRoute(origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling)
+        working = false
+        if let err { error = err } else {
+            game.showToast("航线已开通，货物出发了")
+            dismiss()
+        }
+    }
+
+    private func label(_ s: String) -> some View {
+        Text(s).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+    }
+
+    private func originCard(_ e: GameEngine) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label("出发地（总部和分部）")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(e.origins, id: \.self) { o in
+                        chip(e.name(o) + (o == e.state.hq ? " · 总部" : ""), selected: origin == o, tint: GameColor.mint) { origin = o }
+                    }
+                }
+                .padding(2)
+            }
+        }
+        .sheetCard()
+    }
+
+    private func destCard(_ e: GameEngine) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label("目的地")
+            if let d = dest, let def = e.def(d) {
+                HStack {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(def.name).font(.headline).glassText()
+                        Text("\(def.regionName) · 关税 \(String(format: "%.1f", e.tariff(from: origin, to: d)))% · \(def.port?.name ?? "内陆，只能空运")")
+                            .font(.caption).glassText(.white.opacity(0.7))
+                    }
+                    Spacer()
+                    Button("换一个") { dest = nil }.font(.footnote.weight(.semibold)).foregroundStyle(GameColor.mint)
+                }
+            } else {
+                TextField("搜索国家", text: $search)
+                    .textFieldStyle(.plain)
+                    .padding(.horizontal, 12).padding(.vertical, 9)
+                    .gameCapsule()
+                ForEach(Array(candidates(e).prefix(search.isEmpty ? 8 : 20))) { opt in
+                    let c = opt.country, perDay = opt.perDay
+                    Button { dest = c.id } label: {
+                        HStack {
+                            Text(c.name).font(.subheadline.weight(.medium)).glassText()
+                            if let cs = e.cstate(c.id), cs.penetration > 0 {
+                                Text("\(Int(cs.penetration * 100))%").font(.caption2).glassText(GameColor.mint)
+                            }
+                            Spacer()
+                            Text("约 \(Money.format(perDay))/天").font(.caption).monospacedDigit().glassText(perDay > 0 ? GameColor.mint : GameColor.coral)
+                            Image(systemName: "chevron.right").font(.caption2).glassText(.white.opacity(0.5))
+                        }
+                        .padding(.vertical, 6)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    GlassDivider()
+                }
+            }
+        }
+        .sheetCard()
+    }
+
+    /// 按预计每天利润排序的目的地（海运按直线距离 × 1.3 估算）
+    struct DestOption: Identifiable {
+        let country: CountryDef
+        let perDay: Double
+        var id: String { country.id }
+    }
+
+    private func candidates(_ e: GameEngine) -> [DestOption] {
+        guard let g = e.cfg.good(goodID), let o = e.def(origin) else { return [] }
+        let q = search.trimmingCharacters(in: .whitespaces)
+        return e.world.countries.compactMap { c -> DestOption? in
+            if c.id == origin { return nil }
+            if !q.isEmpty && !c.name.contains(q) && !c.nameEn.localizedCaseInsensitiveContains(q) { return nil }
+            let m: TransportMode = (mode == .sea && c.port != nil && o.port != nil) ? .sea : .air
+            let km = m == .sea ? Geo.distanceKm(o.port!.point, c.port!.point) * 1.3 : Geo.distanceKm(o.airport, c.airport)
+            let est = e.estimate(origin: origin, dest: c.id, mode: m, good: g, smuggling: smuggling, lengthKm: km)
+            return DestOption(country: c, perDay: est.perDay)
+        }
+        .sorted { $0.perDay > $1.perDay }
+    }
+
+    private func modeGoodCard(_ e: GameEngine) -> some View {
+        let noPort = dest.map { e.def($0)?.port == nil } == true || e.def(origin)?.port == nil
+        return VStack(alignment: .leading, spacing: 10) {
+            label("运输方式")
+            HStack(spacing: 8) {
+                chip("🚢 海运  慢、量大、便宜", selected: mode == .sea, tint: GameColor.mint) { if !noPort { mode = .sea } }
+                    .opacity(noPort ? 0.4 : 1)
+                chip("✈️ 空运  快、量小、贵", selected: mode == .air, tint: GameColor.amber) { mode = .air }
+            }
+            label("货物")
+            ForEach(e.cfg.playableGoods) { g in
+                let unlocked = e.state.unlockedGoods.contains(g.id)
+                Button {
+                    if unlocked { goodID = g.id } else { open(.upgrades) }
+                } label: {
+                    HStack(alignment: .top, spacing: 10) {
+                        Text(g.emoji).font(.title3)
+                        VStack(alignment: .leading, spacing: 2) {
+                            HStack {
+                                Text(g.name).font(.subheadline.weight(.semibold)).glassText()
+                                Text(g.categoryName).font(.caption2).glassText(.white.opacity(0.6))
+                                if !unlocked { Image(systemName: "lock.fill").font(.caption2).glassText(GameColor.amber) }
+                            }
+                            Text(unlocked ? g.blurb : "在「升级」里用影响力解锁").font(.caption).glassText(.white.opacity(0.7))
+                        }
+                        Spacer()
+                        if goodID == g.id { Image(systemName: "checkmark.circle.fill").glassText(GameColor.mint) }
+                    }
+                    .padding(10)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .gamePanel(14, tint: goodID == g.id ? GameColor.mint : nil, interactive: true)
+                .opacity(unlocked ? 1 : 0.6)
+            }
+        }
+        .sheetCard()
+    }
+
+    private func legalityCard(_ e: GameEngine) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            label("报关方式")
+            HStack(spacing: 8) {
+                chip("合规报关", selected: !smuggling, tint: GameColor.mint) { smuggling = false }
+                chip("走私", selected: smuggling, tint: GameColor.purple) { if e.smugglingAllowed { smuggling = true } }
+                    .opacity(e.smugglingAllowed ? 1 : 0.4)
+            }
+            Text(smuggling
+                 ? "不交关税，赚得多，网络扩散也更快。但每次都可能被海关查扣，目的国的警觉会上升，太多国家警觉就会触发全球联合执法。"
+                 : "老老实实交关税和杂费，利润薄一些，但几乎不会引起警觉。")
+                .font(.caption).glassText(.white.opacity(0.75))
+            Button { open(.concept("tariff")) } label: {
+                Label("经济学小卡：关税是什么？", systemImage: "graduationcap").font(.caption.weight(.semibold)).glassText(.cyan)
+            }
+            .buttonStyle(.plain)
+        }
+        .sheetCard(tint: smuggling ? GameColor.purple : nil)
+    }
+
+    private func estimateCard(_ e: GameEngine, _ d: String) -> some View {
+        let g = e.cfg.good(goodID) ?? e.cfg.goods[0]
+        let o = e.def(origin), dd = e.def(d)
+        let km: Double = {
+            guard let o, let dd else { return 5000 }
+            if mode == .sea, let op = o.port, let dp = dd.port { return Geo.distanceKm(op.point, dp.point) * 1.3 }
+            return Geo.distanceKm(o.airport, dd.airport)
+        }()
+        let est = e.estimate(origin: origin, dest: d, mode: mode, good: g, smuggling: smuggling, lengthKm: km)
+        return VStack(alignment: .leading, spacing: 8) {
+            label("预计（海运距离按估算，开通后按真实航道计算）")
+            Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {
+                GridRow { kv("每趟收入", Money.format(est.revenue)); kv("每趟运费", Money.format(est.tripCost)) }
+                GridRow { kv(smuggling ? "被查扣概率" : "关税", smuggling ? "\(Int(est.seizure * 100))%" : "\(Int(est.tariffRate * 100))%"); kv("往返", "\(Int(est.roundTripDays.rounded())) 天") }
+                GridRow { kv("预计每天利润", Money.format(est.perDay), est.perDay > 0 ? GameColor.mint : GameColor.coral); kv("距离", "约 \(Int(km)) 公里") }
+            }
+        }
+        .sheetCard()
+    }
+
+    private func kv(_ k: String, _ v: String, _ c: Color = .white) -> some View {
+        VStack(alignment: .leading, spacing: 1) {
+            Text(k).font(.caption2).glassText(.white.opacity(0.6))
+            Text(v).font(.subheadline.weight(.semibold)).monospacedDigit().glassText(c)
+        }
+    }
+
+    private func chip(_ title: String, selected: Bool, tint: Color, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.footnote.weight(.semibold)).lineLimit(1).glassText(selected ? tint : .white.opacity(0.85))
+                .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: selected ? tint : nil, interactive: true)
+    }
+}
+
+// MARK: 升级
+
+struct UpgradesSheet: View {
+    @ObservedObject var game: GameController
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                VStack(spacing: 14) {
+                    SheetTitle(title: "升级", subtitle: "影响力 \(Int(e.state.influence))。各国渗透率达到 10%、30%、60%，以及点地图上的机会气泡，都能拿到影响力。")
+                    ForEach(["logistics", "network", "stealth"], id: \.self) { tree in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(UpgradeDef.treeName(tree)).font(.headline).glassText(treeColor(tree))
+                            GlassGroup(spacing: 8) {
+                                VStack(spacing: 8) {
+                                    ForEach(e.cfg.upgrades.filter { $0.tree == tree }) { u in card(e, u) }
+                                }
+                            }
+                        }
+                    }
+                }
+                .padding(.horizontal, 16).padding(.bottom, 30)
+            }
+        }
+    }
+
+    private func treeColor(_ t: String) -> Color { t == "logistics" ? GameColor.mint : t == "network" ? .cyan : GameColor.purple }
+
+    private func card(_ e: GameEngine, _ u: UpgradeDef) -> some View {
+        let st = e.upgradeStatus(u)
+        return HStack(alignment: .top, spacing: 12) {
+            Image(systemName: u.symbol).font(.title3).glassText(st.owned ? GameColor.mint : treeColor(u.tree))
+                .frame(width: 42, height: 42).gameGlass(Circle(), tint: st.owned ? GameColor.mint : nil)
+            VStack(alignment: .leading, spacing: 3) {
+                Text(u.name).font(.subheadline.weight(.semibold)).glassText()
+                Text(u.text).font(.caption).glassText(.white.opacity(0.75))
+                if let r = st.reason, !st.owned { Text(r).font(.caption2).glassText(GameColor.amber) }
+            }
+            Spacer(minLength: 4)
+            if st.owned {
+                Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
+            } else {
+                Button { game.mutate { _ = $0.buy(u.id) } } label: {
+                    Text("\(u.cost)").font(.subheadline.weight(.bold)).monospacedDigit().glassText(st.available ? GameColor.amber : .white.opacity(0.5))
+                        .padding(.horizontal, 14).padding(.vertical, 7).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: st.available ? GameColor.amber : nil, interactive: true)
+                .disabled(!st.available)
+            }
+        }
+        .padding(12)
+        .gamePanel(18, tint: st.owned ? GameColor.mint : nil)
+        .opacity(st.owned || st.available ? 1 : 0.7)
+    }
+}
+
+// MARK: 灯塔
+
+struct AgentSheet: View {
+    @ObservedObject var game: GameController
+    @State private var confirmDeath = false
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                GlassGroup(spacing: 10) {
+                    VStack(spacing: 12) {
+                        SheetTitle(title: e.protagonist.title, subtitle: "隐匿身份的暗夜船长。被追捕时只能躲和跑。")
+                        profileCard(e)
+                        huntCard(e)
+                        identityCard(e)
+                        safehouseCard(e)
+                        heroCard(e)
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 30)
+                }
+            }
+        }
+        .confirmationDialog("伪造死亡现场？", isPresented: $confirmDeath, titleVisibility: .visible) {
+            Button("伪造死亡", role: .destructive) { game.mutate { _ = $0.fakeDeath() } }
+            Button("再想想", role: .cancel) {}
+        } message: {
+            if let e = game.engine {
+                Text("会甩掉追捕，执法压力大降。代价：\(e.regionName(e.def(e.agent.location)?.region))的安全屋全部废弃，现金损失 \(Int(e.cfg.fakeDeath.cashLoss * 100))%，之后 \(Int(e.cfg.fakeDeath.cooldownDays)) 天不能再用。")
+            }
+        }
+    }
+
+    private func profileCard(_ e: GameEngine) -> some View {
+        HStack(alignment: .top, spacing: 14) {
+            Image(systemName: e.protagonist.symbol).font(.system(size: 26, weight: .bold)).glassText(GameColor.amber)
+                .frame(width: 58, height: 58)
+                .gameGlass(Circle(), tint: GameColor.amber)
+            VStack(alignment: .leading, spacing: 6) {
+                Text(e.protagonist.bio).font(.footnote).lineSpacing(2).glassText(.white.opacity(0.85))
+                HStack(spacing: 6) {
+                    pill("藏身 \(e.name(e.agent.location))", "mappin.and.ellipse", GameColor.amber)
+                    pill("假死 \(e.agent.fakeDeaths) 次", "theatermasks.fill", .white)
+                    pill("脱身 \(e.agent.escapes) 次", "figure.run", GameColor.mint)
+                }
+            }
+        }
+        .agentCard()
+    }
+
+    private func huntCard(_ e: GameEngine) -> some View {
+        let a = e.agent
+        return VStack(alignment: .leading, spacing: 10) {
+            header("追捕", "scope", GameColor.coral)
+            HStack(spacing: 6) {
+                ForEach(e.cfg.hunt.levels) { lv in
+                    let on = a.huntLevel >= lv.level && lv.level > 0
+                    let current = a.huntLevel == lv.level
+                    VStack(spacing: 3) {
+                        Image(systemName: lv.symbol).font(.system(size: 14, weight: .semibold))
+                        Text(lv.name).font(.caption2.weight(current ? .bold : .regular)).lineLimit(1).minimumScaleFactor(0.6)
+                    }
+                    .glassText(on ? huntColor(lv.level) : .white.opacity(current ? 0.9 : 0.45))
+                    .frame(maxWidth: .infinity).padding(.vertical, 8)
+                    .gamePanel(14, tint: current ? huntColor(lv.level) : nil)
+                }
+            }
+            if let margin = e.huntMarginKm {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack {
+                        Text("离包围圈边缘").font(.caption).glassText(.white.opacity(0.75))
+                        Spacer()
+                        Text("\(Int(margin)) 公里 · 每天收紧 \(Int(e.huntShrinkPerDay)) 公里").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.coral)
+                    }
+                    GlassMeter(value: min(1, margin / e.cfg.hunt.startRadiusKm), color: GameColor.coral, height: 8)
+                    if let d = e.daysUntilCaptured {
+                        Text("按现在的速度，大约 \(d) 天后收拢。转移到圈外的安全屋、换身份、盟友报信都能撑开包围圈。").font(.caption2).glassText(.white.opacity(0.7))
+                    }
+                }
+            } else {
+                Text(a.huntLevel == 0 ? "现在没人在追灯塔。走私被查扣、联合执法升高都会引来追捕。" : "海关在留意灯塔，但还没有锁定位置。联合执法到 \(Int(e.cfg.huntLevel(2).enforcement))% 时，情报机构会画出包围圈。")
+                    .font(.caption).glassText(.white.opacity(0.75))
+            }
+            actionButton(e.canFakeDeath == nil ? "伪造死亡现场" : "伪造死亡现场（\(e.canFakeDeath!)）", "theatermasks.fill",
+                         tint: GameColor.coral, enabled: e.canFakeDeath == nil) { confirmDeath = true }
+        }
+        .agentCard(tint: a.huntLevel >= 2 ? GameColor.coral : nil)
+    }
+
+    private func identityCard(_ e: GameEngine) -> some View {
+        let a = e.agent
+        return VStack(alignment: .leading, spacing: 10) {
+            header("掩护身份", "person.text.rectangle", .cyan)
+            HStack {
+                Text(e.identityDef.map { "现在是\($0.name)" } ?? "身份已暴露，到安全屋换一个").font(.subheadline.weight(.semibold))
+                    .glassText(e.identityDef == nil ? GameColor.coral : .white)
+                Spacer()
+                Text("暴露度 \(Int(a.exposure))").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.alert(a.exposure))
+            }
+            GlassMeter(value: a.exposure / 100, color: GameColor.alert(a.exposure), height: 7)
+            ForEach(e.cfg.identities) { idf in
+                let reason = e.canSwitchIdentity(to: idf.id)
+                let current = a.identity == idf.id
+                HStack(alignment: .top, spacing: 10) {
+                    Image(systemName: idf.symbol).font(.system(size: 15, weight: .semibold)).glassText(current ? GameColor.mint : .cyan)
+                        .frame(width: 36, height: 36).gameGlass(Circle(), tint: current ? GameColor.mint : nil)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(idf.name).font(.footnote.weight(.semibold)).glassText()
+                        Text(idf.text).font(.caption2).glassText(.white.opacity(0.7))
+                        if !current, let reason, !e.identityAvailable(idf.id) || reason != "要在安全屋里才能换身份" {
+                            Text(reason).font(.caption2).glassText(GameColor.amber)
+                        }
+                    }
+                    Spacer(minLength: 4)
+                    if current {
+                        Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
+                    } else {
+                        Button {
+                            if let reason { game.showToast(reason) } else { game.mutate { _ = $0.switchIdentity(to: idf.id) } }
+                        } label: {
+                            Text(Money.format(idf.switchCost)).font(.caption.weight(.bold)).monospacedDigit()
+                                .glassText(reason == nil ? GameColor.amber : .white.opacity(0.5))
+                                .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
+                        }
+                        .buttonStyle(.plain)
+                        .gameCapsule(tint: reason == nil ? GameColor.amber : nil, interactive: true)
+                    }
+                }
+            }
+        }
+        .agentCard()
+    }
+
+    private func safehouseCard(_ e: GameEngine) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            header("安全屋 \(e.state.safehouses.count)/\(e.cfg.safehouse.maxCount)", "house.fill", GameColor.purple)
+            Text("安全屋让附近的走私更难被查，也是转移、换身份和藏钱的地方。每间每天 \(Money.format(e.cfg.safehouse.upkeepPerDay)) 维护费，也会慢慢引来当地注意。在地图上点一个渗透率 \(Int(e.cfg.safehouse.minPenetration * 100))% 以上的国家就能开新的。")
+                .font(.caption).glassText(.white.opacity(0.75))
+            ForEach(e.state.safehouses) { h in
+                let here = e.agent.location == h.country
+                let alert = e.cstate(h.country)?.alert ?? 0
+                HStack(spacing: 10) {
+                    Image(systemName: here ? "light.beacon.max.fill" : "house.fill").font(.system(size: 13, weight: .bold))
+                        .glassText(here ? GameColor.amber : GameColor.purple)
+                        .frame(width: 32, height: 32).gameGlass(Circle(), tint: here ? GameColor.amber : GameColor.purple)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(e.name(h.country)).font(.footnote.weight(.semibold)).glassText()
+                        Text("警觉 \(Int(alert)) · 藏款 \(Money.format(h.stash))").font(.caption2).monospacedDigit().glassText(GameColor.alert(alert))
+                    }
+                    Spacer(minLength: 4)
+                    miniButton("藏钱", enabled: e.state.cash > 1) {
+                        game.mutate { $0.stash(h.country, amount: max(1, ($0.state.cash * 0.25).rounded())) }
+                    }
+                    if h.stash > 0 {
+                        miniButton("取出", enabled: true) { game.mutate { $0.stash(h.country, amount: -h.stash) } }
+                    }
+                    if !here {
+                        let reason = e.canMove(to: h.country)
+                        miniButton("转移", enabled: reason == nil, tint: GameColor.purple) {
+                            if let reason { game.showToast(reason) } else { game.mutate { _ = $0.moveAgent(to: h.country) } }
+                        }
+                    }
+                }
+            }
+        }
+        .agentCard(tint: GameColor.purple)
+    }
+
+    private func heroCard(_ e: GameEngine) -> some View {
+        let a = e.agent
+        return VStack(alignment: .leading, spacing: 10) {
+            header("暗中行善", "heart.circle.fill", GameColor.mint)
+            HStack {
+                Text("民间声望").font(.caption).glassText(.white.opacity(0.75))
+                Spacer()
+                Text("\(Int(a.reputation))").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.mint)
+            }
+            GlassMeter(value: a.reputation / 100, color: GameColor.mint, height: 7)
+            Text("在地图上点一个国家，选「暗中资助」，或者在灾难发生时出手相救。声望越高，各国海关越手下留情；受助的国家会暗中帮灯塔通风报信，让包围圈收得更慢。")
+                .font(.caption).glassText(.white.opacity(0.75))
+            if !a.allies.isEmpty {
+                FlowChips(items: a.allies.map { e.name($0) })
+            }
+            Text("善举 \(a.heroActs) 次 · 盟友 \(a.allies.count) 个").font(.caption2).glassText(.white.opacity(0.6))
+        }
+        .agentCard(tint: GameColor.mint)
+    }
+
+    private func huntColor(_ l: Int) -> Color { l >= 3 ? GameColor.coral : l == 2 ? GameColor.amber : l == 1 ? .cyan : GameColor.mint }
+
+    private func header(_ t: String, _ symbol: String, _ c: Color) -> some View {
+        HStack(spacing: 8) {
+            Image(systemName: symbol).font(.subheadline.weight(.bold)).glassText(c)
+            Text(t).font(.headline).glassText()
+        }
+    }
+
+    private func pill(_ t: String, _ symbol: String, _ c: Color) -> some View {
+        Label(t, systemImage: symbol).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7).glassText(c)
+            .padding(.horizontal, 8).padding(.vertical, 4)
+            .gameCapsule()
+    }
+
+    private func actionButton(_ t: String, _ symbol: String, tint: Color, enabled: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Label(t, systemImage: symbol).font(.subheadline.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
+                .glassText(enabled ? .white : .white.opacity(0.5))
+                .frame(maxWidth: .infinity).padding(.vertical, 11).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: enabled ? tint : nil, interactive: true)
+        .disabled(!enabled)
+    }
+
+    private func miniButton(_ t: String, enabled: Bool, tint: Color? = nil, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(t).font(.caption.weight(.semibold)).glassText(enabled ? .white : .white.opacity(0.45))
+                .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: enabled ? tint : nil, interactive: true)
+    }
+}
+
+/// 一排会自动换行的玻璃小标签
+struct FlowChips: View {
+    let items: [String]
+    var body: some View {
+        let rows = stride(from: 0, to: items.count, by: 4).map { Array(items[$0..<min(items.count, $0 + 4)]) }
+        VStack(alignment: .leading, spacing: 6) {
+            ForEach(rows.indices, id: \.self) { r in
+                HStack(spacing: 6) {
+                    ForEach(rows[r], id: \.self) { t in
+                        Label(t, systemImage: "hand.raised.fill").font(.caption2.weight(.semibold)).glassText(GameColor.mint)
+                            .padding(.horizontal, 8).padding(.vertical, 4)
+                            .gameCapsule(tint: GameColor.mint)
+                    }
+                }
+            }
+        }
+    }
+}
+
+private extension View {
+    func agentCard(tint: Color? = nil) -> some View {
+        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint)
+    }
+}
+
+// MARK: 世界
+
+struct WorldSheet: View {
+    @ObservedObject var game: GameController
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                let rows = e.world.countries.indices
+                    .filter { e.state.countries[$0].penetration > 0.001 || e.state.countries[$0].alert > 1 }
+                    .sorted { e.state.countries[$0].penetration > e.state.countries[$1].penetration }
+                VStack(spacing: 12) {
+                    SheetTitle(title: "世界", subtitle: "进入 \(e.countriesEntered) 国 · 分部 \(e.countriesAtTarget)/\(e.difficulty.targetCountries) · 身家 \(Money.format(e.netWorth))/\(Money.format(e.difficulty.targetNetWorth))")
+                    goalCard(e)
+                    VStack(spacing: 0) {
+                        ForEach(rows, id: \.self) { i in
+                            let c = e.world.countries[i], s = e.state.countries[i]
+                            Button {
+                                game.selectedCountry = c.id
+                            } label: {
+                                HStack(spacing: 10) {
+                                    Text(c.name).font(.subheadline.weight(.medium)).glassText().frame(width: 84, alignment: .leading)
+                                    VStack(spacing: 4) {
+                                        GlassMeter(value: s.penetration, color: GameColor.mint, height: 6)
+                                        GlassMeter(value: s.alert / 100, color: GameColor.alert(s.alert), height: 4)
+                                    }
+                                    Text("\(Int(s.penetration * 100))%").font(.caption.bold()).monospacedDigit().glassText(GameColor.mint).frame(width: 36, alignment: .trailing)
+                                }
+                                .padding(.vertical, 8).contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            GlassDivider()
+                        }
+                    }
+                    .sheetCard()
+                    HStack(spacing: 14) {
+                        HStack(spacing: 5) { GlassDot(color: GameColor.mint, size: 8); Text("渗透").font(.caption2).glassText() }
+                        HStack(spacing: 5) { GlassDot(color: GameColor.amber, size: 8); Text("警觉").font(.caption2).glassText() }
+                        HStack(spacing: 5) { GlassDot(color: GameColor.purple, size: 8); Text("走私航线").font(.caption2).glassText() }
+                    }
+                    .padding(.horizontal, 14).padding(.vertical, 8).gameCapsule()
+                }
+                .padding(.horizontal, 16).padding(.bottom, 30)
+            }
+        }
+    }
+
+    private func goalCard(_ e: GameEngine) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text("胜利目标").font(.headline).glassText()
+            HStack { Text("身家").font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(Money.format(e.netWorth)) / \(Money.format(e.difficulty.targetNetWorth))").font(.caption.bold()).monospacedDigit().glassText(GameColor.mint) }
+            GlassMeter(value: e.netWorth / e.difficulty.targetNetWorth, color: GameColor.mint)
+            HStack { Text("渗透率 ≥ 30% 的国家").font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(e.countriesAtTarget) / \(e.difficulty.targetCountries)").font(.caption.bold()).monospacedDigit().glassText(GameColor.mint) }
+            GlassMeter(value: Double(e.countriesAtTarget) / Double(e.difficulty.targetCountries), color: GameColor.mint)
+            Text("失败条件：全球联合执法到 100%、资金连续 30 天为负，或总部所在国警觉到顶。").font(.caption2).glassText(.white.opacity(0.6))
+        }
+        .sheetCard(tint: GameColor.mint)
+    }
+}
+
+// MARK: 情报
+
+struct IntelSheet: View {
+    @ObservedObject var game: GameController
+    let open: (GameSheet) -> Void
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                VStack(spacing: 12) {
+                    SheetTitle(title: "情报", subtitle: "正在发生的事和最近的新闻")
+                    if !e.state.effects.isEmpty {
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text("正在发生").font(.headline).glassText()
+                            ForEach(e.state.effects) { ef in
+                                HStack {
+                                    GlassDot(color: GameColor.amber, size: 8)
+                                    Text(ef.title).font(.subheadline).glassText()
+                                    Spacer()
+                                    Text("还剩 \(max(0, Int(ef.endsDay - e.state.day))) 天").font(.caption).monospacedDigit().glassText(.white.opacity(0.7))
+                                }
+                            }
+                        }
+                        .sheetCard(tint: GameColor.amber)
+                    }
+                    VStack(alignment: .leading, spacing: 0) {
+                        ForEach(e.state.news.reversed()) { n in
+                            HStack(alignment: .top, spacing: 10) {
+                                Text("\(n.day)").font(.caption2.weight(.bold)).monospacedDigit().glassText(.white.opacity(0.5)).frame(width: 30, alignment: .trailing)
+                                GlassDot(color: color(n.tone), size: 7).padding(.top, 4)
+                                VStack(alignment: .leading, spacing: 4) {
+                                    Text(n.text).font(.footnote).glassText()
+                                    if let cid = n.concept, let c = Concept.with(id: cid) {
+                                        Button { open(.concept(cid)) } label: {
+                                            Text("经济学小卡：\(c.term)").font(.caption2.weight(.semibold)).glassText(.cyan)
+                                                .padding(.horizontal, 10).padding(.vertical, 4).contentShape(Capsule())
+                                        }
+                                        .buttonStyle(.plain)
+                                        .gameCapsule(tint: .cyan, interactive: true)
+                                    }
+                                }
+                                Spacer(minLength: 0)
+                            }
+                            .padding(.vertical, 7)
+                            GlassDivider()
+                        }
+                    }
+                    .sheetCard()
+                    Button { open(.howTo) } label: {
+                        Label("怎么玩", systemImage: "questionmark.circle").font(.subheadline.weight(.semibold)).glassText()
+                            .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .gameCapsule(interactive: true)
+                }
+                .padding(.horizontal, 16).padding(.bottom, 30)
+            }
+        }
+    }
+
+    private func color(_ t: NewsItem.Tone) -> Color {
+        switch t { case .good: return GameColor.mint; case .bad: return GameColor.coral; case .warn: return GameColor.amber; case .info: return .white.opacity(0.7) }
+    }
+}
+
+// MARK: 经济学小卡
+
+struct ConceptSheet: View {
+    let conceptID: String
+    var body: some View {
+        NavigationStack {
+            if let c = Concept.with(id: conceptID) {
+                ConceptDetailView(concept: c).economyScreen()
+            } else {
+                Text("没有找到这张卡片")
+            }
+        }
+    }
+}
+
+// MARK: 怎么玩
+
+struct HowToPlayView: View {
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                section("目标", "经营一家跨国贸易公司。让身家达到目标，同时在足够多的国家把渗透率做到 30% 以上。", "flag.checkered", GameColor.mint)
+                section("开航线", "从总部或分部出发，选目的地、海运或空运、货物，以及合规还是走私。海运慢但量大，空运快但运费高，适合贵重的货。", "point.topleft.down.to.point.bottomright.curvepath", GameColor.mint)
+                section("渗透和扩散", "货送到一个国家，你在那里的渗透率就会上升，并且像传染一样自己慢慢长大，还会越过陆地边境、借航空枢纽跳到远方。渗透率到 30% 的国家成为分部，可以从那里开新航线。", "circle.hexagongrid", .cyan)
+                section("走私和警觉", "走私不交关税，赚得更多，但海关可能查扣你的货，目的国警觉会上升。太多国家警觉太高，全球联合执法进度就会上涨，到 100% 游戏失败。", "eye", GameColor.purple)
+                section("影响力和升级", "渗透里程碑和地图上闪光的机会气泡会给你影响力，用来买物流、渠道、隐蔽与合规三类升级。「全面合规」和「影子船队」只能二选一。", "sparkles", GameColor.amber)
+                section("主角灯塔", "你扮演代号「灯塔」的神秘人，没人知道灯塔的真面目。点顶部的灯塔胶囊查看追捕、身份、安全屋和声望。", "light.beacon.max.fill", GameColor.amber)
+                section("安全屋", "在渗透率够高的国家开安全屋：附近的走私更难被查，还能在里面藏钱、换身份、躲藏。安全屋越多，网络越难被一锅端，但每一间都会慢慢引来当地注意。", "house.fill", GameColor.purple)
+                section("追捕和包围圈", "联合执法升高，追捕会从海关盯梢升级到情报机构追查，再到军队围捕。情报机构出手后，地球上会出现一个不断收紧的珊瑚色包围圈，收拢时灯塔就被捕了。灯塔不和任何人交手，只能转移到圈外的安全屋、换身份，或者伪造死亡。", "scope", GameColor.coral)
+                section("伪造死亡", "在被情报机构或军队追捕时，可以伪造一场沉船、爆炸或坠机。追捕立刻结束，执法压力大降，但这个地区的安全屋要全部放弃，还会损失一部分现金，而且很久不能再用。", "theatermasks.fill", GameColor.coral)
+                section("多重身份", "商人、船东、慈善家、收藏家、芯片工程师，每个身份都有自己的通关优势。被查扣和被追捕会让身份暴露度上升，到 100% 就必须到安全屋换一个。", "person.text.rectangle", .cyan)
+                section("暗中行善", "暗中资助一个国家，或者在地震、洪水、不公平的禁运发生时出手相救，能提升民间声望。声望越高，海关越手下留情；受助的国家会暗中给灯塔通风报信。", "heart.circle.fill", GameColor.mint)
+                section("事件", "运河受阻、货币暴跌、贸易战、经济衰退……每个事件都附了一张经济学小卡，能直接跳到学堂里的概念解释。", "newspaper", GameColor.amber)
+                section("说明", "游戏里的走私只涉及普通商品的关税和出口管制，用来体验贸易政策怎样影响商业决策。灯塔和所有角色都是原创虚构的。国家的经济数据来自世界银行，关税和海关数值是近似值。", "info.circle", .white)
+            }
+            .padding(16)
+        }
+        .navigationTitle("怎么玩")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    private func section(_ t: String, _ body: String, _ symbol: String, _ c: Color) -> some View {
+        HStack(alignment: .top, spacing: 12) {
+            Image(systemName: symbol).font(.title3).glassText(c).frame(width: 40, height: 40).gameGlass(Circle(), tint: c)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(t).font(.headline).glassText()
+                Text(body).font(.subheadline).lineSpacing(3).glassText(.white.opacity(0.85))
+            }
+        }
+        .padding(14)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .gamePanel(20)
+    }
+}

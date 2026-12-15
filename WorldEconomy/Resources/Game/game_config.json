@@ -1,0 +1,905 @@
+{
+ "version": 2,
+ "goods": [
+  {
+   "id": "electronics",
+   "name": "消费电子",
+   "emoji": "📱",
+   "category": "consumer",
+   "value": 1.0,
+   "tariffMult": 1.0,
+   "risk": 0.6,
+   "richBias": 0.1,
+   "spread": 1.0,
+   "startUnlocked": true,
+   "blurb": "手机、耳机和小家电。利润薄，但哪里都有人买，走私被查的风险也低。"
+  },
+  {
+   "id": "luxury",
+   "name": "奢侈品",
+   "emoji": "👜",
+   "category": "highTariff",
+   "value": 2.6,
+   "tariffMult": 3.0,
+   "risk": 1.0,
+   "richBias": 0.6,
+   "spread": 0.8,
+   "startUnlocked": false,
+   "blurb": "名表、皮具和化妆品。高关税国家里差价最大，走私最诱人，也最容易引来海关。"
+  },
+  {
+   "id": "chips",
+   "name": "高端芯片",
+   "emoji": "🧩",
+   "category": "controlled",
+   "value": 4.5,
+   "tariffMult": 1.5,
+   "risk": 1.6,
+   "richBias": 0.3,
+   "spread": 0.7,
+   "startUnlocked": false,
+   "blurb": "受出口管制的芯片。合规出口要花钱办许可证，不办就是走私，利润最高，警觉涨得也最快。"
+  },
+  {
+   "id": "coffee",
+   "name": "咖啡与可可",
+   "emoji": "☕️",
+   "category": "consumer",
+   "value": 0.8,
+   "tariffMult": 1.2,
+   "risk": 0.4,
+   "richBias": 0.4,
+   "spread": 1.1,
+   "startUnlocked": false,
+   "hidden": true,
+   "blurb": "预留给以后的版本。"
+  },
+  {
+   "id": "medicine",
+   "name": "平价仿制药",
+   "emoji": "💊",
+   "category": "highTariff",
+   "value": 1.8,
+   "tariffMult": 2.0,
+   "risk": 0.9,
+   "richBias": -0.3,
+   "spread": 0.9,
+   "startUnlocked": false,
+   "hidden": true,
+   "blurb": "预留给以后的版本。"
+  }
+ ],
+ "vehicles": [
+  {
+   "id": "ship",
+   "name": "货轮",
+   "mode": "sea",
+   "symbol": "ferry.fill",
+   "speedKmPerDay": 1100,
+   "capacity": 10,
+   "openCost": 6,
+   "tripCost": 0.5,
+   "tripCostPer1000Km": 0.06
+  },
+  {
+   "id": "plane",
+   "name": "货机",
+   "mode": "air",
+   "symbol": "airplane",
+   "speedKmPerDay": 9000,
+   "capacity": 2,
+   "openCost": 9,
+   "tripCost": 0.35,
+   "tripCostPer1000Km": 0.3
+  }
+ ],
+ "upgrades": [
+  {
+   "id": "bigShips",
+   "tree": "logistics",
+   "name": "大型集装箱船",
+   "symbol": "ferry",
+   "cost": 3,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "shipCapacity": 0.5
+   },
+   "text": "货轮运量 +50%。"
+  },
+  {
+   "id": "fastJets",
+   "tree": "logistics",
+   "name": "宽体货机",
+   "symbol": "airplane.departure",
+   "cost": 3,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "planeCapacity": 0.5,
+    "planeSpeed": 0.2
+   },
+   "text": "货机运量 +50%，速度 +20%。"
+  },
+  {
+   "id": "portHub",
+   "tree": "logistics",
+   "name": "港口仓储",
+   "symbol": "shippingbox",
+   "cost": 4,
+   "requires": [
+    "bigShips"
+   ],
+   "excludes": [],
+   "effects": {
+    "tripCost": -0.25
+   },
+   "text": "每趟运输成本 −25%。"
+  },
+  {
+   "id": "landLink",
+   "tree": "logistics",
+   "name": "陆路联运",
+   "symbol": "tram.fill",
+   "cost": 5,
+   "requires": [
+    "portHub"
+   ],
+   "excludes": [],
+   "effects": {
+    "landSpill": 1.0
+   },
+   "text": "网络沿陆地边境扩散的速度翻倍。"
+  },
+  {
+   "id": "localAgents",
+   "tree": "network",
+   "name": "本地代理",
+   "symbol": "person.2",
+   "cost": 2,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "spread": 0.3
+   },
+   "text": "各国渗透增长 +30%。"
+  },
+  {
+   "id": "luxury",
+   "tree": "network",
+   "name": "解锁：奢侈品",
+   "symbol": "bag",
+   "cost": 3,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "可以运奢侈品。高关税国家利润最高。",
+   "unlocks": "luxury"
+  },
+  {
+   "id": "brand",
+   "tree": "network",
+   "name": "品牌口碑",
+   "symbol": "star",
+   "cost": 4,
+   "requires": [
+    "localAgents"
+   ],
+   "excludes": [],
+   "effects": {
+    "passive": 0.3
+   },
+   "text": "各国被动收入 +30%。"
+  },
+  {
+   "id": "airHubs",
+   "tree": "network",
+   "name": "航空枢纽网络",
+   "symbol": "point.3.connected.trianglepath.dotted",
+   "cost": 5,
+   "requires": [
+    "localAgents"
+   ],
+   "excludes": [],
+   "effects": {
+    "airSeed": 1.0
+   },
+   "text": "网络借航空枢纽跳到远方国家的机会翻倍。"
+  },
+  {
+   "id": "chips",
+   "tree": "network",
+   "name": "解锁：高端芯片",
+   "symbol": "cpu",
+   "cost": 6,
+   "requires": [
+    "luxury"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "可以运高端芯片。利润最高，各国警觉也涨得最快。",
+   "unlocks": "chips"
+  },
+  {
+   "id": "falseManifest",
+   "tree": "stealth",
+   "name": "拆单报关",
+   "symbol": "doc.text",
+   "cost": 3,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "seizure": -0.25
+   },
+   "text": "走私货物被查扣的概率 −25%。"
+  },
+  {
+   "id": "shellCo",
+   "tree": "stealth",
+   "name": "离岸空壳公司",
+   "symbol": "building.2",
+   "cost": 4,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "alertGain": -0.25
+   },
+   "text": "各国警觉上涨速度 −25%。"
+  },
+  {
+   "id": "lobbying",
+   "tree": "stealth",
+   "name": "游说",
+   "symbol": "megaphone",
+   "cost": 5,
+   "requires": [
+    "shellCo"
+   ],
+   "excludes": [],
+   "effects": {
+    "enforcementDecay": 0.04,
+    "alertDecay": 0.5
+   },
+   "text": "全球联合执法每天回落更多，各国警觉消退加快 50%。"
+  },
+  {
+   "id": "offshoreHQ",
+   "tree": "stealth",
+   "name": "离岸总部",
+   "symbol": "lifepreserver",
+   "cost": 6,
+   "requires": [
+    "shellCo"
+   ],
+   "excludes": [],
+   "effects": {
+    "backupHQ": 1
+   },
+   "text": "总部被查封时，可以搬到一个分部继续经营一次。"
+  },
+  {
+   "id": "fullCompliance",
+   "tree": "stealth",
+   "name": "全面合规",
+   "symbol": "checkmark.seal",
+   "cost": 7,
+   "requires": [
+    "lobbying"
+   ],
+   "excludes": [
+    "shadowFleet"
+   ],
+   "effects": {
+    "legalTariff": -0.3,
+    "enforcementDecay": 0.06,
+    "noSmuggling": 1
+   },
+   "text": "合规航线关税成本 −30%，执法进度回落更快。但从此不能走私，现有走私航线自动转为合规。"
+  },
+  {
+   "id": "shadowFleet",
+   "tree": "stealth",
+   "name": "影子船队",
+   "symbol": "moon.stars",
+   "cost": 7,
+   "requires": [
+    "falseManifest"
+   ],
+   "excludes": [
+    "fullCompliance"
+   ],
+   "effects": {
+    "seizure": -0.4,
+    "alertGain": -0.2,
+    "legalMargin": -0.1
+   },
+   "text": "走私被查扣概率再 −40%，警觉上涨 −20%。代价是合规生意利润 −10%。"
+  }
+ ],
+ "events": [
+  {
+   "id": "suez",
+   "kind": "chokepoint",
+   "weight": 1.0,
+   "minDay": 60,
+   "days": 40,
+   "target": "suez",
+   "title": "苏伊士运河受阻",
+   "text": "一艘巨型货轮搁浅在运河里，亚欧之间的船只只能绕道好望角，航程多出一两周。",
+   "concept": "chokepoint"
+  },
+  {
+   "id": "redsea",
+   "kind": "chokepoint",
+   "weight": 0.8,
+   "minDay": 90,
+   "days": 60,
+   "target": "babelmandeb",
+   "title": "红海航运受阻",
+   "text": "曼德海峡一带安全形势紧张，保险公司拒保，船只纷纷改道。",
+   "concept": "chokepoint"
+  },
+  {
+   "id": "panama",
+   "kind": "chokepoint",
+   "weight": 0.8,
+   "minDay": 60,
+   "days": 45,
+   "target": "panama",
+   "title": "巴拿马运河限行",
+   "text": "干旱让运河水位下降，每天能通过的船少了一大截。",
+   "concept": "chokepoint"
+  },
+  {
+   "id": "hormuz",
+   "kind": "chokepoint",
+   "weight": 0.5,
+   "minDay": 120,
+   "days": 30,
+   "target": "hormuz",
+   "title": "霍尔木兹海峡关闭",
+   "text": "海湾局势紧张，进出波斯湾的船只暂停通行。",
+   "concept": "chokepoint"
+  },
+  {
+   "id": "malacca",
+   "kind": "chokepoint",
+   "weight": 0.4,
+   "minDay": 150,
+   "days": 25,
+   "target": "malacca",
+   "title": "马六甲海峡拥堵",
+   "text": "海峡发生连环碰撞事故，航道临时封闭，船只改走龙目海峡。",
+   "concept": "chokepoint"
+  },
+  {
+   "id": "fxcrash",
+   "kind": "fxCrash",
+   "weight": 1.2,
+   "minDay": 45,
+   "days": 90,
+   "value": 0.6,
+   "title": "{country}货币暴跌",
+   "text": "{country}的货币一个月里贬值三成。进口货在当地一下子变贵，你在那里的销售收入大幅缩水。",
+   "concept": "fx"
+  },
+  {
+   "id": "tradewar",
+   "kind": "tradeWar",
+   "weight": 1.0,
+   "minDay": 80,
+   "days": 120,
+   "value": 20,
+   "title": "{a}和{b}爆发贸易战",
+   "text": "两国互相加征 20 个百分点的关税。走正规渠道的利润被压缩，走私的差价反而变大了。",
+   "concept": "tariff"
+  },
+  {
+   "id": "recession",
+   "kind": "demand",
+   "weight": 0.7,
+   "minDay": 120,
+   "days": 120,
+   "value": 0.75,
+   "title": "全球经济衰退",
+   "text": "多国同时陷入衰退，消费者捂紧钱包，所有国家的需求下降四分之一。",
+   "concept": "multiplier"
+  },
+  {
+   "id": "boom",
+   "kind": "demand",
+   "weight": 0.7,
+   "minDay": 40,
+   "days": 90,
+   "value": 1.25,
+   "title": "全球消费热潮",
+   "text": "低利率和就业回暖带来一轮消费热潮，各国需求上升四分之一。",
+   "concept": "interest"
+  },
+  {
+   "id": "fta",
+   "kind": "fta",
+   "weight": 0.9,
+   "minDay": 60,
+   "days": 180,
+   "value": 0,
+   "title": "{region}签署自由贸易协定",
+   "text": "{region}各国之间互免关税。合规航线在这个地区的利润明显提高，走私反而没那么划算了。",
+   "concept": "comparative"
+  },
+  {
+   "id": "storm",
+   "kind": "storm",
+   "weight": 1.0,
+   "minDay": 20,
+   "days": 20,
+   "value": 0.6,
+   "title": "{region}遭遇强风暴",
+   "text": "风暴季来了，{region}附近的船只航速降低四成。",
+   "concept": null
+  },
+  {
+   "id": "bribe",
+   "kind": "choice",
+   "weight": 1.0,
+   "minDay": 50,
+   "days": 0,
+   "needsAlert": 40,
+   "title": "{country}海关有人递话",
+   "text": "{country}海关的一名官员暗示，只要“表示一下”，就能让你的货顺利通关。",
+   "concept": "institutions",
+   "choices": [
+    {
+     "label": "给钱（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "alert",
+       "value": -25
+      },
+      {
+       "type": "exposure",
+       "chance": 0.25,
+       "value": 6
+      }
+     ]
+    },
+    {
+     "label": "拒绝",
+     "effects": [
+      {
+       "type": "influence",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "crackdown",
+   "kind": "choice",
+   "weight": 0.8,
+   "minDay": 100,
+   "days": 0,
+   "needsAlert": 50,
+   "title": "{region}海关联合行动",
+   "text": "{region}多国海关宣布未来一个月联合严查走私。",
+   "concept": "sanctions",
+   "choices": [
+    {
+     "label": "暂停这里的走私航线 30 天",
+     "effects": [
+      {
+       "type": "pauseSmuggling",
+       "value": 30
+      }
+     ]
+    },
+    {
+     "label": "照常运货，赌一把",
+     "effects": [
+      {
+       "type": "regionAlert",
+       "value": 15
+      },
+      {
+       "type": "seizureBoost",
+       "value": 30
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "investor",
+   "kind": "choice",
+   "weight": 0.7,
+   "minDay": 30,
+   "days": 0,
+   "title": "一家基金想入股",
+   "text": "一家投资基金看中了你的生意，愿意出一笔钱换取分红。",
+   "concept": "interest",
+   "choices": [
+    {
+     "label": "接受注资（+{cash}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": 1,
+       "scaleNetWorth": 0.15
+      },
+      {
+       "type": "passive",
+       "value": -0.08
+      }
+     ]
+    },
+    {
+     "label": "谢绝，自己干",
+     "effects": [
+      {
+       "type": "influence",
+       "value": 1
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "quake",
+   "kind": "disaster",
+   "weight": 0.9,
+   "minDay": 40,
+   "days": 0,
+   "title": "{country}发生强烈地震",
+   "text": "{country}发生强烈地震，大批灾民急需帐篷、药品和净水设备。正规援助还要几周才能到。",
+   "concept": null,
+   "choices": [
+    {
+     "label": "以灯塔的名义暗中送去物资（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "reputation",
+       "value": 10
+      },
+      {
+       "type": "alert",
+       "value": -30
+      },
+      {
+       "type": "ally",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "label": "这次先不管",
+     "effects": []
+    }
+   ]
+  },
+  {
+   "id": "embargo",
+   "kind": "disaster",
+   "weight": 0.7,
+   "minDay": 90,
+   "days": 0,
+   "title": "{country}被卡在禁运名单上",
+   "text": "一纸禁运让{country}的医院缺少透析设备和儿童药品，这些本来不在制裁范围里，却被一刀切地挡在了海关外面。",
+   "concept": "sanctions",
+   "choices": [
+    {
+     "label": "冒险把医疗物资运进去（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "reputation",
+       "value": 14
+      },
+      {
+       "type": "enforcement",
+       "value": 2
+      },
+      {
+       "type": "ally",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "label": "风险太大，放弃",
+     "effects": []
+    }
+   ]
+  },
+  {
+   "id": "flood",
+   "kind": "disaster",
+   "weight": 0.8,
+   "minDay": 30,
+   "days": 0,
+   "title": "{country}遭遇特大洪水",
+   "text": "连日暴雨让{country}多个城市被淹，粮食和药品都运不进去。",
+   "concept": null,
+   "choices": [
+    {
+     "label": "调船队送粮（{cost}）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "reputation",
+       "value": 8
+      },
+      {
+       "type": "alert",
+       "value": -20
+      },
+      {
+       "type": "ally",
+       "value": 1
+      }
+     ]
+    },
+    {
+     "label": "这次先不管",
+     "effects": []
+    }
+   ]
+  },
+  {
+   "id": "tipoff",
+   "kind": "choice",
+   "weight": 0.6,
+   "minDay": 120,
+   "days": 0,
+   "needsHunt": 2,
+   "title": "有人在追查灯塔的行踪",
+   "text": "一名记者拿到了灯塔几处安全屋的照片，准备发表。",
+   "concept": null,
+   "choices": [
+    {
+     "label": "连夜转移（花 {cost}，包围圈放宽）",
+     "effects": [
+      {
+       "type": "cash",
+       "value": -1,
+       "scaleCost": true
+      },
+      {
+       "type": "huntRadius",
+       "value": 1200
+      }
+     ]
+    },
+    {
+     "label": "赌他没有证据",
+     "effects": [
+      {
+       "type": "enforcement",
+       "chance": 0.5,
+       "value": 4
+      },
+      {
+       "type": "identityExposure",
+       "value": 30
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "difficulties": [
+  {
+   "id": "easy",
+   "name": "轻松",
+   "startCash": 45,
+   "targetNetWorth": 500,
+   "targetCountries": 8,
+   "enforcementScale": 0.6,
+   "seizureScale": 0.8,
+   "eventScale": 0.8
+  },
+  {
+   "id": "normal",
+   "name": "标准",
+   "startCash": 32,
+   "targetNetWorth": 800,
+   "targetCountries": 12,
+   "enforcementScale": 1.0,
+   "seizureScale": 1.0,
+   "eventScale": 1.0
+  },
+  {
+   "id": "hard",
+   "name": "困难",
+   "startCash": 24,
+   "targetNetWorth": 1200,
+   "targetCountries": 18,
+   "enforcementScale": 1.4,
+   "seizureScale": 1.2,
+   "eventScale": 1.3
+  }
+ ],
+ "balance": {
+  "startInfluence": 3,
+  "baseSpread": 0.032,
+  "deliverySeed": 0.018,
+  "passivePerTrillion": 0.07,
+  "alertDecay": 0.18,
+  "enforcementGain": 0.55,
+  "enforcementDecay": 0.02,
+  "seizureEnforcement": 0.4,
+  "landSpill": 0.012,
+  "airSeed": 0.0035,
+  "branchThreshold": 0.3,
+  "eventChancePerDay": 0.012,
+  "bubbleChancePerDay": 0.06,
+  "licenseCost": 0.12
+ },
+ "protagonist": {
+  "codename": "灯塔",
+  "title": "代号「灯塔」",
+  "bio": "没人见过灯塔的真面目。有人说是退役的船长，有人说是一群人共用的名字。白天是普通商人，夜里在全世界的港口之间穿梭，把赚来的钱悄悄送进灾区，替被不公平禁运卡住的地方运去救命的物资。各国政府想抓住灯塔，可灯塔永远比他们快一步。",
+  "symbol": "light.beacon.max.fill"
+ },
+ "safehouse": {
+  "baseCost": 8,
+  "costGrowth": 0.35,
+  "upkeepPerDay": 0.05,
+  "alertPerDay": 0.04,
+  "minPenetration": 0.08,
+  "seizureCut": 0.18,
+  "neighborCut": 0.08,
+  "maxCount": 12,
+  "moveCost": 3,
+  "moveCooldownDays": 20,
+  "moveEnforcement": 0.6
+ },
+ "hunt": {
+  "levels": [
+   {
+    "level": 0,
+    "name": "无人追捕",
+    "agency": "",
+    "symbol": "eye.slash",
+    "enforcement": 0,
+    "shrinkKmPerDay": 0
+   },
+   {
+    "level": 1,
+    "name": "海关盯梢",
+    "agency": "各国海关",
+    "symbol": "magnifyingglass",
+    "enforcement": 15,
+    "shrinkKmPerDay": 0
+   },
+   {
+    "level": 2,
+    "name": "情报机构追查",
+    "agency": "多国情报机构",
+    "symbol": "antenna.radiowaves.left.and.right",
+    "enforcement": 35,
+    "shrinkKmPerDay": 35
+   },
+   {
+    "level": 3,
+    "name": "军队围捕",
+    "agency": "多国军队",
+    "symbol": "airplane.circle",
+    "enforcement": 65,
+    "shrinkKmPerDay": 85
+   }
+  ],
+  "startRadiusKm": 5200,
+  "maxRadiusKm": 7000,
+  "moveBonusKm": 1800,
+  "identityBonusKm": 1200,
+  "allyTipKm": 900,
+  "allySlowdown": 0.05
+ },
+ "fakeDeath": {
+  "minLevel": 2,
+  "cooldownDays": 240,
+  "cashLoss": 0.3,
+  "enforcementKeep": 0.35,
+  "regionAlertCut": 40,
+  "scenes": [
+   "一艘货轮在{region}外海起火沉没，船上的“灯塔”下落不明。",
+   "{region}一座仓库凌晨爆炸，警方在废墟里找到了灯塔的手表。",
+   "一架私人飞机在{region}上空失联，搜救队只找到了残骸。"
+  ]
+ },
+ "identities": [
+  {
+   "id": "merchant",
+   "name": "商人",
+   "symbol": "briefcase.fill",
+   "text": "普通贸易商，报关材料最齐全。",
+   "effects": {
+    "legalTariff": -0.12,
+    "alertGain": -0.05
+   },
+   "switchCost": 2
+  },
+  {
+   "id": "shipowner",
+   "name": "船东",
+   "symbol": "ferry.fill",
+   "text": "名下有一支小船队，海运更快更便宜。",
+   "effects": {
+    "seaSpeed": 0.15,
+    "tripCost": -0.12
+   },
+   "switchCost": 3
+  },
+  {
+   "id": "philanthropist",
+   "name": "慈善家",
+   "symbol": "heart.circle.fill",
+   "text": "基金会的公开身份，各国对你的戒心消退得快，善举的声望更高。",
+   "effects": {
+    "alertDecay": 0.35,
+    "repGain": 0.5
+   },
+   "switchCost": 3
+  },
+  {
+   "id": "collector",
+   "name": "艺术品收藏家",
+   "symbol": "paintpalette.fill",
+   "text": "常年出入拍卖行，奢侈品通关更顺利。",
+   "effects": {
+    "luxurySeizure": -0.3
+   },
+   "switchCost": 4
+  },
+  {
+   "id": "engineer",
+   "name": "芯片工程师",
+   "symbol": "cpu.fill",
+   "text": "技术顾问身份，高端芯片的许可证办得快，被查的概率低。",
+   "effects": {
+    "chipsSeizure": -0.3,
+    "license": -0.5
+   },
+   "switchCost": 4
+  }
+ ],
+ "identityRules": {
+  "exposurePerSeizure": 9,
+  "exposurePerDayPerHunt": 0.12,
+  "burnDays": 180,
+  "burnRadiusCut": 1500
+ },
+ "hero": {
+  "actCost": 0.025,
+  "minActCost": 2,
+  "repPerAct": 6,
+  "alertCut": 18,
+  "allyReputation": 30,
+  "repDecayPerDay": 0.02,
+  "seizureCutAt100": 0.25,
+  "tipChancePerDayPerAlly": 0.002
+ }
+}

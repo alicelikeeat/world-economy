@@ -283,6 +283,7 @@ struct ConceptDetailView: View {
     @EnvironmentObject var store: DataStore
     let concept: Concept
     @AppStorage("learn.academic") private var academic = false
+    @Environment(\.inDarkCurrent) private var inGame
 
     var body: some View {
         ScrollView {
@@ -324,6 +325,10 @@ struct ConceptDetailView: View {
                     }
                     .buttonStyle(.plain)
                     .glassCard(interactive: true)
+                }
+
+                if let link = DarkCurrentLinks.text(for: concept.id) {
+                    DarkCurrentLinkCard(text: link, inGame: inGame)
                 }
 
                 let schools = concept.schools.compactMap(School.with(id:))

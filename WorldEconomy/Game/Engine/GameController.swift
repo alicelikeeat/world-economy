@@ -1,0 +1,284 @@
+import Foundation
+import SwiftUI
+import QuartzCore
+
+// MARK: - 游戏控制器：把引擎、时间、寻路、存档和界面连起来
+
+@MainActor
+final class GameController: ObservableObject {
+    private(set) var engine: GameEngine? { willSet { if publishNow { objectWillChange.send() } } }
+    private var publishNow = true
+    @Published var speed: Double = 1           // 0 = 暂停
+    @Published var selectedCountry: String?
+    @Published var modalPause = false          // 打开面板时暂停
+    @Published var toast: String?
+    @Published private(set) var computingRoute = false
+    @Published private(set) var ended = false
+
+    let world = WorldData.shared
+    let cfg = GameConfig.shared
+    let cloud: CloudService = OfflineCloud.shared
+    private(set) lazy var router = SeaRouter(world: world)
+
+    /// 地球每帧回调（更新船和飞机的位置）
+    var onFrame: ((GameEngine) -> Void)?
+    /// 状态有结构变化时（航线增减、渗透变化）通知地球重画
+    @Published private(set) var structureVersion = 0
+
+    private var link: CADisplayLink?
+    private var lastTime: CFTimeInterval = 0
+    private var lastPublish: CFTimeInterval = 0
+    private var lastStructureDay = -1
+    private var lastSaveDay = 0
+    private var rerouting = Set<Int>()
+
+    /// 1 倍速时，1 秒 = 1 天
+    static let daysPerSecond = 1.0
+
+    var isPlaying: Bool { engine != nil && !(engine?.state.outcome.isOver ?? true) }
+
+    // MARK: 开局 / 读档
+
+    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?) {
+        let seed = weekly?.seed ?? UInt64.random(in: 1...UInt64.max - 1)
+        var econ: [CountryEcon]? = nil
+        if let store {
+            econ = world.countries.map { c in
+                var e = CountryEcon(population: c.population, gdpPerCapita: c.gdpPerCapita, tariff: c.tariff, tradeShare: c.tradeShare)
+                // 每周挑战用固定数据，保证大家条件一样
+                guard weekly == nil, Country.with(id: c.id) != nil else { return e }
+                if let p = store.series(c.id, Indicator.population.id).last?.value, p > 0 { e.population = p }
+                if let g = store.series(c.id, Indicator.gdpPerCapita.id).last?.value, g > 0 { e.gdpPerCapita = g }
+                let ex = store.series(c.id, Indicator.exports.id).last?.value ?? 0
+                let im = store.series(c.id, Indicator.imports.id).last?.value ?? 0
+                if ex + im > 0 { e.tradeShare = min(200, ex + im) }
+                return e
+            }
+        }
+        engine = GameEngine.newGame(world: world, cfg: cfg, hq: weekly?.hq ?? hq, difficultyID: weekly?.difficultyID ?? difficultyID,
+                                    seed: seed, weekly: weekly?.id, econ: econ)
+        ended = false
+        speed = 1
+        selectedCountry = nil
+        lastSaveDay = 0
+        bumpStructure()
+        SaveStore.save(engine!.state)
+        start()
+    }
+
+    @discardableResult
+    func continueGame() -> Bool {
+        guard let s = SaveStore.load(), !s.outcome.isOver else { return false }
+        engine = GameEngine(state: s, world: world, cfg: cfg)
+        ended = false
+        speed = 1
+        bumpStructure()
+        start()
+        // 存档里还在等寻路的航线
+        for r in s.routes where r.needsReroute { reroute(r.id) }
+        return true
+    }
+
+    func quitToMenu() {
+        if let e = engine, !e.state.outcome.isOver { SaveStore.save(e.state) }
+        stop()
+        engine = nil
+        selectedCountry = nil
+    }
+
+    func save() {
+        if let e = engine, !e.state.outcome.isOver { SaveStore.save(e.state) }
+    }
+
+    // MARK: 时间
+
+    func start() {
+        stop()
+        lastTime = CACurrentMediaTime()
+        let l = CADisplayLink(target: DisplayLinkProxy(self), selector: #selector(DisplayLinkProxy.tick(_:)))
+        l.preferredFrameRateRange = CAFrameRateRange(minimum: 30, maximum: 60, preferred: 60)
+        l.add(to: .main, forMode: .common)
+        link = l
+    }
+
+    func stop() {
+        link?.invalidate()
+        link = nil
+    }
+
+    fileprivate func frame(_ t: CFTimeInterval) {
+        let dt = min(0.1, t - lastTime)
+        lastTime = t
+        guard var e = engine else { return }
+        let running = speed > 0 && !modalPause && e.state.pending == nil && !e.state.outcome.isOver
+        if running {
+            let before = e.state.routes.count
+            e.advance(dt * speed * Self.daysPerSecond)
+            publishNow = false
+            engine = e
+            publishNow = true
+            if t - lastPublish > 0.25 { lastPublish = t; objectWillChange.send() }
+            if e.state.routes.count != before || e.state.dayInt != lastStructureDay { bumpStructure() }
+            for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
+            if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }
+            if e.state.outcome.isOver && !ended { gameEnded() }
+            if e.state.pending != nil { objectWillChange.send() }
+        }
+        onFrame?(e)
+    }
+
+    private func bumpStructure() {
+        lastStructureDay = engine?.state.dayInt ?? -1
+        structureVersion &+= 1
+    }
+
+    private func gameEnded() {
+        ended = true
+        guard let e = engine else { return }
+        SaveStore.clear()
+        let entry = ScoreEntry(week: e.state.weekly, player: "我", score: e.score, stars: e.state.stars,
+                               days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
+        Task { await cloud.submit(entry) }
+    }
+
+    // MARK: 玩家操作
+
+    func mutate(_ f: (inout GameEngine) -> Void) {
+        guard var e = engine else { return }
+        f(&e)
+        engine = e
+        bumpStructure()
+    }
+
+    func showToast(_ s: String) {
+        toast = s
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if self.toast == s { self.toast = nil }
+        }
+    }
+
+    /// 后台计算海上航线
+    func seaPath(from a: String, to b: String) async -> (path: [GeoPoint], chokepoints: Set<String>, closed: Set<String>)? {
+        let closed = engine?.closedChokepoints ?? []
+        let r = router
+        computingRoute = true
+        defer { computingRoute = false }
+        return await Task.detached(priority: .userInitiated) { () -> (path: [GeoPoint], chokepoints: Set<String>, closed: Set<String>)? in
+            guard let p = r.route(from: a, to: b, closed: closed) else { return nil }
+            return (path: p, chokepoints: r.chokepointsOn(p), closed: closed)
+        }.value
+    }
+
+    func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool) async -> String? {
+        guard let e = engine else { return "游戏还没开始" }
+        if let err = e.canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
+        var path: [GeoPoint]? = nil
+        var cps = Set<String>(), closed = Set<String>()
+        if mode == .sea {
+            guard let res = await seaPath(from: origin, to: dest) else { return "这两个港口之间暂时找不到能走的航道" }
+            path = res.path; cps = res.chokepoints; closed = res.closed
+        }
+        var err: String?
+        mutate { eng in
+            if case .failure(let f) = eng.openRoute(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling,
+                                                     seaPath: path, closed: closed, chokepoints: cps) {
+                err = f.localizedDescription
+            }
+        }
+        return err
+    }
+
+    private func reroute(_ id: Int) {
+        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }), r.mode == .sea else { return }
+        rerouting.insert(id)
+        let closed = e.closedChokepoints
+        let router = self.router
+        let (a, b) = (r.origin, r.dest)
+        Task {
+            let res: ([GeoPoint]?, Set<String>) = await Task.detached(priority: .utility) { () -> ([GeoPoint]?, Set<String>) in
+                let p = router.route(from: a, to: b, closed: closed)
+                return (p, p.map { router.chokepointsOn($0) } ?? [])
+            }.value
+            self.rerouting.remove(id)
+            self.mutate { $0.applyPath(id, path: res.0, closed: closed, chokepoints: res.1) }
+        }
+    }
+
+    func resolveEvent(_ choice: Int?) {
+        mutate { $0.resolvePending(choice: choice) }
+    }
+
+    func collect(bubble id: Int) {
+        var reward: Int?
+        mutate { reward = $0.collectBubble(id) }
+        if let reward { showToast("影响力 +\(reward)") }
+    }
+
+    // MARK: 截图用的演示局
+
+    /// 直接生成一局进行到第 150 天左右的游戏（同步寻路，只用于截图和测试）
+    /// 截图和演示用：进入游戏后自动打开的面板
+    @Published var requestedSheet: GameSheet?
+
+    func demo(days: Double = 150, sheet: GameSheet? = nil) {
+        newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: nil)
+        stop()
+        guard var e = engine else { return }
+        e.state.cash = 80
+        e.state.influence = 9
+        _ = e.buy("luxury")
+        let plan: [(String, TransportMode, String, Bool)] = [
+            ("NLD", .sea, "electronics", false), ("USA", .sea, "electronics", false), ("BRA", .sea, "luxury", true),
+            ("IND", .sea, "luxury", true), ("DEU", .air, "luxury", false), ("NGA", .sea, "electronics", true),
+            ("AUS", .sea, "electronics", false)
+        ]
+        for (d, m, g, s) in plan {
+            var path: [GeoPoint]? = nil, cps = Set<String>()
+            if m == .sea {
+                path = router.route(from: "CHN", to: d, closed: [])
+                if let p = path { cps = router.chokepointsOn(p) }
+            }
+            e.openRoute(origin: "CHN", dest: d, mode: m, goodID: g, smuggling: s, seaPath: path, closed: [], chokepoints: cps)
+            e.state.cash = max(e.state.cash, 40)
+        }
+        var guardCount = 0
+        while e.state.day < days && guardCount < 5000 {
+            e.advance(0.5)
+            if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 1 : nil) }
+            guardCount += 1
+        }
+        if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+        // 演示灯塔：几处安全屋、情报机构的包围圈、一点声望
+        e.state.seenTutorial = true
+        e.state.pending = nil
+        for (i, c) in ["IND", "BRA", "NLD", "NGA"].enumerated() where e.safehouse(in: c) == nil {
+            e.state.safehouses.append(Safehouse(id: 9000 + i, country: c, builtDay: 60 + i * 15, stash: i == 0 ? 12 : 0))
+        }
+        e.state.agent.location = "IND"
+        e.state.agent.identity = "shipowner"
+        e.state.agent.exposure = 46
+        e.state.agent.reputation = 34
+        e.state.agent.allies = ["NGA", "BRA"]
+        e.state.agent.heroActs = 3
+        e.state.enforcement = max(e.state.enforcement, 44)
+        e.state.agent.huntLevel = 2
+        e.state.agent.huntCenter = GeoPoint(lat: 24, lon: 74)
+        e.state.agent.huntRadius = 2400
+        engine = e
+        selectedCountry = sheet == nil ? "IND" : nil
+        requestedSheet = sheet
+        speed = 1
+        bumpStructure()
+        start()
+    }
+}
+
+/// CADisplayLink 会强引用 target，用一个代理避免循环引用
+private final class DisplayLinkProxy: NSObject {
+    weak var owner: GameController?
+    init(_ o: GameController) { owner = o }
+    @objc func tick(_ l: CADisplayLink) {
+        MainActor.assumeIsolated { owner?.frame(l.targetTimestamp) }
+    }
+}

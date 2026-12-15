@@ -29,6 +29,24 @@ jobs:
         continue-on-error: true
         run: python3 scripts/fetch_seed.py WorldEconomy/Resources/seed.json
 
+      - name: Fetch NASA Blue Marble globe texture
+        continue-on-error: true
+        run: |
+          set +e
+          OUT=WorldEconomy/Resources/Game/globe_day.jpg
+          for u in \
+            https://eoimages.gsfc.nasa.gov/images/imagerecords/74000/74092/world.topo.bathy.200407.3x5400x2700.jpg \
+            https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73909/world.topo.bathy.200412.3x5400x2700.jpg \
+            https://eoimages.gsfc.nasa.gov/images/imagerecords/73000/73751/world.topo.bathy.200407.3x5400x2700.jpg; do
+            curl -sSfL --max-time 120 -o /tmp/bm.jpg "$u" || continue
+            W=$(sips -g pixelWidth /tmp/bm.jpg 2>/dev/null | awk '/pixelWidth/{print $2}')
+            if [ "${W:-0}" -ge 4000 ]; then
+              sips -z 2048 4096 /tmp/bm.jpg --out "$OUT" >/dev/null && sips -s formatOptions 82 "$OUT" >/dev/null
+              ls -l "$OUT"; echo "Blue Marble from $u"; break
+            fi
+          done
+          [ -f "$OUT" ] || echo "Blue Marble unavailable, using bundled fallback texture"
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -69,7 +87,7 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
           mkdir -p shots
           i=1
-          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis; do
+          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis game gameplay agent gameroutes gameupgrades; do
             xcrun simctl terminate "$UDID" com.alicelikeeat.worldeconomy 2>/dev/null || true
             xcrun simctl launch "$UDID" com.alicelikeeat.worldeconomy -shot "$s"
             f="shots/$(printf %02d $i)-$s.png"
