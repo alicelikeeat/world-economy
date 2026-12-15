@@ -1,0 +1,90 @@
+name: Simulator screenshots
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/App/**']
+
+jobs:
+  shots:
+    runs-on: macos-15
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Refresh bundled World Bank data
+        continue-on-error: true
+        run: python3 scripts/fetch_seed.py WorldEconomy/Resources/seed.json
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick and boot simulator
+        run: |
+          xcrun simctl list runtimes
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              m=re.search(r"iOS-(\d+)-(\d+)",rt)
+              if not m: continue
+              ver=(int(m.group(1)),int(m.group(2)))
+              for x in devs:
+                  n=x["name"]
+                  if not n.startswith("iPhone"): continue
+                  score=(ver, "Pro" in n and "Max" not in n, n)
+                  if best is None or score>best[0]: best=(score,x["udid"],n,rt)
+          print(best[1]); print(best[2]+" / "+best[3],file=sys.stderr)
+          ')
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark || true
+          xcrun simctl status_bar "$UDID" override --time "9:41" --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3 || true
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldEconomy.xcodeproj -scheme WorldEconomy -configuration Debug \
+            -sdk iphonesimulator -destination "id=$UDID" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
+
+      - name: Take screenshots
+        run: |
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
+          mkdir -p shots
+          i=1
+          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis; do
+            xcrun simctl terminate "$UDID" com.alicelikeeat.worldeconomy 2>/dev/null || true
+            xcrun simctl launch "$UDID" com.alicelikeeat.worldeconomy -shot "$s"
+            sleep 8
+            xcrun simctl io "$UDID" screenshot "shots/$(printf %02d $i)-$s.png"
+            i=$((i+1))
+          done
+          ls -l shots
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: screenshots
+          path: shots
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-build-log
+          path: xcodebuild.log
