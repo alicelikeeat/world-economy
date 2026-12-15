@@ -17,8 +17,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alicelikeeat.worldeconomy
         PRODUCT_NAME: WorldEconomy
-        MARKETING_VERSION: "1.5.0"
-        CURRENT_PROJECT_VERSION: "9"
+        MARKETING_VERSION: "1.6.0"
+        CURRENT_PROJECT_VERSION: "10"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 世界经济
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

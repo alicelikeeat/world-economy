@@ -4,7 +4,7 @@ import SwiftUI
 // 1.5 新玩法都在这里。四个分页用一条玻璃分段条切换。
 
 enum EmpireTab: String, CaseIterable, Identifiable {
-    case operatives, market, rivals, cities
+    case operatives, market, rivals, cities, underworld
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .market: return "股市"
         case .rivals: return "商战"
         case .cities: return "城市据点"
+        case .underworld: return "江湖"
         }
     }
     var symbol: String {
@@ -20,6 +21,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .market: return "chart.line.uptrend.xyaxis"
         case .rivals: return "flag.2.crossed.fill"
         case .cities: return "building.2.fill"
+        case .underworld: return "globe.asia.australia.fill"
         }
     }
     var tint: Color {
@@ -28,6 +30,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .market: return GameColor.mint
         case .rivals: return GameColor.coral
         case .cities: return GameColor.amber
+        case .underworld: return GameColor.sky
         }
     }
 }
@@ -49,6 +52,7 @@ struct EmpireSheet: View {
                         case .market: MarketPane(game: game, e: e)
                         case .rivals: RivalsPane(game: game, e: e)
                         case .cities: CitiesPane(game: game, e: e)
+                        case .underworld: UnderworldPane(game: game, e: e)
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 30)
@@ -207,14 +211,14 @@ private struct OperativesPane: View {
     }
 
     private func rivalFor(_ o: Operative, _ kind: String) -> String? {
-        guard kind == "sabotage" || kind == "intel" else { return nil }
+        guard kind == "sabotage" || kind == "intel" || kind == "infiltrate" else { return nil }
         return e.rivalsIn(o.country).first?.id ?? e.rivalsAlive.first?.id
     }
 
     private var team: some View {
         VStack(alignment: .leading, spacing: 10) {
             PaneHeader(title: "你的人", symbol: "person.2.fill", color: GameColor.purple, trailing: "\(e.activeOperatives.count)/\(e.opDef.maxCount)")
-            Text("代理人在当地替你跑腿：律师压警觉，黑客抹痕迹，海关内线少被查，金融高手帮你洗钱。待命时就有被动效果，派出去能开分部、洗钱、打探、截胡对手。忠诚低了会被对手挖走，甚至向警方告密。")
+            Text("代理人在当地替你跑腿：律师压警觉，黑客抹痕迹，海关内线少被查，金融高手帮你洗钱。待命时就有被动效果，派出去能开分部、洗钱、打探、截胡对手。魅力特工能策反当地官员，间谍能渗透对手、反侦察，帮你甩掉追兵。忠诚低了会被对手挖走，甚至向警方告密。")
                 .font(.caption).glassText(.white.opacity(0.75))
             if e.operatives.isEmpty {
                 Text("还没有雇人。下面是这个月能找到的人选。").font(.caption).glassText(.white.opacity(0.6))
@@ -597,5 +601,144 @@ private struct CitiesPane: View {
             }
         }
         .empireCard()
+    }
+}
+
+
+// MARK: 江湖：通缉、战区、势力、合作、外星站
+
+private struct UnderworldPane: View {
+    @ObservedObject var game: GameController
+    let e: GameEngine
+    @State private var askContraband = false
+
+    var body: some View {
+        VStack(spacing: 12) {
+            if e.ex.wanted { wantedCard }
+            arrangements
+            warCard
+            contrabandCard
+            alienCard
+        }
+        .confirmationDialog("碰违禁品？", isPresented: $askContraband, titleVisibility: .visible) {
+            Button("我想清楚了（影响力 \(Int(e.exDef.contraband.unlockInfluence))）", role: .destructive) {
+                game.mutate { _ = $0.unlockContraband() }
+            }
+            Button("算了", role: .cancel) {}
+        } message: {
+            Text("违禁品只能走私。每送到一批，当地经济和你的声望都会受损。只要被查到一次，就会被全球通缉，很可能输掉这一局。")
+        }
+    }
+
+    private var wantedCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            PaneHeader(title: "红色通缉", symbol: "exclamationmark.octagon.fill", color: GameColor.coral, trailing: "第 \(e.wantedDays) 天")
+            Text("全世界的警察都在找你。执法压力每天都在涨，追捕至少是二级，包围圈收得比平时快得多。")
+                .font(.caption).glassText(.white.opacity(0.85))
+            Text("想撤销通缉：先停掉所有违禁品航线，然后伪造一次死亡；或者撑过 \(e.exDef.contraband.liftAfterDays) 天，并把执法压力压到 \(Int(e.exDef.contraband.liftBelowEnforcement)) 以下。")
+                .font(.caption2).glassText(GameColor.coral.opacity(0.9))
+        }
+        .empireCard(tint: GameColor.coral)
+    }
+
+    private var arrangements: some View {
+        let day = e.state.dayInt
+        let powers = e.ex.powers.filter { $0.value.endsDay > day }.sorted { $0.key < $1.key }
+        let deals = e.ex.deals.filter { $0.value.endsDay > day }.sorted { $0.key < $1.key }
+        let bribes = e.ex.bribes.filter { $0.value > day }.sorted { $0.key < $1.key }
+        let none = powers.isEmpty && deals.isEmpty && bribes.isEmpty
+        return VStack(alignment: .leading, spacing: 8) {
+            PaneHeader(title: "关系网", symbol: "point.3.connected.trianglepath.dotted", color: GameColor.sky, trailing: "\(powers.count + deals.count + bribes.count) 处")
+            if none {
+                Text("还没有打点任何关系。在地图上点一个国家，可以打点海关、请地方势力保护，或者和政府部门签合作。腐败越重的国家，打点越便宜，但也更容易踩到钓鱼执法。")
+                    .font(.caption).glassText(.white.opacity(0.75))
+            }
+            ForEach(deals, id: \.key) { kv in line("building.columns.fill", "\(kv.value.name) · \(e.name(kv.key))", "合规货物关税减半", kv.value.endsDay - day, GameColor.mint) }
+            ForEach(powers, id: \.key) { kv in line("shield.lefthalf.filled", "\(kv.value.name) · \(e.name(kv.key))", "少被查扣、少被劫、追捕时有人掩护", kv.value.endsDay - day, GameColor.amber) }
+            ForEach(bribes, id: \.key) { kv in line("banknote.fill", "\(e.name(kv.key)) 海关", "这里的海关睁一只眼闭一只眼", kv.value - day, GameColor.purple) }
+        }
+        .empireCard(tint: GameColor.sky)
+    }
+
+    private func line(_ symbol: String, _ title: String, _ text: String, _ left: Int, _ c: Color) -> some View {
+        HStack(spacing: 10) {
+            Image(systemName: symbol).font(.system(size: 13, weight: .bold)).glassText(c)
+                .frame(width: 30, height: 30).gameGlass(Circle(), tint: c)
+            VStack(alignment: .leading, spacing: 1) {
+                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
+                Text(text).font(.caption2).glassText(.white.opacity(0.7))
+            }
+            Spacer(minLength: 4)
+            Text("\(left) 天").font(.caption.weight(.semibold)).monospacedDigit().glassText(left < 20 ? GameColor.amber : .white.opacity(0.8))
+        }
+    }
+
+    private var warCard: some View {
+        let day = e.state.dayInt
+        let w = e.exDef.warZone
+        return VStack(alignment: .leading, spacing: 8) {
+            PaneHeader(title: "战区", symbol: "flame.fill", color: GameColor.coral, trailing: "\(e.ex.wars.count) 处")
+            Text("战火里物资奇缺，货送到能卖 \(String(format: "%.1f", w.priceMult)) 倍价钱，但每趟有 \(Int(w.lossChance * 100))% 的机会被炮火吞掉。请护航或地方势力能降低损失。")
+                .font(.caption).glassText(.white.opacity(0.75))
+            if e.ex.wars.isEmpty {
+                Text("现在世界还算太平。").font(.caption2).glassText(.white.opacity(0.6))
+            }
+            ForEach(e.ex.wars, id: \.id) { z in
+                line("flame.fill", "\(z.title) · \(e.name(z.country))", "去这里的航线按战区算", max(0, z.endsDay - day), GameColor.coral)
+            }
+        }
+        .empireCard(tint: e.ex.wars.isEmpty ? nil : GameColor.coral)
+    }
+
+    private var contrabandCard: some View {
+        let cid = e.exDef.contraband.goodID
+        let n = e.state.routes.filter { $0.goodID == cid }.count
+        return VStack(alignment: .leading, spacing: 8) {
+            PaneHeader(title: "违禁品", symbol: "exclamationmark.triangle.fill", color: GameColor.coral, trailing: e.contrabandUnlocked ? "\(n) 条航线" : "未碰")
+            Text("利润是普通货物的好几倍，代价也一样。被查到一次就是全球通缉；送到的每一批都会拖垮当地社区和经济，你的民间声望会下降。成就墙上有为这条路准备的勋章，但很少有人活着拿到。")
+                .font(.caption).glassText(.white.opacity(0.8))
+            if !e.contrabandUnlocked {
+                let reason = e.canUnlockContraband()
+                MiniGlassButton(title: reason ?? "了解代价并解锁", enabled: reason == nil, tint: GameColor.coral) {
+                    if let reason { game.showToast(reason) } else { askContraband = true }
+                }
+            }
+        }
+        .empireCard(tint: GameColor.coral.opacity(0.6))
+    }
+
+    private var alienCard: some View {
+        let a = e.exDef.alien
+        return VStack(alignment: .leading, spacing: 8) {
+            PaneHeader(title: e.ex.alienContact ? a.stationName : "未知信号", symbol: "sparkles", color: GameColor.mint,
+                       trailing: e.ex.alienContact ? "交易 \(e.ex.alienTrades) 次" : nil)
+            if e.ex.alienContact {
+                Text("南太平洋深处的这个站点愿意和你做生意。发一船货过去，\(a.shipDays) 天后会带回一样这颗星球上没有的东西，或者三倍的钱。")
+                    .font(.caption).glassText(.white.opacity(0.8))
+                if let left = e.alienShipLeft {
+                    Text("货船还在路上，\(left) 天后回来").font(.caption.weight(.semibold)).glassText(GameColor.mint)
+                } else {
+                    let reason = e.canShipAlien()
+                    MiniGlassButton(title: reason ?? "发一船货 · \(Money.format(a.shipCost))", enabled: reason == nil, tint: GameColor.mint) {
+                        if let reason { game.showToast(reason) } else { game.mutate { _ = $0.shipAlien() } }
+                    }
+                }
+                ForEach(e.ex.boons, id: \.self) { id in
+                    if let b = e.exDef.boon(id) {
+                        HStack(alignment: .top, spacing: 8) {
+                            Image(systemName: "sparkle").glassText(GameColor.mint)
+                            VStack(alignment: .leading, spacing: 1) {
+                                Text(b.name).font(.caption.weight(.semibold)).glassText()
+                                Text(b.text).font(.caption2).glassText(.white.opacity(0.7))
+                            }
+                        }
+                    }
+                }
+            } else {
+                Text("偶尔有船员说，在南太平洋最偏僻的海域听到过奇怪的信号。也许生意做大了，它会自己找上门。")
+                    .font(.caption).glassText(.white.opacity(0.7))
+            }
+        }
+        .empireCard(tint: e.ex.alienContact ? GameColor.mint : nil)
     }
 }

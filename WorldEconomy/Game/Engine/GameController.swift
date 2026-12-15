@@ -16,6 +16,9 @@ final class GameController: ObservableObject {
     /// 切到别的标签、或者 app 到后台时，暂停时间和地图渲染
     @Published var suspended = false { didSet { link?.isPaused = suspended } }
     @Published var toast: String?
+    /// 1.6：刚解锁的勋章（顶上弹一下）
+    @Published var medal: AchievementDef?
+    private var medalQueue: [AchievementDef] = []
     @Published private(set) var computingRoute = false
     @Published private(set) var ended = false
 
@@ -89,7 +92,7 @@ final class GameController: ObservableObject {
 
     // MARK: 开局 / 读档
 
-    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?, endless: Bool = false, spectator: Bool = false) {
+    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?, endless: Bool = false, spectator: Bool = false, startOptions: [String] = []) {
         let seed = weekly?.seed ?? UInt64.random(in: 1...UInt64.max - 1)
         var econ: [CountryEcon]? = nil
         if let store {
@@ -109,7 +112,7 @@ final class GameController: ObservableObject {
         }
         engine = GameEngine.newGame(world: world, cfg: cfg, hq: weekly?.hq ?? hq, difficultyID: weekly?.difficultyID ?? difficultyID,
                                     seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && endless && !spectator,
-                                    spectator: weekly == nil && spectator)
+                                    spectator: weekly == nil && spectator, startOptions: weekly == nil ? startOptions : [])
         ended = false
         speed = 1
         selectedCountry = nil
@@ -199,6 +202,7 @@ final class GameController: ObservableObject {
             publishNow = false
             engine = e
             publishNow = true
+            if !(e.state.expansion?.fresh.isEmpty ?? true) { harvestAchievements() }
             if t - lastPublish > energy.publishInterval { lastPublish = t; objectWillChange.send() }
             if e.state.routes.count != before || e.state.dayInt != lastStructureDay { bumpStructure() }
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
@@ -241,6 +245,30 @@ final class GameController: ObservableObject {
         f(&e)
         engine = e
         bumpStructure()
+        if !(e.state.expansion?.fresh.isEmpty ?? true) { harvestAchievements() }
+    }
+
+    /// 把引擎里新拿到的成就记进勋章墙，逐个弹出提示
+    private func harvestAchievements() {
+        guard var e = engine else { return }
+        let ids = e.takeFreshAchievements()
+        engine = e
+        let new = AchievementStore.shared.record(ids, hq: e.state.hq, day: e.state.dayInt, difficulty: e.state.difficultyID)
+        let defs = new.compactMap { cfg.expansion.achievement($0) }
+        guard !defs.isEmpty else { return }
+        medalQueue += defs
+        notify.notificationOccurred(.success)
+        if medal == nil { showNextMedal() }
+    }
+
+    private func showNextMedal() {
+        guard !medalQueue.isEmpty else { medal = nil; return }
+        let m = medalQueue.removeFirst()
+        medal = m
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 3_200_000_000)
+            if self.medal == m { self.showNextMedal() }
+        }
     }
 
     func showToast(_ s: String) {
@@ -263,7 +291,7 @@ final class GameController: ObservableObject {
         }.value
     }
 
-    func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool) async -> String? {
+    func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String? = nil) async -> String? {
         guard let e = engine else { return "游戏还没开始" }
         if let err = e.canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
         var path: [GeoPoint]? = nil
@@ -274,9 +302,10 @@ final class GameController: ObservableObject {
         }
         var err: String?
         mutate { eng in
-            if case .failure(let f) = eng.openRoute(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling,
-                                                     seaPath: path, closed: closed, chokepoints: cps) {
-                err = f.localizedDescription
+            switch eng.openRoute(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling,
+                                 seaPath: path, closed: closed, chokepoints: cps) {
+            case .failure(let f): err = f.localizedDescription
+            case .success(let id): if let escort { eng.setEscort(id, escort) }
             }
         }
         return err
@@ -400,6 +429,16 @@ final class GameController: ObservableObject {
         // 帝国面板截图用：几个代理人、一点持仓
         let pool = e.state.recruits ?? []
         for o in pool.prefix(3) { e.state.cash = max(e.state.cash, 200); _ = e.hire(o.id) }
+        // 1.6：一处战区、外星信号、几处关系网
+        let d = e.state.dayInt
+        e.state.ex.wars = [WarZone(id: 1, country: "SDN", title: "苏丹内战", endsDay: d + 70)]
+        e.state.ex.alienContact = true
+        e.state.ex.alienTrades = 1
+        e.state.ex.boons = e.exDef.alien.boons.prefix(1).map(\.id)
+        e.state.ex.deals["BRA"] = TimedDeal(name: e.dealAgency("BRA"), endsDay: d + 120)
+        e.state.ex.powers["NGA"] = TimedDeal(name: e.powerName("NGA"), endsDay: d + 60)
+        e.state.ex.bribes["IND"] = d + 30
+        if let i = e.state.routes.firstIndex(where: { $0.dest == "NGA" }) { e.state.routes[i].escort = e.escortOptions(.sea).first?.id }
         if mode == "chase" {
             e.state.chase = nil
             e.startChase(reason: .raid)

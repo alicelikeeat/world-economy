@@ -392,6 +392,14 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
             let p = GeoPoint(lat: d.labelPoint.lat + 1.4, lon: d.labelPoint.lon - 1.4)
             markersNode.addChildNode(RouteBuilder.marker(symbol: "flag.2.crossed.fill", color: GamePalette.coral, at: p, size: 0.028))
         }
+        // 战区和外星站
+        for z in e.ex.wars {
+            guard let d = e.world.country(z.country) else { continue }
+            markersNode.addChildNode(RouteBuilder.marker(symbol: "flame.fill", color: GamePalette.coral, at: d.labelPoint, size: 0.034))
+        }
+        if e.ex.alienContact {
+            markersNode.addChildNode(RouteBuilder.marker(symbol: "sparkles", color: GamePalette.mint, at: e.alienPoint, size: 0.04))
+        }
         if let d = e.world.country(e.state.agent.location) {
             let p = GeoPoint(lat: d.labelPoint.lat - 1.2, lon: d.labelPoint.lon + 1.2)
             let beacon = RouteBuilder.marker(symbol: "light.beacon.max.fill", color: GamePalette.amber, at: p, size: 0.045)

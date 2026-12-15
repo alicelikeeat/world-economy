@@ -130,6 +130,7 @@ struct RoutesSheet: View {
             if let last = r.lastResult {
                 Text(r.needsReroute ? "正在改道…" : last).font(.caption).glassText(.white.opacity(0.75))
             }
+            escortMenu(e, r, est)
             if e.smugglingAllowed || r.smuggling {
                 Toggle(isOn: Binding(get: { r.smuggling }, set: { v in game.mutate { $0.setSmuggling(r.id, v) } })) {
                     VStack(alignment: .leading, spacing: 1) {
@@ -142,6 +143,30 @@ struct RoutesSheet: View {
             }
         }
         .sheetCard(tint: r.smuggling ? GameColor.purple : nil)
+    }
+
+    private func escortMenu(_ e: GameEngine, _ r: RouteState, _ est: GameEngine.Estimate?) -> some View {
+        let cur = e.exDef.escort(r.escort)
+        let loss = est?.loss ?? 0
+        return Menu {
+            Button { game.mutate { _ = $0.setEscort(r.id, nil) } } label: { Label("不护航", systemImage: r.escort == nil ? "checkmark" : "xmark.shield") }
+            ForEach(e.escortOptions(r.mode)) { x in
+                Button { game.mutate { _ = $0.setEscort(r.id, x.id) } } label: {
+                    Label("\(x.name) · 货值 \(Int(x.costShare * 100))%", systemImage: r.escort == x.id ? "checkmark" : x.symbol)
+                }
+            }
+        } label: {
+            HStack(spacing: 6) {
+                Image(systemName: cur?.symbol ?? "shield.slash").glassText(cur == nil ? .white.opacity(0.7) : GameColor.sky)
+                Text(cur.map { "护航：\($0.name)" } ?? "没有护航").font(.caption.weight(.semibold)).glassText(cur == nil ? .white.opacity(0.8) : GameColor.sky)
+                Spacer()
+                Text(loss > 0.005 ? "劫货/战火 \(Int((loss * 100).rounded()))%" : "路上很安全").font(.caption2).glassText(loss > 0.05 ? GameColor.coral : .white.opacity(0.6))
+                Image(systemName: "chevron.up.chevron.down").font(.caption2).glassText(.white.opacity(0.6))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: cur == nil ? nil : GameColor.sky, interactive: true)
     }
 
     private func miniStat(_ l: String, _ v: String, _ c: Color = .white) -> some View {
@@ -164,6 +189,8 @@ struct NewRouteSheet: View {
     @State private var mode: TransportMode = .sea
     @State private var goodID = "electronics"
     @State private var smuggling = false
+    @State private var escort: String?
+    @State private var askContraband = false
     @State private var search = ""
     @State private var working = false
     @State private var error: String?
@@ -191,6 +218,7 @@ struct NewRouteSheet: View {
                         destCard(e)
                         modeGoodCard(e)
                         legalityCard(e)
+                        escortCard(e)
                         if let d = dest { estimateCard(e, d) }
                         if let error { Text(error).font(.footnote).glassText(GameColor.coral).sheetCard(tint: GameColor.coral) }
                         Button { Task { await submit() } } label: {
@@ -212,6 +240,40 @@ struct NewRouteSheet: View {
         }
         .onChange(of: origin) { _, _ in fixMode() }
         .onChange(of: dest) { _, _ in fixMode() }
+        .onChange(of: mode) { _, m in
+            if let x = escort, game.engine?.exDef.escort(x)?.modes.contains(m) != true { escort = nil }
+        }
+        .confirmationDialog("碰违禁品？", isPresented: $askContraband, titleVisibility: .visible) {
+            if let e = game.engine {
+                Button("我想清楚了（影响力 \(Int(e.exDef.contraband.unlockInfluence))）", role: .destructive) {
+                    game.mutate { _ = $0.unlockContraband() }
+                    goodID = e.exDef.contraband.goodID
+                    smuggling = true
+                }
+            }
+            Button("算了", role: .cancel) {}
+        } message: {
+            Text("违禁品利润极高，只能走私。每送到一批，当地社区和经济都会被拖垮，你的民间声望下降。只要被查到一次，国际刑警就会发出红色通缉令：执法压力每天上涨，军队级的追捕，包围圈收得更快。这很可能让你输掉这一局。")
+        }
+    }
+
+    private func escortCard(_ e: GameEngine) -> some View {
+        let opts = e.escortOptions(mode)
+        return VStack(alignment: .leading, spacing: 8) {
+            label("护航")
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    chip("不护航", selected: escort == nil, tint: GameColor.mint) { escort = nil }
+                    ForEach(opts) { x in
+                        chip("\(x.name) · 货值 \(Int(x.costShare * 100))%", selected: escort == x.id, tint: GameColor.sky) { escort = x.id }
+                    }
+                }
+                .padding(2)
+            }
+            Text(e.exDef.escort(escort)?.text ?? "海峡里有海盗，战区里有炮火。护航要花钱，有的还很惹眼。")
+                .font(.caption).glassText(.white.opacity(0.75))
+        }
+        .sheetCard(tint: escort == nil ? nil : GameColor.sky)
     }
 
     private func fixMode() {
@@ -224,7 +286,7 @@ struct NewRouteSheet: View {
         guard let d = dest else { return }
         working = true
         error = nil
-        let err = await game.openRoute(origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling)
+        let err = await game.openRoute(origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling, escort: escort)
         working = false
         if let err { error = err } else {
             game.showToast("航线已开通，货物出发了")
@@ -330,7 +392,10 @@ struct NewRouteSheet: View {
             ForEach(e.cfg.playableGoods) { g in
                 let unlocked = e.state.unlockedGoods.contains(g.id)
                 Button {
-                    if unlocked { goodID = g.id } else { open(.upgrades) }
+                    if unlocked { goodID = g.id; if g.isContraband { smuggling = true } }
+                    else if g.isContraband {
+                        if let r = e.canUnlockContraband() { game.showToast(r) } else { askContraband = true }
+                    } else { open(.upgrades) }
                 } label: {
                     HStack(alignment: .top, spacing: 10) {
                         Text(g.emoji).font(.title3)
@@ -340,7 +405,7 @@ struct NewRouteSheet: View {
                                 Text(g.categoryName).font(.caption2).glassText(.white.opacity(0.6))
                                 if !unlocked { Image(systemName: "lock.fill").font(.caption2).glassText(GameColor.amber) }
                             }
-                            Text(unlocked ? g.blurb : "在「升级」里用影响力解锁").font(.caption).glassText(.white.opacity(0.7))
+                            Text(unlocked ? g.blurb : g.isContraband ? "极高利润，极重惩罚。点一下了解代价" : "在「升级」里用影响力解锁").font(.caption).glassText(g.isContraband ? GameColor.coral.opacity(0.9) : .white.opacity(0.7))
                         }
                         Spacer()
                         if goodID == g.id { Image(systemName: "checkmark.circle.fill").glassText(GameColor.mint) }
@@ -349,7 +414,7 @@ struct NewRouteSheet: View {
                     .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .gamePanel(14, tint: goodID == g.id ? GameColor.mint : nil, interactive: true)
+                .gamePanel(14, tint: goodID == g.id ? (g.isContraband ? GameColor.coral : GameColor.mint) : nil, interactive: true)
                 .opacity(unlocked ? 1 : 0.6)
             }
         }
@@ -360,7 +425,7 @@ struct NewRouteSheet: View {
         VStack(alignment: .leading, spacing: 8) {
             label("报关方式")
             HStack(spacing: 8) {
-                chip("合规报关", selected: !smuggling, tint: GameColor.mint) { smuggling = false }
+                chip("合规报关", selected: !smuggling, tint: GameColor.mint) { if !(e.cfg.good(goodID)?.isContraband ?? false) { smuggling = false } }
                 chip("走私", selected: smuggling, tint: GameColor.purple) { if e.smugglingAllowed { smuggling = true } }
                     .opacity(e.smugglingAllowed ? 1 : 0.4)
             }
@@ -385,7 +450,8 @@ struct NewRouteSheet: View {
             return Geo.distanceKm(o.airport, dd.airport)
         }()
         let transit = mode == .land ? (e.landPath(from: origin, to: d) ?? []) : []
-        let est = e.estimate(origin: origin, dest: d, mode: mode, good: g, smuggling: smuggling, lengthKm: km, transit: transit)
+        let est = e.estimate(origin: origin, dest: d, mode: mode, good: g, smuggling: smuggling, lengthKm: km, transit: transit, escort: escort)
+        let t = est.taxes
         return VStack(alignment: .leading, spacing: 8) {
             label(mode == .land ? "预计（陆运沿边境走，每过一国多一道关卡）" : "预计（海运距离按估算，开通后按真实航道计算）")
             if mode == .land {
@@ -397,9 +463,24 @@ struct NewRouteSheet: View {
                 GridRow { kv(smuggling ? "被查扣概率" : "关税", smuggling ? "\(Int(est.seizure * 100))%" : "\(Int(est.tariffRate * 100))%"); kv("往返", "\(Int(est.roundTripDays.rounded())) 天") }
                 GridRow { kv("预计每天利润", Money.format(est.perDay), est.perDay > 0 ? GameColor.mint : GameColor.coral); kv("距离", "约 \(Int(km)) 公里") }
             }
+            if let t {
+                GlassDivider()
+                Text(smuggling ? "走私省下的税（按货值）" : "要交的税费（按货值）").font(.caption2.weight(.semibold)).glassText(.white.opacity(0.6))
+                HStack(spacing: 0) {
+                    kv("国税", pct(t.national)); kv("省税", pct(t.province)); kv("市税", pct(t.city)); kv("灰色规费", pct(t.informal))
+                }
+                HStack(spacing: 0) {
+                    kv(mode == .land ? "过路费" : mode == .sea ? "运河费" : "机场费", mode == .sea ? (t.canal > 0 ? pct(t.canal) : "开通后按航道算") : pct(t.feesTotal))
+                    kv("劫货/战火", est.loss > 0 ? "\(Int((est.loss * 100).rounded()))%" : "很低", est.loss > 0.05 ? GameColor.coral : .white)
+                    kv("护航费", est.escortCost > 0 ? Money.format(est.escortCost) : "无")
+                    if est.warPremium { kv("战区", "价格 ×\(String(format: "%.1f", e.exDef.warZone.priceMult))", GameColor.amber) }
+                }
+            }
         }
         .sheetCard()
     }
+
+    private func pct(_ v: Double) -> String { v < 0.0005 ? "0" : String(format: "%.1f%%", v * 100) }
 
     private func kv(_ k: String, _ v: String, _ c: Color = .white) -> some View {
         VStack(alignment: .leading, spacing: 1) {
@@ -887,13 +968,22 @@ struct HowToPlayView: View {
                 section("股市", "「帝国」面板里有几个按真实经济增长走的指数。可以买入，也可以做空对手集团所在的市场，还能把赃款绕道股市洗白，降低执法压力。", "chart.line.uptrend.xyaxis", GameColor.mint)
                 section("商战", "地图上有几个 AI 贸易集团在抢市场，旗子标出它们的总部。你可以打价格战、举报它们、结盟，或者在实力够强时直接收购。它们也会反击你，抢先达到目标的集团会赢。", "flag.2.crossed.fill", GameColor.coral)
                 section("AI 旁观", "新游戏里选「AI 旁观」，灯塔和四个对手集团全部交给 AI，你只看它们互相厮杀。顶部会显示实时排名，可以随时加速或暂停。", "eye.circle.fill", GameColor.purple)
+                section("国税、省税、市税", "每批货要交三层税：国家关税、省税和市税，还有过路费、运河费和机场费。自由港的国税减半。三层叠起来很重，这正是走私和自由贸易的价值所在。新航线的估算卡会把每一层列出来。", "building.columns.fill", GameColor.amber)
+                section("腐败和打点", "每个国家都有腐败程度。腐败越重，打点海关越便宜、疏通监管越省力，灰色规费也越多。打点有可能撞上钓鱼执法，派一名魅力特工驻在当地能降低风险。", "banknote.fill", GameColor.purple)
+                section("护航", "海盗盯着马六甲、亚丁湾和几内亚湾，战区里有炮火。开航线时可以请海军护航、武装车队或隐蔽小船队。护航按货值收费，能大幅降低被劫的机会，有的还能少被查扣。", "shield.checkered", GameColor.sky)
+                section("战区", "战争会在一些国家爆发一段时间。送到战区的货能卖高价，但每趟都可能被炮火吞掉。地图上的火焰标出战区，「帝国 · 江湖」里能看到它们什么时候结束。", "flame.fill", GameColor.coral)
+                section("地方势力和政府合作", "在国家面板里可以请地方势力保护：少被查扣、少被劫，追捕时有人帮你掩护，但他们也可能暴露。也可以和当地政府部门签合作，合规货物的关税减半；如果你在那里走私太多，对方会翻脸。", "person.2.badge.key.fill", GameColor.mint)
+                section("魅力特工和间谍", "魅力特工靠交际手段策反当地官员，压低监管和警觉；间谍能渗透对手集团、做反侦察，让灯塔更难被包围。", "eye.trianglebadge.exclamationmark", .cyan)
+                section("违禁品和全球通缉", "违禁品要在「帝国 · 江湖」或新航线里专门解锁，只能走私，利润极高。每送到一批，当地经济和你的声望都会受损；只要被查到一次，就会被全球通缉：执法压力每天上涨，追捕至少二级，包围圈收得更快，这局很可能就输了。停掉违禁品航线后伪造死亡，或者撑过一段时间把执法压下去，才能撤销通缉。", "exclamationmark.octagon.fill", GameColor.coral)
+                section("外星贸易", "生意做大以后，南太平洋深处可能传来奇怪的信号。收到信号后可以发船过去交易，带回这颗星球上没有的东西，或者三倍的钱。", "sparkles", GameColor.mint)
+                section("勋章墙", "帝国、暗影、经济、英雄、传说五类，共 27 枚铜、银、金和隐藏勋章。勋章只换外观、开局选项和难度，不影响平衡。开过作弊或旁观的局不算。拿到一枚传说勋章会解锁「噩梦」难度。", "medal.fill", GameColor.amber)
                 section("追捕和包围圈", "联合执法升高，追捕会从海关盯梢升级到情报机构追查，再到军队围捕。情报机构出手后，地球上会出现一个不断收紧的珊瑚色包围圈，收拢时灯塔就被捕了。灯塔不和任何人交手，只能转移到圈外的安全屋、换身份，或者伪造死亡。", "scope", GameColor.coral)
                 section("伪造死亡", "在被情报机构或军队追捕时，可以伪造一场沉船、爆炸或坠机。追捕立刻结束，执法压力大降，但这个地区的安全屋要全部放弃，还会损失一部分现金，而且很久不能再用。", "theatermasks.fill", GameColor.coral)
                 section("多重身份", "商人、船东、慈善家、收藏家、芯片工程师，每个身份都有自己的通关优势。被查扣和被追捕会让身份暴露度上升，到 100% 就必须到安全屋换一个。", "person.text.rectangle", .cyan)
                 section("暗中行善", "暗中资助一个国家，或者在地震、洪水、不公平的禁运发生时出手相救，能提升民间声望。声望越高，海关越手下留情；受助的国家会暗中给灯塔通风报信。", "heart.circle.fill", GameColor.mint)
                 section("事件", "运河受阻、边境关闭、货币暴跌、贸易战、经济衰退……每个事件都附了一张经济学小卡，能直接跳到学堂里的概念解释。", "newspaper", GameColor.amber)
                 section("无限模式", "开局时选「无限模式」就没有终点，压力会越来越大，看你能撑多少天。赢下一局后也可以选择接着玩下去。", "infinity", GameColor.purple)
-                section("说明", "游戏里的走私只涉及普通商品的关税和出口管制，用来体验贸易政策怎样影响商业决策。灯塔和所有角色都是原创虚构的。国家的经济数据来自世界银行，关税和海关数值是近似值。", "info.circle", .white)
+                section("说明", "游戏里的走私主要是普通商品的关税和出口管制，用来体验贸易政策怎样影响商业决策。违禁品只是一个抽象的高风险选项，游戏不描述任何使用或制作细节，并且用最严厉的惩罚来体现它对社会的伤害。灯塔和所有角色都是原创虚构的。国家的经济数据来自世界银行，关税和海关数值是近似值。", "info.circle", .white)
             }
             .padding(16)
         }

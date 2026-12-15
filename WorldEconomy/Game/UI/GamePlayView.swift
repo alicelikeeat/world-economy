@@ -48,6 +48,7 @@ struct GamePlayView: View {
             }
         }
         .animation(.easeInOut(duration: 0.35), value: game.engine?.state.chase == nil)
+        .animation(.spring(response: 0.45, dampingFraction: 0.8), value: game.medal?.id)
         .sheet(item: $sheet) { s in
             GameSheetHost(game: game, sheet: s, open: { sheet = $0 })
                 .environmentObject(store)
@@ -140,6 +141,15 @@ struct GamePlayView: View {
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
         }
+        if let m = game.medal {
+            VStack {
+                MedalToast(a: m).frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 70)
+                Spacer()
+            }
+            .transition(.move(edge: .top).combined(with: .opacity))
+            .allowsHitTesting(false)
+            .zIndex(8)
+        }
     }
 
     // MARK: 顶部
@@ -153,7 +163,25 @@ struct GamePlayView: View {
             }
             enforcementBar(e)
             agentChip(e)
+            if e.ex.wanted { wantedBanner(e) }
         }
+    }
+
+    /// 全球通缉横幅：贩运违禁品被查后出现
+    private func wantedBanner(_ e: GameEngine) -> some View {
+        Button { sheet = .empire(.underworld) } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "exclamationmark.octagon.fill").font(.caption.weight(.bold)).glassText(GameColor.coral)
+                Text("全球红色通缉 · 第 \(e.wantedDays) 天").font(.caption.weight(.bold)).glassText(GameColor.coral)
+                Spacer(minLength: 4)
+                Text("执法每天上涨").font(.caption2).glassText(.white.opacity(0.75))
+                Image(systemName: "chevron.right").font(.caption2).glassText(.white.opacity(0.6))
+            }
+            .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: GameColor.coral, interactive: true)
+        .gameGlassID("wanted", in: glassNS)
     }
 
     /// 主角「灯塔」的状态胶囊：追捕等级、身份、包围圈倒计时
@@ -371,6 +399,7 @@ struct CountryPanel: View {
     @State private var easing: Agency?
     @State private var picking: String?       // "house" 或设施种类：正在挑城市
     @State private var pickFacility = false
+    @State private var confirm: String?        // 1.6：bribe / power / deal
 
     var body: some View {
         let cs = engine.cstate(country.id) ?? CountryState()
@@ -388,6 +417,8 @@ struct CountryPanel: View {
                     if engine.agent.location == country.id { badge("light.beacon.max.fill", GameColor.amber) }
                     if engine.safehouse(in: country.id) != nil { badge("house.fill", GameColor.purple) }
                     if engine.isAlly(country.id) { badge("hand.raised.fill", GameColor.mint) }
+                    if engine.isWarZone(country.id) { badge("flame.fill", GameColor.coral) }
+                    if engine.hasDeal(country.id) { badge("building.columns.fill", GameColor.sky) }
                 }
                 GlassIconButton(symbol: "xmark", size: 30) { game.selectedCountry = nil }
             }
@@ -397,12 +428,28 @@ struct CountryPanel: View {
             }
             GlassDivider()
             HStack(spacing: 0) {
-                fact("关税", String(format: "%.1f%%", engine.tariff(from: engine.state.hq, to: country.id)))
+                fact("国税", String(format: "%.1f%%", engine.tariff(from: engine.state.hq, to: country.id)))
                 fact("海关", customsText(country.customs))
                 fact("人均 GDP", "$" + compact(engine.state.econ[engine.idx(country.id) ?? 0].gdpPerCapita))
                 fact("港口", country.port?.name ?? "内陆")
             }
+            HStack(spacing: 0) {
+                fact("省税", String(format: "%.1f%%", engine.provinceTax(country.id) * 100))
+                fact("市税", String(format: "%.1f%%", engine.cityTax(country.id) * 100))
+                fact("腐败", "\(engine.corruptionLabel(country.id)) \(Int(engine.corruption(country.id) * 100))")
+                fact("口岸", engine.isFreePort(country.id) ? "自由港" : engine.isWarZone(country.id) ? "战区" : "普通")
+            }
             placesLine
+            if let w = engine.war(in: country.id) {
+                HStack(spacing: 6) {
+                    Image(systemName: "flame.fill").font(.caption2.weight(.bold)).glassText(GameColor.coral)
+                    Text("\(w.title)：货价 ×\(String(format: "%.1f", engine.exDef.warZone.priceMult))，海关瘫痪，但货随时会毁于战火").font(.caption.weight(.semibold)).lineLimit(2).minimumScaleFactor(0.8).glassText()
+                    Spacer(minLength: 4)
+                    Text("\(max(0, w.endsDay - engine.state.dayInt)) 天").font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .gamePanel(16, tint: GameColor.coral.opacity(0.35))
+            }
             let measures = engine.governmentMeasures(country.id)
             if !measures.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
@@ -419,6 +466,7 @@ struct CountryPanel: View {
                 .gamePanel(16, tint: GameColor.coral.opacity(0.3))
             }
             if cs.oversight != nil { oversightRow }
+            underworldRow
             HStack(spacing: 8) {
                 Button { open(.newRoute(origin: nil, dest: country.id)) } label: {
                     Label("运货到这里", systemImage: "arrow.down.forward.circle").font(.subheadline.weight(.semibold)).glassText()
@@ -500,6 +548,55 @@ struct CountryPanel: View {
                 .buttonStyle(.plain)
                 .gameCapsule(tint: lv >= 1 ? c.opacity(0.35) : nil, interactive: true)
             }
+        }
+    }
+
+    /// 1.6：打点海关、地方势力、政府合作
+    private var underworldRow: some View {
+        let id = country.id
+        let x = engine.ex
+        let day = engine.state.dayInt
+        return HStack(spacing: 6) {
+            if let end = x.bribes[id], end > day {
+                smallAction("已打点 \(end - day) 天", "envelope.badge.shield.half.filled", tint: GameColor.amber, reason: "海关这边已经打点好了") {}
+            } else {
+                smallAction("打点 \(Money.format(engine.bribeCost(id)))", "envelope.badge.shield.half.filled", tint: GameColor.amber, reason: engine.canBribe(id)) { confirm = "bribe" }
+            }
+            if let p = x.powers[id], p.endsDay > day {
+                smallAction("受保护 \(p.endsDay - day) 天", "person.3.fill", tint: GameColor.purple, reason: "\(p.name)正在照应你") {}
+            } else {
+                smallAction("地方势力 \(Money.format(engine.powerCost(id)))", "person.3.fill", tint: GameColor.purple, reason: engine.canHirePower(id)) { confirm = "power" }
+            }
+            if let d = x.deals[id], d.endsDay > day {
+                smallAction("合作中 \(d.endsDay - day) 天", "building.columns.fill", tint: GameColor.sky, reason: "和\(d.name)的合作还在进行") {}
+            } else {
+                smallAction("政府合作", "building.columns.fill", tint: GameColor.sky, reason: engine.canSignDeal(id)) { confirm = "deal" }
+            }
+        }
+        .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
+            switch confirm ?? "" {
+            case "bribe": Button("塞 \(Money.format(engine.bribeCost(id)))") { game.mutate { _ = $0.bribe(id) } }
+            case "power": Button("付 \(Money.format(engine.powerCost(id))) 保护费") { game.mutate { _ = $0.hirePower(id) } }
+            case "deal": Button("签约（\(Money.format(engine.exDef.govDeal.cost))，影响力 \(Int(engine.exDef.govDeal.influence))）") { game.mutate { _ = $0.signDeal(id) } }
+            default: EmptyView()
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            switch confirm ?? "" {
+            case "bribe": Text("\(engine.exDef.corruption.bribeDays) 天内走私被查扣的概率减半。这里\(engine.corruptionLabel(id))，被反腐钓鱼的概率约 \(Int(engine.stingChance(id) * 100))%；一旦中招，执法压力和警觉大涨。")
+            case "power": Text("\(engine.powerName(id))接下来 \(engine.exDef.localPower.days) 天照应你：查扣少 \(Int(engine.exDef.localPower.seizureCut * 100))%，劫货和战火损失少一半，街头追击更好跑。他们也可能被警方端掉，把你一起抖出来。")
+            case "deal": Text("和\(engine.dealAgency(id))合作 \(engine.exDef.govDeal.days) 天：合规货物的国税、省税、市税都减半，生意扩张更快。走私比例超过 \(Int(engine.exDef.govDeal.maxSmuggleShare * 100))% 会被翻脸。")
+            default: Text("")
+            }
+        }
+    }
+
+    private var confirmTitle: String {
+        switch confirm ?? "" {
+        case "bribe": return "打点\(country.name)海关？"
+        case "power": return "请\(engine.powerName(country.id))照应？"
+        case "deal": return "和\(engine.dealAgency(country.id))合作？"
+        default: return ""
         }
     }
 
@@ -745,9 +842,11 @@ struct EndCard: View {
     @ObservedObject var game: GameController
     let engine: GameEngine
     @State private var showBoard = false
+    @State private var showMedals = false
 
     var body: some View {
         let s = engine.state
+        let medals = s.ex.earned.compactMap { engine.exDef.achievement($0) }
         let won = s.outcome == .won
         VStack(spacing: 16) {
             Image(systemName: won ? "crown.fill" : "xmark.octagon.fill")
@@ -775,7 +874,18 @@ struct EndCard: View {
             if let w = s.weekly { Text("每周挑战 \(w)").font(.caption).glassText(.white.opacity(0.7)) }
             if s.isSpectator { StandingsCard(e: engine) }
             if s.cheated == true {
-                Label("这局开过作弊，不进排行榜", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
+                Label("这局开过作弊，不进排行榜，也不拿勋章", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
+            }
+            if !medals.isEmpty {
+                VStack(spacing: 6) {
+                    Text("这局拿到 \(medals.count) 枚勋章").font(.caption.weight(.semibold)).glassText(GameColor.amber)
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 8) {
+                            ForEach(medals) { a in GlassMedal(a: a, earned: true, size: 36) }
+                        }
+                        .padding(2)
+                    }
+                }
             }
             GlassGroup(spacing: 8) {
                 VStack(spacing: 8) {
@@ -784,6 +894,7 @@ struct EndCard: View {
                     }
                     HStack(spacing: 8) {
                         endButton("排行榜", tint: nil) { showBoard = true }
+                        endButton("勋章墙", tint: GameColor.amber) { showMedals = true }
                         endButton("回到主菜单", tint: GameColor.mint) { game.quitToMenu() }
                     }
                 }
@@ -792,6 +903,7 @@ struct EndCard: View {
         .padding(22)
         .gamePanel(32)
         .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
+        .sheet(isPresented: $showMedals) { AchievementsSheet() }
     }
 
     private var reason: String {
@@ -805,7 +917,7 @@ struct EndCard: View {
         case .lostEnforcement: return "太多国家盯上了你的走私网络，联合执法把它连根拔起。"
         case .lostBankrupt: return "资金连续 30 天是负数，供应商不再给你发货。"
         case .lostHQ: return "总部所在国的警觉到顶，公司被查封了。"
-        case .lostCaptured: return "灯塔在街头追击里被捕了。"
+        case .lostCaptured: return engine.ex.wanted ? "全球通缉之下，灯塔没能再一次消失。" : "灯塔在街头追击里被捕了。"
         case .rivalWon: return "\(engine.state.winnerName ?? "对手集团")抢先拿下了足够多的市场，成了地下贸易的新霸主。"
         case .playing: return ""
         }

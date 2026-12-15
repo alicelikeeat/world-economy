@@ -1005,6 +1005,10 @@ struct GameEngine {
         if state.rivals == nil { setupRivals(count: cfg.business.rivals.count[state.difficultyID] ?? 3) }
         if state.market == nil { setupMarket() }
         if state.recruits == nil { refreshRecruits() }
+        if state.expansion == nil {
+            state.expansion = ExpansionState()
+            if let id = state.agent.identity { state.ex.stats.identitiesUsed.insert(id) }
+        }
     }
 
     mutating func news(_ text: String, _ tone: NewsItem.Tone, concept: String? = nil) {

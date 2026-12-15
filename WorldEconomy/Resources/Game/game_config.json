@@ -2633,7 +2633,7 @@
     "name": "谍影重重",
     "category": "shadow",
     "tier": "silver",
-    "text": "魅力特工和间谍一共办成 3 件事",
+    "text": "魅力特工和间谍一共办成 6 件事",
     "reward": "start:veteranOp"
    },
    {
@@ -2698,7 +2698,7 @@
     "name": "四海之内",
     "category": "hero",
     "tier": "gold",
-    "text": "同时有 10 个国家暗中帮你"
+    "text": "同时有 15 个国家暗中帮你"
    },
    {
     "id": "cleanHands",
@@ -2732,7 +2732,7 @@
     "category": "legend",
     "tier": "gold",
     "hidden": true,
-    "text": "不伪造死亡、不被军队围捕，赢下一局",
+    "text": "在普通或更高难度下，不伪造死亡、不被情报机构盯上，赢下一局",
     "reward": "title"
    },
    {

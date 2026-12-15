@@ -535,7 +535,7 @@ extension GameEngine {
         if s.bigEscapes >= 1 { earn("escapeArtist") }
         if state.agent.fakeDeaths >= 1 { earn("fakeDeath") }
         if Set(state.safehouses.map(\.country)).count >= 15 { earn("ghostNet") }
-        if s.specialOps >= 3 { earn("spymaster") }
+        if s.specialOps >= 6 { earn("spymaster") }
         if s.laundered >= 100 { earn("launder") }
         if s.shortProfit >= 80 { earn("bear") }
         if s.taxSaved >= 500 { earn("taxDodger") }
@@ -543,7 +543,7 @@ extension GameEngine {
         if s.dealsSigned.count >= 3 { earn("partner") }
         if state.agent.heroActs >= 5 { earn("heroActs") }
         if state.agent.reputation >= 90 { earn("beloved") }
-        if state.agent.allies.count >= 10 { earn("allies") }
+        if state.agent.allies.count >= 15 { earn("allies") }
         if s.wantedDays >= 100 { earn("allEnemies") }
         if s.identitiesUsed.count >= cfg.identities.count && !s.everBurned { earn("seventyTwo") }
         if ex.alienTrades >= 3 { earn("starMerchant") }
@@ -552,7 +552,7 @@ extension GameEngine {
         if !s.everSmuggled { earn("cleanWin") }
         if !ex.touchedContraband && state.agent.reputation >= 60 { earn("cleanHands") }
         if ex.touchedContraband { earn("bones") }
-        if state.agent.fakeDeaths == 0 && s.maxHunt < 3 { earn("neverExisted") }
+        if state.agent.fakeDeaths == 0 && s.maxHunt < 2 && state.difficultyID != "easy" { earn("neverExisted") }
         if (state.difficultyID == "hard" || state.difficultyID == "nightmare") && state.totalSeizures == 0 && s.everSmuggled { earn("untouchable") }
     }
 

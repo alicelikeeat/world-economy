@@ -81,6 +81,7 @@ final class GameAnnotation: NSObject, MKAnnotation {
         case safehouse(String)
         case beacon
         case hq
+        case station
     }
 
     let kind: Kind
@@ -228,7 +229,7 @@ final class GlassMarkerView: MKAnnotationView {
 
     private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
         switch k {
-        case .beacon, .hq, .vehicle, .bubble: return .required
+        case .beacon, .hq, .vehicle, .bubble, .station: return .required
         case .safehouse: return .defaultHigh
         case .country: return MKFeatureDisplayPriority(rawValue: 700)
         }
@@ -239,7 +240,7 @@ final class GlassMarkerView: MKAnnotationView {
         case .beacon: return 1000
         case .bubble: return 900
         case .vehicle: return 800
-        case .hq: return 700
+        case .hq, .station: return 700
         case .safehouse: return 600
         case .country: return 100
         }
@@ -464,6 +465,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             c.selectedCountry = e.state.hq
         case .beacon:
             c.selectedCountry = e.state.agent.location
+        case .station:
+            c.showToast("\(e.exDef.alien.stationName)：在「帝国 · 江湖」里和它做生意")
         case .vehicle(let rid):
             if let r = e.state.routes.first(where: { $0.id == rid }) { c.selectedCountry = r.dest }
         }
@@ -603,6 +606,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         agentKey += facIDs.joined(separator: ",")
         agentKey += "|"
         agentKey += rivalKeys.joined(separator: ",")
+        agentKey += "|" + e.ex.wars.map(\.country).joined(separator: ",") + "|\(e.ex.alienContact)"
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
@@ -642,6 +646,17 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             else if let d = e.world.country(h.country) { p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4) }
             else { continue }
             agentMarks.append(GameAnnotation(kind: .safehouse(h.country), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
+        }
+        // 战区：在国家中心画一团火
+        for z in e.ex.wars {
+            guard let d = e.world.country(z.country) else { continue }
+            agentMarks.append(GameAnnotation(kind: .safehouse(z.country), coordinate: d.labelPoint.coordinate, symbol: "flame.fill",
+                                             tint: GamePalette.coral, label: selected == z.country ? z.title : nil, size: 28))
+        }
+        // 外星站：收到信号以后才出现在南太平洋
+        if e.ex.alienContact {
+            agentMarks.append(GameAnnotation(kind: .station, coordinate: e.alienPoint.coordinate, symbol: "sparkles",
+                                             tint: GamePalette.mint, label: e.exDef.alien.stationName, size: 30))
         }
         agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         v.addAnnotations(agentMarks)

@@ -42,7 +42,7 @@ struct RootView: View {
 
 enum ShotScreen: String {
     case dashboard, countries, country, indicator, compare, analysis, quadrant, learn, school, quiz, bank, concept
-    case game, gameplay, agent, gameroutes, gameupgrades, gamechase, gameempire, gamespectate
+    case game, gameplay, agent, gameroutes, gameupgrades, gamechase, gameempire, gamespectate, gameunderworld, gamemedals
 }
 
 /// 截图模式下直接打开某个页面
@@ -78,6 +78,18 @@ struct ShotHost: View {
             DarkCurrentTab(autoDemo: true, demoSheet: .empire(.rivals))
         case .gamespectate:
             DarkCurrentTab(autoDemo: true, demoMode: "spectate")
+        case .gameunderworld:
+            DarkCurrentTab(autoDemo: true, demoSheet: .empire(.underworld))
+        case .gamemedals:
+            ZStack {
+                StarfieldBackground().ignoresSafeArea()
+                AchievementsSheet()
+            }
+            .preferredColorScheme(.dark)
+            .onAppear {
+                let ids = ["firstBranch", "houses10", "taxDodger", "partner", "heroActs", "spymaster", "fakeDeath", "cityLord", "warTrader", "starMerchant", "escapeArtist"]
+                AchievementStore.shared.record(ids, hq: "CHN", day: 412, difficulty: "normal")
+            }
         default:
             NavigationStack { detail.economyScreen() }
         }

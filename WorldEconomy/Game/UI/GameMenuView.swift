@@ -52,6 +52,7 @@ struct GameMenuView: View {
     @State private var showNew = false
     @State private var showBoard = false
     @State private var showHow = false
+    @State private var showMedals = false
     @State private var hasSave = SaveStore.hasSave
     @Namespace private var ns
     private let weekly = WeeklyChallenge.current()
@@ -86,6 +87,7 @@ struct GameMenuView: View {
                             menuButton("排行榜", "list.number", tint: nil, id: "board") { showBoard = true }
                             menuButton("怎么玩", "questionmark", tint: nil, id: "how") { showHow = true }
                         }
+                        menuButton("勋章墙 · \(AchievementStore.shared.count().got)/\(AchievementStore.shared.count().total)", "medal.fill", tint: GameColor.amber, id: "medals") { showMedals = true }
                     }
                 }
                 Text(game.cloud.statusText).font(.caption2).multilineTextAlignment(.center).glassText(.white.opacity(0.6))
@@ -97,15 +99,16 @@ struct GameMenuView: View {
         }
         .onAppear { hasSave = SaveStore.hasSave }
         .sheet(isPresented: $showNew) {
-            NewGameSheet { hq, diff, mode in
+            NewGameSheet { hq, diff, mode, opts in
                 showNew = false
-                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, endless: mode == 1, spectator: mode == 2)
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, endless: mode == 1, spectator: mode == 2, startOptions: opts)
             }
             .presentationDetents([.large])
             .legacySheetGlass()
         }
         .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
         .sheet(isPresented: $showHow) { NavigationStack { HowToPlayView() }.legacySheetGlass() }
+        .sheet(isPresented: $showMedals) { AchievementsSheet() }
     }
 
     private var weeklyButton: some View {
@@ -144,8 +147,10 @@ struct GameMenuView: View {
 // MARK: - 新游戏：选总部和难度
 
 struct NewGameSheet: View {
-    let start: (String, String, Int) -> Void   // 0 普通，1 无限，2 AI 旁观
+    let start: (String, String, Int, [String]) -> Void   // 总部、难度、模式（0 普通，1 无限，2 AI 旁观）、开局选项
     @State private var hq = "CHN"
+    @State private var startPicks: Set<String> = []
+    @ObservedObject private var medals = AchievementStore.shared
     @State private var difficulty = "normal"
     @State private var mode = 0
     @State private var search = ""
@@ -165,19 +170,44 @@ struct NewGameSheet: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("难度").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
                         GlassGroup(spacing: 8) {
-                            HStack(spacing: 8) {
+                            LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                                 ForEach(cfg.difficulties) { d in
-                                    Button { difficulty = d.id } label: {
+                                    let open = medals.unlocked(d)
+                                    let tint = d.id == "nightmare" ? GameColor.coral : GameColor.mint
+                                    Button { if open { difficulty = d.id } } label: {
                                         VStack(spacing: 2) {
-                                            Text(d.name).font(.subheadline.weight(.semibold))
-                                            Text("目标 \(Money.format(d.targetNetWorth)) · \(d.targetCountries) 国").font(.caption2)
+                                            HStack(spacing: 4) {
+                                                if !open { Image(systemName: "lock.fill").font(.caption2) }
+                                                Text(d.name).font(.subheadline.weight(.semibold))
+                                            }
+                                            Text(open ? "目标 \(Money.format(d.targetNetWorth)) · \(d.targetCountries) 国" : "拿到一枚传说勋章解锁").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                                         }
-                                        .glassText(difficulty == d.id ? GameColor.mint : .white)
+                                        .glassText(difficulty == d.id ? tint : .white.opacity(open ? 1 : 0.45))
                                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                                     }
                                     .buttonStyle(.plain)
-                                    .gameCapsule(tint: difficulty == d.id ? GameColor.mint : nil, interactive: true)
+                                    .gameCapsule(tint: difficulty == d.id ? tint : nil, interactive: true)
                                 }
+                            }
+                        }
+                        if !medals.startOptions.isEmpty && mode != 2 {
+                            Text("开局选项（勋章奖励）").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
+                            ForEach(medals.startOptions) { o in
+                                Button {
+                                    if startPicks.contains(o.id) { startPicks.remove(o.id) } else { startPicks.insert(o.id) }
+                                } label: {
+                                    HStack(spacing: 8) {
+                                        Image(systemName: startPicks.contains(o.id) ? "checkmark.circle.fill" : "circle").glassText(startPicks.contains(o.id) ? GameColor.amber : .white.opacity(0.6))
+                                        VStack(alignment: .leading, spacing: 1) {
+                                            Text(o.name).font(.footnote.weight(.semibold)).glassText()
+                                            Text(o.text).font(.caption2).glassText(.white.opacity(0.7))
+                                        }
+                                        Spacer()
+                                    }
+                                    .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .gameCapsule(tint: startPicks.contains(o.id) ? GameColor.amber : nil, interactive: true)
                             }
                         }
                         Text("模式").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
@@ -217,7 +247,7 @@ struct NewGameSheet: View {
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
-                    Button { start(hq, difficulty, mode) } label: {
+                    Button { start(hq, difficulty, mode, mode == 2 ? [] : Array(startPicks).sorted()) } label: {
                         Text(mode == 2 ? "开始观战" : "在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
