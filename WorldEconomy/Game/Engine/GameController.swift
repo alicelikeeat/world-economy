@@ -41,7 +41,7 @@ final class GameController: ObservableObject {
 
     // MARK: 开局 / 读档
 
-    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?) {
+    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?, endless: Bool = false) {
         let seed = weekly?.seed ?? UInt64.random(in: 1...UInt64.max - 1)
         var econ: [CountryEcon]? = nil
         if let store {
@@ -58,7 +58,7 @@ final class GameController: ObservableObject {
             }
         }
         engine = GameEngine.newGame(world: world, cfg: cfg, hq: weekly?.hq ?? hq, difficultyID: weekly?.difficultyID ?? difficultyID,
-                                    seed: seed, weekly: weekly?.id, econ: econ)
+                                    seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && endless)
         ended = false
         speed = 1
         selectedCountry = nil
@@ -138,6 +138,7 @@ final class GameController: ObservableObject {
         ended = true
         guard let e = engine else { return }
         SaveStore.clear()
+        if e.state.cheated == true { return }
         let entry = ScoreEntry(week: e.state.weekly, player: "我", score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
         Task { await cloud.submit(entry) }
@@ -205,6 +206,14 @@ final class GameController: ObservableObject {
             self.rerouting.remove(id)
             self.mutate { $0.applyPath(id, path: res.0, closed: closed, chokepoints: res.1) }
         }
+    }
+
+    /// 赢了以后接着玩（变成无限模式）
+    func continueAfterWin() {
+        mutate { $0.continueAfterWin() }
+        ended = false
+        if let e = engine { SaveStore.save(e.state) }
+        start()
     }
 
     func resolveEvent(_ choice: Int?) {

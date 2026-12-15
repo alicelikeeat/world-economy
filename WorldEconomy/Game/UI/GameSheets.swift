@@ -18,6 +18,7 @@ struct GameSheetHost: View {
             case .newRoute(let o, let d): NewRouteSheet(game: game, origin: o, dest: d, open: open)
             case .concept(let c): ConceptSheet(conceptID: c)
             case .howTo: NavigationStack { HowToPlayView() }
+            case .cheats: CheatSheet(game: game)
             }
         }
         .presentationDetents(detents)
@@ -29,6 +30,7 @@ struct GameSheetHost: View {
     private var detents: Set<PresentationDetent> {
         switch sheet {
         case .newRoute, .concept, .howTo, .agent: return [.large]
+        case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
     }
@@ -722,7 +724,9 @@ struct WorldSheet: View {
                     .filter { e.state.countries[$0].penetration > 0.001 || e.state.countries[$0].alert > 1 }
                     .sorted { e.state.countries[$0].penetration > e.state.countries[$1].penetration }
                 VStack(spacing: 12) {
-                    SheetTitle(title: "世界", subtitle: "进入 \(e.countriesEntered) 国 · 分部 \(e.countriesAtTarget)/\(e.difficulty.targetCountries) · 身家 \(Money.format(e.netWorth))/\(Money.format(e.difficulty.targetNetWorth))")
+                    SheetTitle(title: "世界", subtitle: e.state.isEndless
+                        ? "无限模式 · 进入 \(e.countriesEntered) 国 · 分部 \(e.countriesAtTarget) · 身家 \(Money.format(e.netWorth)) · 压力 ×\(String(format: "%.1f", e.pressureScale))"
+                        : "进入 \(e.countriesEntered) 国 · 分部 \(e.countriesAtTarget)/\(e.difficulty.targetCountries) · 身家 \(Money.format(e.netWorth))/\(Money.format(e.difficulty.targetNetWorth))")
                     goalCard(e)
                     VStack(spacing: 0) {
                         ForEach(rows, id: \.self) { i in
@@ -887,5 +891,56 @@ struct HowToPlayView: View {
         .padding(14)
         .frame(maxWidth: .infinity, alignment: .leading)
         .gamePanel(20)
+    }
+}
+
+
+// MARK: - 作弊
+
+struct CheatSheet: View {
+    @ObservedObject var game: GameController
+
+    var body: some View {
+        ScrollView {
+            if let e = game.engine {
+                GlassGroup(spacing: 10) {
+                    VStack(spacing: 12) {
+                        SheetTitle(title: "作弊", subtitle: "随便试。用过作弊的这一局不进排行榜。")
+                        VStack(spacing: 0) {
+                            ForEach(GameEngine.Cheat.allCases) { c in
+                                Button {
+                                    game.mutate { $0.applyCheat(c) }
+                                    game.showToast(c == .invincible ? ((game.engine?.state.invincible ?? false) ? "灯塔无敌：开" : "灯塔无敌：关") : c.title)
+                                } label: {
+                                    HStack(spacing: 12) {
+                                        Image(systemName: c.symbol).font(.body.weight(.semibold)).glassText(GameColor.amber)
+                                            .frame(width: 34, height: 34).gameGlass(Circle(), tint: GameColor.amber)
+                                        Text(c.title).font(.subheadline.weight(.semibold)).glassText()
+                                        Spacer()
+                                        if c == .invincible {
+                                            Text(e.state.invincible == true ? "开" : "关").font(.caption.weight(.bold))
+                                                .glassText(e.state.invincible == true ? GameColor.mint : .white.opacity(0.6))
+                                                .padding(.horizontal, 10).padding(.vertical, 4)
+                                                .gameCapsule(tint: e.state.invincible == true ? GameColor.mint : nil)
+                                        } else {
+                                            Image(systemName: "plus.circle").glassText(.white.opacity(0.6))
+                                        }
+                                    }
+                                    .padding(.vertical, 8).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.plain)
+                                if c != GameEngine.Cheat.allCases.last { GlassDivider() }
+                            }
+                        }
+                        .padding(14).gamePanel(22)
+                        if e.state.cheated == true {
+                            Label("这一局已经用过作弊", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
+                                .padding(.horizontal, 12).padding(.vertical, 6).gameCapsule(tint: GameColor.amber)
+                        }
+                    }
+                    .padding(.horizontal, 16).padding(.bottom, 30)
+                }
+            }
+        }
     }
 }

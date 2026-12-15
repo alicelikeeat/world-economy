@@ -53,7 +53,8 @@ extension GameEngine {
     mutating func startGovernment(_ e: EventDef, country: String) {
         let region = def(country)?.region
         let cost = max(2, (max(0, netWorth) * 0.04).rounded())
-        let f = { (s: String) in self.fill(s, country: country, region: region, cost: cost) }
+        let snapshot = self
+        let f = { (s: String) in snapshot.fill(s, country: country, region: region, cost: cost) }
         let choices = (e.choices ?? []).map {
             ChoiceDef(label: f($0.label), effects: $0.effects, requires: $0.requires, hint: $0.hint.map(f), symbol: $0.symbol)
         }

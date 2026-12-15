@@ -91,9 +91,9 @@ struct GameMenuView: View {
         }
         .onAppear { hasSave = SaveStore.hasSave }
         .sheet(isPresented: $showNew) {
-            NewGameSheet { hq, diff in
+            NewGameSheet { hq, diff, endless in
                 showNew = false
-                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store)
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, endless: endless)
             }
             .presentationDetents([.large])
             .legacySheetGlass()
@@ -138,9 +138,10 @@ struct GameMenuView: View {
 // MARK: - 新游戏：选总部和难度
 
 struct NewGameSheet: View {
-    let start: (String, String) -> Void
+    let start: (String, String, Bool) -> Void
     @State private var hq = "CHN"
     @State private var difficulty = "normal"
+    @State private var endless = false
     @State private var search = ""
     private let world = WorldData.shared
     private let cfg = GameConfig.shared
@@ -173,6 +174,13 @@ struct NewGameSheet: View {
                                 }
                             }
                         }
+                        Text("模式").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
+                        GlassGroup(spacing: 8) {
+                            HStack(spacing: 8) {
+                                modeButton("普通", "达到目标就赢", on: !endless) { endless = false }
+                                modeButton("无限模式", "没有终点，压力越来越大", on: endless) { endless = true }
+                            }
+                        }
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
@@ -198,7 +206,7 @@ struct NewGameSheet: View {
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
-                    Button { start(hq, difficulty) } label: {
+                    Button { start(hq, difficulty, endless) } label: {
                         Text("在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
@@ -210,6 +218,19 @@ struct NewGameSheet: View {
             .navigationTitle("新游戏")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private func modeButton(_ title: String, _ note: String, on: Bool, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 2) {
+                Text(title).font(.subheadline.weight(.semibold))
+                Text(note).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+            }
+            .glassText(on ? GameColor.purple : .white)
+            .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .gameCapsule(tint: on ? GameColor.purple : nil, interactive: true)
     }
 
     private var options: [(String, String)] {

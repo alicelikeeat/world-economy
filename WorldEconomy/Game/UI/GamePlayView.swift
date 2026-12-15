@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 游戏主界面：地球 + 玻璃 HUD
 
 enum GameSheet: Identifiable, Equatable {
-    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats
 
     var id: String {
         switch self {
@@ -15,6 +15,7 @@ enum GameSheet: Identifiable, Equatable {
         case .newRoute(let o, let d): return "new-\(o ?? "")-\(d ?? "")"
         case .concept(let c): return "concept-\(c)"
         case .howTo: return "howto"
+        case .cheats: return "cheats"
         }
     }
 }
@@ -45,6 +46,7 @@ struct GamePlayView: View {
         .confirmationDialog("游戏菜单", isPresented: $showMenu, titleVisibility: .visible) {
             Button("保存并回到主菜单") { game.quitToMenu() }
             Button("怎么玩") { sheet = .howTo }
+            Button("作弊") { sheet = .cheats }
             Button("继续", role: .cancel) {}
         }
         .onAppear {
@@ -81,7 +83,7 @@ struct GamePlayView: View {
 
         if let p = e.state.pending {
             Color.black.opacity(0.35).ignoresSafeArea()
-            EventCard(pending: p, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
+            EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
                 .frame(maxWidth: 460)
                 .transition(.scale.combined(with: .opacity))
@@ -163,7 +165,7 @@ struct GamePlayView: View {
         HStack(spacing: 10) {
             stat("资金", Money.format(e.state.cash), e.state.cash < 0 ? GameColor.coral : GameColor.mint)
             stat("影响力", "\(Int(e.state.influence))", GameColor.amber)
-            stat("分部", "\(e.countriesAtTarget)/\(e.difficulty.targetCountries)", .white)
+            stat("分部", e.state.isEndless ? "\(e.countriesAtTarget) · 无限" : "\(e.countriesAtTarget)/\(e.difficulty.targetCountries)", .white)
         }
         .padding(.horizontal, 12).padding(.vertical, 7)
         .fixedSize()
@@ -352,6 +354,21 @@ struct CountryPanel: View {
                 fact("人均 GDP", "$" + compact(engine.state.econ[engine.idx(country.id) ?? 0].gdpPerCapita))
                 fact("港口", country.port?.name ?? "内陆")
             }
+            let measures = engine.governmentMeasures(country.id)
+            if !measures.isEmpty {
+                VStack(alignment: .leading, spacing: 5) {
+                    ForEach(measures) { m in
+                        HStack(spacing: 6) {
+                            Image(systemName: "building.columns").font(.caption2.weight(.bold)).glassText(GameColor.coral)
+                            Text(m.title).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8).glassText()
+                            Spacer(minLength: 4)
+                            Text("还剩 \(max(0, Int(m.endsDay) - engine.state.dayInt)) 天").font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
+                        }
+                    }
+                }
+                .padding(.horizontal, 12).padding(.vertical, 8)
+                .gamePanel(16, tint: GameColor.coral.opacity(0.3))
+            }
             HStack(spacing: 8) {
                 Button { open(.newRoute(origin: nil, dest: country.id)) } label: {
                     Label("运货到这里", systemImage: "arrow.down.forward.circle").font(.subheadline.weight(.semibold)).glassText()
@@ -446,16 +463,28 @@ func compact(_ v: Double) -> String {
 
 struct EventCard: View {
     let pending: PendingEvent
+    let engine: GameEngine
     let onChoose: (Int?) -> Void
     let onConcept: (String) -> Void
+
+    private var isGov: Bool { pending.government == true }
+    private var accent: Color { isGov ? GameColor.coral : GameColor.amber }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
             HStack(spacing: 10) {
-                Image(systemName: icon).font(.title2).glassText(GameColor.amber)
+                Image(systemName: pending.symbol ?? icon).font(.title2).glassText(accent)
                     .frame(width: 46, height: 46)
-                    .gameGlass(Circle(), tint: GameColor.amber)
-                Text(pending.title).font(.title3.bold()).glassText()
+                    .gameGlass(Circle(), tint: accent)
+                VStack(alignment: .leading, spacing: 3) {
+                    if isGov {
+                        Label("当地政府", systemImage: "building.columns").font(.caption2.weight(.bold))
+                            .glassText(GameColor.coral)
+                            .padding(.horizontal, 8).padding(.vertical, 3)
+                            .gameCapsule(tint: GameColor.coral)
+                    }
+                    Text(pending.title).font(.title3.bold()).glassText()
+                }
             }
             Text(pending.text).font(.subheadline).lineSpacing(3).glassText(.white.opacity(0.9))
             if let cid = pending.concept, let c = Concept.with(id: cid) {
@@ -475,29 +504,67 @@ struct EventCard: View {
                 .buttonStyle(.plain)
                 .gameCapsule(tint: .cyan, interactive: true)
             }
-            GlassGroup(spacing: 8) {
-                VStack(spacing: 8) {
-                    if pending.choices.isEmpty {
-                        choiceButton("知道了", prominent: true) { onChoose(nil) }
-                    } else {
-                        ForEach(Array(pending.choices.enumerated()), id: \.offset) { i, c in
-                            choiceButton(c.label, prominent: i == 0) { onChoose(i) }
+            if isGov {
+                Text("灯塔的应对").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            }
+            ScrollView {
+                GlassGroup(spacing: 8) {
+                    VStack(spacing: 8) {
+                        if pending.choices.isEmpty {
+                            simpleButton("知道了") { onChoose(nil) }
+                        } else {
+                            let firstOK = pending.choices.indices.first { engine.choiceBlockReason(pending.choices[$0], in: pending) == nil }
+                            ForEach(Array(pending.choices.enumerated()), id: \.offset) { i, c in
+                                choiceButton(c, blocked: engine.choiceBlockReason(c, in: pending), prominent: i == firstOK) { onChoose(i) }
+                            }
                         }
                     }
                 }
             }
+            .scrollBounceBehavior(.basedOnSize)
+            .frame(maxHeight: 420)
         }
         .padding(20)
-        .gamePanel(30)
+        .gamePanel(30, tint: isGov ? GameColor.coral.opacity(0.35) : nil)
     }
 
-    private func choiceButton(_ title: String, prominent: Bool, action: @escaping () -> Void) -> some View {
+    private func simpleButton(_ title: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Text(title).font(.subheadline.weight(.semibold)).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
         }
         .buttonStyle(.plain)
-        .gameCapsule(tint: prominent ? GameColor.mint : nil, interactive: true)
+        .gameCapsule(tint: GameColor.mint, interactive: true)
+    }
+
+    private func choiceButton(_ c: ChoiceDef, blocked: String?, prominent: Bool, action: @escaping () -> Void) -> some View {
+        let simple = c.hint == nil && blocked == nil && c.symbol == nil
+        return Button(action: action) {
+            HStack(spacing: 10) {
+                if let sym = c.symbol {
+                    Image(systemName: blocked == nil ? sym : "lock.fill").font(.subheadline.weight(.semibold))
+                        .glassText(blocked == nil ? (prominent ? GameColor.mint : .white) : .white.opacity(0.45))
+                        .frame(width: 22)
+                }
+                VStack(alignment: simple ? .center : .leading, spacing: 2) {
+                    Text(c.label).font(.subheadline.weight(.semibold))
+                        .glassText(blocked == nil ? .white : .white.opacity(0.5))
+                    if let blocked {
+                        Text(blocked).font(.caption2.weight(.semibold)).glassText(GameColor.coral.opacity(0.9))
+                    } else if let h = c.hint {
+                        Text(h).font(.caption2).glassText(.white.opacity(0.7))
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: simple ? .center : .leading)
+            }
+            .padding(.horizontal, simple ? 0 : 14).padding(.vertical, simple ? 12 : 9)
+            .contentShape(RoundedRectangle(cornerRadius: 18))
+        }
+        .buttonStyle(.plain)
+        .disabled(blocked != nil)
+        .gameGlass(RoundedRectangle(cornerRadius: 18, style: .continuous),
+                   tint: blocked != nil ? nil : (prominent ? GameColor.mint : nil), interactive: blocked == nil)
+        .accessibilityHint(blocked ?? c.hint ?? "")
     }
 
     private var icon: String {
@@ -529,7 +596,7 @@ struct EndCard: View {
                 .font(.system(size: 34)).glassText(won ? GameColor.amber : GameColor.coral)
                 .frame(width: 70, height: 70)
                 .gameGlass(Circle(), tint: won ? GameColor.amber : GameColor.coral)
-            Text(s.outcome.title).font(.title2.bold()).glassText()
+            Text(s.isEndless && !won ? "灯塔撑了 \(s.endDay ?? s.dayInt) 天" : s.outcome.title).font(.title2.bold()).glassText()
             if won {
                 HStack(spacing: 10) {
                     ForEach(0..<3, id: \.self) { i in
@@ -548,10 +615,18 @@ struct EndCard: View {
             Text("得分 \(engine.score)").font(.system(.title3, design: .rounded).weight(.heavy)).monospacedDigit().glassText(GameColor.mint)
                 .padding(.horizontal, 18).padding(.vertical, 8).gameCapsule(tint: GameColor.mint)
             if let w = s.weekly { Text("每周挑战 \(w)").font(.caption).glassText(.white.opacity(0.7)) }
+            if s.cheated == true {
+                Label("这局开过作弊，不进排行榜", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
+            }
             GlassGroup(spacing: 8) {
-                HStack(spacing: 8) {
-                    endButton("排行榜", tint: nil) { showBoard = true }
-                    endButton("回到主菜单", tint: GameColor.mint) { game.quitToMenu() }
+                VStack(spacing: 8) {
+                    if won && !s.isEndless {
+                        endButton("接着玩下去（无限模式）", tint: GameColor.purple) { game.continueAfterWin() }
+                    }
+                    HStack(spacing: 8) {
+                        endButton("排行榜", tint: nil) { showBoard = true }
+                        endButton("回到主菜单", tint: GameColor.mint) { game.quitToMenu() }
+                    }
                 }
             }
         }
@@ -561,6 +636,11 @@ struct EndCard: View {
     }
 
     private var reason: String {
+        let prefix = engine.state.isEndless ? "\(engine.state.outcome.title)。" : ""
+        return prefix + baseReason
+    }
+
+    private var baseReason: String {
         switch engine.state.outcome {
         case .won: return "身家和分部数都达到了目标。"
         case .lostEnforcement: return "太多国家盯上了你的走私网络，联合执法把它连根拔起。"
