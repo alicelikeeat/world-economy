@@ -47,7 +47,7 @@ jobs:
             W=$(sips -g pixelWidth /tmp/bm.jpg 2>/dev/null | awk '/pixelWidth/{print $2}')
             echo "$u -> width ${W:-?}, $(stat -f%z /tmp/bm.jpg) bytes"
             if [ "${W:-0}" -ge 3000 ]; then
-              sips -z 2048 4096 /tmp/bm.jpg --out "$OUT" >/dev/null && sips -s formatOptions 82 "$OUT" >/dev/null
+              sips -z 4096 8192 /tmp/bm.jpg --out "$OUT" >/dev/null && sips -s formatOptions 82 "$OUT" >/dev/null
               ls -l "$OUT"; echo "Blue Marble from $u"; break
             fi
           done
@@ -72,8 +72,11 @@ jobs:
 
       - name: Package IPA
         run: |
-          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" build/Build/Products/Release-iphoneos/WorldEconomy.app/Info.plist)
+          PL=build/Build/Products/Release-iphoneos/WorldEconomy.app/Info.plist
+          VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PL")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$PL")
           echo "VERSION=$VERSION" >> $GITHUB_ENV
+          echo "BUILD=$BUILD" >> $GITHUB_ENV
           mkdir -p Payload
           cp -R build/Build/Products/Release-iphoneos/WorldEconomy.app Payload/
           zip -qry WorldEconomy-unsigned.ipa Payload
@@ -97,7 +100,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          TAG="v${VERSION}-build${GITHUB_RUN_NUMBER}"
-          gh release create "$TAG" WorldEconomy-unsigned.ipa \
-            --title "世界经济 ${VERSION} (build ${GITHUB_RUN_NUMBER})" \
-            --notes "未签名 IPA，用 AltStore / Sideloadly / TrollStore 等工具侧载。提交：${GITHUB_SHA::7}"
+          # 发布页用 App 自己的版本号和构建号，比如 v1.3.1-build6
+          TAG="v${VERSION}-build${BUILD}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" WorldEconomy-unsigned.ipa --clobber
+          else
+            gh release create "$TAG" WorldEconomy-unsigned.ipa \
+              --title "世界经济 ${VERSION} (build ${BUILD})" \
+              --notes "未签名 IPA，用 AltStore / Sideloadly / TrollStore 等工具侧载。提交：${GITHUB_SHA::7}"
+          fi
