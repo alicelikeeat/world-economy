@@ -2050,8 +2050,8 @@
    "startCash": 30,
    "startPresence": 0.3,
    "incomePerTrillion": 0.55,
-   "costPerCountry": 0.035,
-   "expandChance": 0.04,
+   "costPerCountry": 0.02,
+   "expandChance": 0.05,
    "actionChance": 0.012,
    "competition": 0.35,
    "priceWarDays": 25,
@@ -2065,7 +2065,13 @@
    "allyShare": 0.15,
    "allyDays": 180,
    "acquirePremium": 1.25,
-   "acquireKeep": 0.6
+   "acquireKeep": 0.6,
+   "growth": 0.012,
+   "entryPresence": 0.05,
+   "entryCost": 6,
+   "spectatorBoost": 1.35,
+   "winNetWorthShare": 0.35,
+   "acquireFloor": 40
   },
   "facilities": [
    {
@@ -2076,7 +2082,7 @@
     "upkeep": 0.03,
     "text": "货先囤在本地，卖得上价。送到这个国家的货收入多 8%。",
     "effects": {
-     "revenue": 0.08
+     "revenue": 0.05
     }
    },
    {

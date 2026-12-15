@@ -116,6 +116,12 @@ struct RivalsDef: Codable, Hashable {
     let allyDays: Int
     let acquirePremium: Double
     let acquireKeep: Double   // 收购后对方份额有多少变成你的渗透
+    var growth: Double? = nil         // 份额每天的自然增长率
+    var entryPresence: Double? = nil  // 进入新国家时的起步份额
+    var entryCost: Double? = nil
+    var spectatorBoost: Double? = nil // 旁观模式里对手跑得更快
+    var winNetWorthShare: Double? = nil // 对手称霸要达到你胜利资产目标的几成
+    var acquireFloor: Double? = nil
 }
 
 struct FacilityDef: Codable, Hashable, Identifiable {

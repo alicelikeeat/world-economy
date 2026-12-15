@@ -702,7 +702,7 @@ struct GameEngine {
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
         else if !state.isEndless && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
-        else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth && rivalShare($0) >= difficulty.targetCountries }) {
+        else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth * (rivalDef.winNetWorthShare ?? 1) && rivalShare($0) >= difficulty.targetCountries }) {
             state.winnerName = r.name
             finish(.rivalWon)
         }
@@ -728,6 +728,13 @@ struct GameEngine {
 
     mutating func finish(_ o: GameOutcome) {
         guard !state.outcome.isOver else { return }
+        var o = o
+        // 旁观模式：暗流倒了，就看对手里谁最大
+        if state.isSpectator, o != .won, o != .rivalWon, let top = rivalsAlive.max(by: { rivalValuation($0) < rivalValuation($1) }) {
+            state.winnerName = top.name
+            news("暗流倒下了，\(top.name)成了最大的赢家", .warn)
+            o = .rivalWon
+        }
         state.outcome = o
         state.endDay = state.dayInt
         if o == .won {

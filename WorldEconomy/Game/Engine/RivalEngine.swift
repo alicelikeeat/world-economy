@@ -151,7 +151,7 @@ extension GameEngine {
     }
 
     func allyCost(_ r: RivalGroup) -> Double { max(8, (rivalValuation(r) * rivalDef.allyShare).rounded()) }
-    func acquireCost(_ r: RivalGroup) -> Double { max(15, (rivalValuation(r) * rivalDef.acquirePremium).rounded()) }
+    func acquireCost(_ r: RivalGroup) -> Double { max(rivalDef.acquireFloor ?? 40, (rivalValuation(r) * rivalDef.acquirePremium).rounded()) }
 
     func canAlly(_ id: String) -> String? {
         guard let r = rival(id), r.relation == .rival else { return "现在不能结盟" }
@@ -243,6 +243,7 @@ extension GameEngine {
         guard var rs = state.rivals, !rs.isEmpty else { return }
         let day = state.dayInt
         let d = rivalDef
+        let boost = state.isSpectator ? (d.spectatorBoost ?? 1) : 1
         for i in rs.indices where rs[i].relation == .rival || rs[i].relation == .allied {
             var r = rs[i]
             // 收入和开销
@@ -252,7 +253,7 @@ extension GameEngine {
             for (c, p) in r.presence {
                 guard let ci = idx(c) else { continue }
                 let crowd = state.countries[ci].penetration + rs.filter { $0.id != r.id }.reduce(0) { $0 + ($1.presence[c] ?? 0) }
-                let g = 0.004 * p * (1 - p) * max(0.1, 1 - crowd)
+                let g = (d.growth ?? 0.004) * boost * p * (1 - p) * max(0.1, 1 - crowd)
                 r.presence[c] = min(1, p + g)
             }
             // 执法热度
@@ -265,7 +266,7 @@ extension GameEngine {
                 news("你和\(r.name)的盟约到期了", .info)
             }
             // 扩张：份额高的国家往邻国铺，有钱就跳去大经济体
-            let expand = d.expandChance * (r.personality == "expansion" ? 1.6 : r.personality == "cautious" ? 0.7 : 1)
+            let expand = boost * d.expandChance * (r.personality == "expansion" ? 1.6 : r.personality == "cautious" ? 0.7 : 1)
             if r.cash > 12 && state.rng.chance(expand) {
                 var target: String?
                 let strong = r.presence.filter { $0.value > 0.2 }.map(\.key).sorted()
@@ -282,8 +283,8 @@ extension GameEngine {
                     target = state.rng.weighted(cands)
                 }
                 if let t = target {
-                    r.presence[t] = 0.03
-                    r.cash -= 8
+                    r.presence[t] = d.entryPresence ?? 0.03
+                    r.cash -= d.entryCost ?? 8
                     r.lastMove = "进入\(name(t))"
                 }
             }

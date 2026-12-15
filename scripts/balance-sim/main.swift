@@ -29,8 +29,8 @@ for diff in difficulties {
     var days: [Int] = [], outcomes: [String: Int] = [:]
     for r in 0..<runs {
         let seed = UInt64(1000 + r * 7919)
-        let endless = diff == "endless" || diff == "spectator"
-        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: endless ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff == "spectator")
+        let endless = diff == "endless"
+        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff == "spectator") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff == "spectator")
         e.state.seenTutorial = true
         var bot = AutoPilot(seed: seed ^ 0xABCDEF)
         var firstBranch = -1, level2 = -1, maxAlert = 0.0
@@ -39,14 +39,15 @@ for diff in difficulties {
                 let ok = p.choices.indices.filter { e.choiceBlockReason(p.choices[$0], in: p) == nil }
                 govSeen += 1; blockedSeen += p.choices.count - ok.count; choicesSeen += p.choices.count
             }
-            if e.state.chase != nil { chasesSeen += 1 }
-            if let r = bot.act(&e), let p = seaPath(r.origin, r.dest) {
-                e.openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling, seaPath: p, closed: [], chokepoints: router.chokepointsOn(p))
-            }
             if e.state.chase != nil {
+                chasesSeen += 1
                 let c = e.safestChaseChoice(); e.resolveChase(exitID: c.exitID, detour: c.detour)
                 if e.state.chase?.result?.escaped == true { chaseEscaped += 1 }
                 e.endChase()
+                if e.state.outcome.isOver { break }
+            }
+            if let r = bot.act(&e), let p = seaPath(r.origin, r.dest) {
+                e.openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling, seaPath: p, closed: [], chokepoints: router.chokepointsOn(p))
             }
             e.advance(1)
             if firstBranch < 0 && e.countriesAtTarget >= 2 { firstBranch = e.state.dayInt }
@@ -56,10 +57,10 @@ for diff in difficulties {
         let o = e.state.outcome.isOver ? "\(e.state.outcome)" : "timeout"
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
-        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d winner=%@",
+        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
                      e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count, e.state.routes.filter { $0.mode == .land }.count, e.oversightHotspots.first?.total ?? 0,
-                     e.state.safehouses.count, e.facilities.count, e.activeOperatives.count, e.portfolioValue, e.rivalsAlive.count, e.state.winnerName ?? "-"))
+                     e.state.safehouses.count, e.facilities.count, e.activeOperatives.count, e.portfolioValue, e.rivalsAlive.count, e.rivals.filter { $0.relation == .acquired }.count, e.rivals.filter { $0.relation == .destroyed }.count, e.rivals.count, e.state.winnerName ?? "-", e.rivalsAlive.map { e.rivalValuation($0) }.max() ?? 0, e.rivalsAlive.map { e.rivalShare($0) }.max() ?? 0))
     }
     let s = days.sorted()
     print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen), chases \(chaseEscaped)/\(chasesSeen) escaped")

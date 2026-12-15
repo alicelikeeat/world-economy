@@ -104,7 +104,7 @@ struct AutoPilot {
         }
         // 商战：被打了就还手；富了就收购；被盯紧时结盟
         for r in e.rivalsAlive where r.relation == .rival {
-            if e.canAcquire(r.id) == nil, e.state.cash > e.acquireCost(r) * 1.6 { e.acquire(r.id); break }
+            if e.state.dayInt > 300, rng.next() % 40 == 0, e.canAcquire(r.id) == nil, e.state.cash > e.acquireCost(r) * 3 { e.acquire(r.id); break }
             if r.grudge > 30, e.canCounter(r.id) == nil, rng.next() % 3 == 0 { e.counter(r.id) }
             else if e.state.enforcement > 60, e.canAlly(r.id) == nil, rng.next() % 5 == 0 { e.ally(r.id) }
             else if r.grudge > 50, e.canReport(r.id) == nil, rng.next() % 4 == 0 {

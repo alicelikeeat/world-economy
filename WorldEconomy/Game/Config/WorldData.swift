@@ -169,6 +169,12 @@ enum Geo {
         return 2 * earthRadiusKm * asin(min(1, sqrt(h)))
     }
 
+    /// 从 a 看 b 的方位角（弧度，正北为 0，顺时针）
+    static func bearing(_ a: GeoPoint, _ b: GeoPoint) -> Double {
+        let la1 = a.lat * .pi / 180, la2 = b.lat * .pi / 180, dlo = (b.lon - a.lon) * .pi / 180
+        return atan2(sin(dlo) * cos(la2), cos(la1) * sin(la2) - sin(la1) * cos(la2) * cos(dlo))
+    }
+
     static func pathLengthKm(_ pts: [GeoPoint]) -> Double {
         guard pts.count > 1 else { return 0 }
         var d = 0.0

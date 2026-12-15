@@ -108,7 +108,7 @@ final class GameController: ObservableObject {
             }
         }
         engine = GameEngine.newGame(world: world, cfg: cfg, hq: weekly?.hq ?? hq, difficultyID: weekly?.difficultyID ?? difficultyID,
-                                    seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && (endless || spectator),
+                                    seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && endless && !spectator,
                                     spectator: weekly == nil && spectator)
         ended = false
         speed = 1
