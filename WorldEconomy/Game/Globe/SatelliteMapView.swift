@@ -593,10 +593,16 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
 
         // 总部、安全屋、灯塔：只有真的变了才换，免得每天把玻璃标记拆了重建
         let hqPen = Int((e.cstate(e.state.hq)?.penetration ?? 0) * 200)
-        let agentKey = "\(e.state.hq)|\(hqPen)|\(selected == e.state.hq)|\(e.state.agent.location)|"
-            + e.state.safehouses.map { "\($0.id)" }.joined(separator: ",") + "|\(e.state.agent.houseID ?? -1)|"
-            + e.facilities.map { "\($0.id)" }.joined(separator: ",") + "|"
-            + e.rivalsAlive.map { "\($0.id)\($0.relation.rawValue)" }.joined(separator: ",")
+        let houseIDs: [String] = e.state.safehouses.map { String($0.id) }
+        let facIDs: [String] = e.facilities.map { String($0.id) }
+        let rivalKeys: [String] = e.rivalsAlive.map { $0.id + $0.relation.rawValue + (selected == $0.hq ? "*" : "") }
+        let curHouse: Int = e.state.agent.houseID ?? -1
+        var agentKey = "\(e.state.hq)|\(hqPen)|\(selected == e.state.hq)|\(e.state.agent.location)|"
+        agentKey += houseIDs.joined(separator: ",")
+        agentKey += "|\(curHouse)|"
+        agentKey += facIDs.joined(separator: ",")
+        agentKey += "|"
+        agentKey += rivalKeys.joined(separator: ",")
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
