@@ -58,6 +58,7 @@ struct SatelliteMapView: UIViewRepresentable {
         v.backgroundColor = .black
         v.delegate = context.coordinator
         v.register(GlassMarkerView.self, forAnnotationViewWithReuseIdentifier: GlassMarkerView.reuseID)
+        v.register(PlaceMarkerView.self, forAnnotationViewWithReuseIdentifier: PlaceMarkerView.reuseID)
         context.coordinator.attach(v)
         return v
     }
@@ -99,6 +100,17 @@ final class GameAnnotation: NSObject, MKAnnotation {
         self.label = label
         self.progress = progress
         self.size = size
+    }
+}
+
+/// 城市、港口、机场（拉近地图时按重要程度显示）
+final class PlaceAnnotation: NSObject, MKAnnotation {
+    let place: PlaceDef
+    let coordinate: CLLocationCoordinate2D
+    var title: String? { place.name }
+    init(_ p: PlaceDef) {
+        place = p
+        coordinate = p.point.coordinate
     }
 }
 
@@ -163,7 +175,8 @@ final class GlassMarkerView: MKAnnotationView {
         guard let a = annotation as? GameAnnotation else { return }
         let d = a.size
         let hasLabel = a.label != nil
-        let w = hasLabel ? max(d, CGFloat((a.label?.count ?? 0)) * 7 + d * 0.9) : d
+        text.text = a.label
+        let w = hasLabel ? max(d, min(180, text.intrinsicContentSize.width) + d * 0.9 + 4) : d
         frame = CGRect(x: 0, y: 0, width: w, height: d)
         glass.frame = bounds
         glass.layer.cornerRadius = d / 2
@@ -209,7 +222,7 @@ final class GlassMarkerView: MKAnnotationView {
         switch k {
         case .beacon, .hq, .vehicle, .bubble: return .required
         case .safehouse: return .defaultHigh
-        case .country: return .defaultLow
+        case .country: return MKFeatureDisplayPriority(rawValue: 700)
         }
     }
 
@@ -253,6 +266,66 @@ final class GlassMarkerView: MKAnnotationView {
     }
 }
 
+// MARK: - 地点标记（小号玻璃胶囊：图标 + 名字）
+
+final class PlaceMarkerView: MKAnnotationView {
+    static let reuseID = "place"
+
+    private let glass = UIVisualEffectView(effect: nil)
+    private let icon = UIImageView()
+    private let text = UILabel()
+
+    override init(annotation: MKAnnotation?, reuseIdentifier: String?) {
+        super.init(annotation: annotation, reuseIdentifier: reuseIdentifier)
+        collisionMode = .rectangle
+        backgroundColor = .clear
+        glass.clipsToBounds = true
+        addSubview(glass)
+        icon.contentMode = .scaleAspectFit
+        addSubview(icon)
+        text.font = .systemFont(ofSize: 10, weight: .semibold)
+        text.textColor = .white
+        text.layer.shadowColor = UIColor.black.cgColor
+        text.layer.shadowOpacity = 0.8
+        text.layer.shadowRadius = 2
+        text.layer.shadowOffset = .zero
+        addSubview(text)
+    }
+
+    required init?(coder: NSCoder) { fatalError() }
+
+    override var annotation: MKAnnotation? { didSet { configure() } }
+
+    func configure() {
+        guard let a = annotation as? PlaceAnnotation else { return }
+        let p = a.place
+        let tint: UIColor
+        switch p.kind {
+        case .city: tint = p.capital ? GamePalette.amber : .white
+        case .port: tint = GamePalette.mint
+        case .airport: tint = GamePalette.sky
+        }
+        let h: CGFloat = 20
+        text.text = p.name
+        let tw = min(150, text.intrinsicContentSize.width)
+        frame = CGRect(x: 0, y: 0, width: h + tw + 8, height: h)
+        glass.frame = bounds
+        glass.layer.cornerRadius = h / 2
+        glass.layer.cornerCurve = .continuous
+        glass.effect = GlassMarkerView.glassEffect(tint: tint)
+        glass.layer.borderWidth = 0.6
+        glass.layer.borderColor = UIColor.white.withAlphaComponent(0.3).cgColor
+        let cfg = UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
+        icon.image = UIImage(systemName: p.symbol, withConfiguration: cfg)?.withTintColor(tint, renderingMode: .alwaysOriginal)
+        icon.frame = CGRect(x: 5, y: 4, width: 12, height: 12)
+        text.frame = CGRect(x: h, y: 0, width: tw, height: h)
+        centerOffset = .zero
+        // 大城市、首都、大港口和枢纽机场先出现，小地方在拉近后才挤得进来
+        displayPriority = MKFeatureDisplayPriority(rawValue: Float(150 + 500 * p.importance))
+        zPriority = MKAnnotationViewZPriority(rawValue: Float(50 + 40 * p.importance))
+    }
+}
+
 // MARK: - 协调器
 
 @MainActor
@@ -272,6 +345,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var ring: HuntRingOverlay?
     private var ringSig = ""
     private var placedCamera = false
+    private var placeMarks: [Int: PlaceAnnotation] = [:]
+    /// 相机高于这个距离时不显示城市、港口和机场（整个地球看太挤）
+    static let placesMaxDistance: CLLocationDistance = 7_000_000
 
     init(controller: GameController) {
         self.controller = controller
@@ -307,7 +383,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private func focus(on p: GeoPoint) {
         guard let v = map else { return }
         let dist = min(v.camera.centerCoordinateDistance, 9_000_000)
-        let cam = MKMapCamera(lookingAtCenter: p.coordinate, fromDistance: max(1_800_000, dist), pitch: v.camera.pitch, heading: v.camera.heading)
+        let cam = MKMapCamera(lookingAtCenter: p.coordinate, fromDistance: max(4_500_000, dist), pitch: v.camera.pitch, heading: v.camera.heading)
         v.setCamera(cam, animated: true)
     }
 
@@ -317,15 +393,58 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         guard let v = map, let c = controller else { return }
         let pt = g.location(in: v)
         // 点在标记上的交给 didSelect
-        if v.hitTest(pt, with: nil) is GlassMarkerView { return }
+        if let hit = v.hitTest(pt, with: nil), hit is GlassMarkerView || hit is PlaceMarkerView || hit.superview is PlaceMarkerView || hit.superview is GlassMarkerView { return }
         let coord = v.convert(pt, toCoordinateFrom: v)
         let geo = GeoPoint(lat: coord.latitude, lon: coord.longitude)
         let country = c.world.countryAt(geo)?.id
         c.selectedCountry = (country == c.selectedCountry) ? nil : country
     }
 
+    func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
+        updatePlaces()
+    }
+
+    /// 按当前视野放上城市、港口、机场：最多 360 个，越重要越优先
+    private func updatePlaces() {
+        guard let v = map else { return }
+        guard v.camera.centerCoordinateDistance < Self.placesMaxDistance else {
+            if !placeMarks.isEmpty { v.removeAnnotations(Array(placeMarks.values)); placeMarks = [:] }
+            return
+        }
+        let r = v.region
+        let latLo = r.center.latitude - r.span.latitudeDelta * 0.6, latHi = r.center.latitude + r.span.latitudeDelta * 0.6
+        let lonHalf = min(180, r.span.longitudeDelta * 0.6)
+        func inView(_ p: GeoPoint) -> Bool {
+            guard p.lat >= latLo && p.lat <= latHi else { return false }
+            var d = abs(p.lon - r.center.longitude)
+            if d > 180 { d = 360 - d }
+            return d <= lonHalf
+        }
+        let want = PlacesData.shared.all.filter { inView($0.point) }.sorted { $0.importance > $1.importance }.prefix(360)
+        let wantIDs = Set(want.map(\.id))
+        let gone = placeMarks.filter { !wantIDs.contains($0.key) }
+        if !gone.isEmpty {
+            v.removeAnnotations(Array(gone.values))
+            for k in gone.keys { placeMarks[k] = nil }
+        }
+        var add: [PlaceAnnotation] = []
+        for p in want where placeMarks[p.id] == nil {
+            let a = PlaceAnnotation(p)
+            placeMarks[p.id] = a
+            add.append(a)
+        }
+        if !add.isEmpty { v.addAnnotations(add) }
+    }
+
     func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
         mapView.deselectAnnotation(annotation, animated: false)
+        if let pa = annotation as? PlaceAnnotation, let c = controller {
+            let p = pa.place
+            c.selectedCountry = p.country
+            let cn = c.world.country(p.country)?.name ?? p.country
+            c.showToast("\(p.kindName) · \(p.name)（\(cn)）")
+            return
+        }
         guard let a = annotation as? GameAnnotation, let c = controller, let e = c.engine else { return }
         switch a.kind {
         case .bubble(let id):
@@ -525,6 +644,11 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     }
 
     func mapView(_ mapView: MKMapView, viewFor annotation: MKAnnotation) -> MKAnnotationView? {
+        if annotation is PlaceAnnotation {
+            let v = mapView.dequeueReusableAnnotationView(withIdentifier: PlaceMarkerView.reuseID, for: annotation)
+            (v as? PlaceMarkerView)?.configure()
+            return v
+        }
         guard annotation is GameAnnotation else { return nil }
         let v = mapView.dequeueReusableAnnotationView(withIdentifier: GlassMarkerView.reuseID, for: annotation)
         (v as? GlassMarkerView)?.configure()

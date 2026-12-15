@@ -35,7 +35,7 @@ final class GameController: ObservableObject {
     private var rerouting = Set<Int>()
 
     /// 1 倍速时，1 秒 = 1 天
-    static let daysPerSecond = 0.4
+    static let daysPerSecond = 0.3
 
     var isPlaying: Bool { engine != nil && !(engine?.state.outcome.isOver ?? true) }
 

@@ -359,6 +359,7 @@ struct CountryPanel: View {
                 fact("人均 GDP", "$" + compact(engine.state.econ[engine.idx(country.id) ?? 0].gdpPerCapita))
                 fact("港口", country.port?.name ?? "内陆")
             }
+            placesLine
             let measures = engine.governmentMeasures(country.id)
             if !measures.isEmpty {
                 VStack(alignment: .leading, spacing: 5) {
@@ -409,6 +410,23 @@ struct CountryPanel: View {
                 Text("现在 \(engine.oversightLevel(country.id, a)) 级：\(a.effectText(engine.oversightLevel(country.id, a)))。降一级，30 天内不能再疏通这个国家。")
             }
         }
+    }
+
+    /// 这个国家的主要城市、港口和机场数量
+    private var placesLine: some View {
+        let pd = PlacesData.shared
+        let cities = pd.topCities(country.id).map(\.name).joined(separator: "、")
+        let ports = pd.count(country.id, .port), airports = pd.count(country.id, .airport)
+        return HStack(spacing: 10) {
+            if !cities.isEmpty {
+                Label(cities, systemImage: "building.2.fill").lineLimit(1).minimumScaleFactor(0.75)
+            }
+            Spacer(minLength: 4)
+            Label("\(ports)", systemImage: "ferry").monospacedDigit()
+            Label("\(airports)", systemImage: "airplane.departure").monospacedDigit()
+        }
+        .font(.caption2.weight(.semibold))
+        .glassText(.white.opacity(0.75))
     }
 
     /// 当地警察、海关、税务、情报四个部门的监管力度，点一下可以疏通
