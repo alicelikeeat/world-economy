@@ -84,7 +84,7 @@ struct GameEngine {
         var sum = 0.0
         for (i, c) in state.countries.enumerated() where c.penetration > 0 {
             let id = world.countries[i].id
-            sum += c.penetration * state.econ[i].gdp / 1e12 * balance.passivePerTrillion * countryDemand(id)
+            sum += c.penetration * state.econ[i].gdp / 1e12 * balance.passivePerTrillion * countryDemand(id) * taxMult(i)
         }
         return sum * globalDemand * (1 + effect("passive") + state.passiveAdjust)
     }
@@ -99,12 +99,20 @@ struct GameEngine {
 
     func capacity(_ mode: TransportMode) -> Double {
         let v = cfg.vehicle(mode)
-        return v.capacity * (1 + effect(mode == .sea ? "shipCapacity" : "planeCapacity"))
+        switch mode {
+        case .sea: return v.capacity * (1 + effect("shipCapacity"))
+        case .air: return v.capacity * (1 + effect("planeCapacity"))
+        case .land: return v.capacity * (1 + effect("landCapacity"))
+        }
     }
 
     func speed(_ mode: TransportMode) -> Double {
         let v = cfg.vehicle(mode)
-        return v.speedKmPerDay * (mode == .air ? 1 + effect("planeSpeed") : 1 + effect("seaSpeed"))
+        switch mode {
+        case .sea: return v.speedKmPerDay * (1 + effect("seaSpeed"))
+        case .air: return v.speedKmPerDay * (1 + effect("planeSpeed"))
+        case .land: return v.speedKmPerDay * (1 + effect("landSpeed"))
+        }
     }
 
     func tripCost(_ mode: TransportMode, lengthKm: Double) -> Double {
@@ -156,10 +164,75 @@ struct GameEngine {
         let region = world.countries[i].region
         if state.effects.contains(where: { $0.kind == "seizureBoost" && $0.target == region }) { p *= 1.6 }
         for e in state.effects where e.kind == "localSeizure" && e.target == dest { p *= e.value }
+        p *= customsSeizureMult(i)
         return min(0.92, max(0.01, p))
     }
 
-    func estimate(origin: String, dest: String, mode: TransportMode, good: GoodDef, smuggling: Bool, lengthKm: Double) -> Estimate {
+    // MARK: 陆运
+
+    /// 开通前估算的距离（海运按直线 × 1.3）。这种方式走不通时返回 nil
+    func roughKm(origin: String, dest: String, mode: TransportMode) -> Double? {
+        guard let o = def(origin), let d = def(dest) else { return nil }
+        switch mode {
+        case .sea:
+            guard let op = o.port, let dp = d.port else { return nil }
+            return Geo.distanceKm(op.point, dp.point) * 1.3
+        case .air:
+            return Geo.distanceKm(o.airport, d.airport)
+        case .land:
+            guard let via = landPath(from: origin, to: dest) else { return nil }
+            return Geo.pathLengthKm(landPoints(origin: origin, dest: dest, transit: via)) * 1.15
+        }
+    }
+
+    /// 两国之间的陆路：经过的国家（不含起点和终点），最多穿过 5 个国家。没有陆路时返回 nil
+    func landPath(from o: String, to d: String) -> [String]? {
+        guard o != d, idx(o) != nil, idx(d) != nil else { return nil }
+        var prev: [String: String] = [o: o]
+        var frontier = [o]
+        var depth = 0
+        while !frontier.isEmpty && depth <= 5 {
+            var next: [String] = []
+            for c in frontier {
+                for nb in def(c)?.neighbors ?? [] where prev[nb] == nil && idx(nb) != nil {
+                    prev[nb] = c
+                    if nb == d {
+                        var chain: [String] = []
+                        var cur = c
+                        while cur != o { chain.append(cur); cur = prev[cur]! }
+                        return chain.reversed()
+                    }
+                    next.append(nb)
+                }
+            }
+            frontier = next
+            depth += 1
+        }
+        return nil
+    }
+
+    /// 陆运走私：每过一道边境都有被扣的可能。返回 [(国家, 被扣概率)]，按经过的顺序
+    func landSeizureSteps(dest: String, transit: [String], good: GoodDef) -> [(String, Double)] {
+        let cut = max(0.2, 1 + effect("landSeizure"))
+        var steps: [(String, Double)] = transit.map { t in
+            let police = Double(oversightLevel(t, .police))
+            return (t, min(0.6, 0.3 * seizureChance(dest: t, good: good) * (1 + 0.1 * police) * cut))
+        }
+        steps.append((dest, seizureChance(dest: dest, good: good) * 0.8 * cut))
+        return steps
+    }
+
+    func landSeizure(dest: String, transit: [String], good: GoodDef) -> Double {
+        1 - landSeizureSteps(dest: dest, transit: transit, good: good).reduce(1) { $0 * (1 - $1.1) }
+    }
+
+    /// 陆路沿途的点：起点、每个过境国家的中心、终点
+    func landPoints(origin: String, dest: String, transit: [String]) -> [GeoPoint] {
+        ([origin] + transit + [dest]).compactMap { def($0)?.labelPoint }
+    }
+
+    func estimate(origin: String, dest: String, mode: TransportMode, good: GoodDef, smuggling: Bool, lengthKm: Double, transit: [String]? = nil) -> Estimate {
+        let via: [String] = mode == .land ? (transit ?? landPath(from: origin, to: dest) ?? []) : []
         let cap = capacity(mode)
         let gross = cap * good.value * demandFactor(dest, good: good)
         let rate = min(0.9, tariff(from: origin, to: dest) * good.tariffMult / 100)
@@ -169,13 +242,15 @@ struct GameEngine {
         var seizure = 0.0
         if smuggling {
             revenue = gross * 0.95
-            seizure = seizureChance(dest: dest, good: good)
+            seizure = mode == .land ? landSeizure(dest: dest, transit: via, good: good) : seizureChance(dest: dest, good: good)
         } else {
             var cost = gross * rate * max(0.2, 1 + effect("legalTariff"))
             if good.isControlled { cost += gross * balance.licenseCost * max(0.2, 1 + effect("license")) }
             cost += gross * 0.05                                 // 报关和合规的杂费
             if let i = idx(dest), state.countries[i].alert >= 60 { cost += gross * 0.08 }   // 严查期间的查验费
+            cost += gross * 0.02 * Double(via.count)                // 陆运每过一道边境交一次过境费
             revenue = (gross - cost) * (1 + effect("legalMargin"))
+            if let i = idx(dest) { revenue *= taxMult(i) }
         }
         let expected = revenue * (1 - seizure) - trip
         return Estimate(gross: gross, revenue: revenue, tripCost: trip, seizure: seizure, expected: expected,
@@ -184,7 +259,7 @@ struct GameEngine {
 
     func estimate(for r: RouteState) -> Estimate? {
         guard let g = cfg.good(r.goodID) else { return nil }
-        return estimate(origin: r.origin, dest: r.dest, mode: r.mode, good: g, smuggling: r.smuggling, lengthKm: r.lengthKm)
+        return estimate(origin: r.origin, dest: r.dest, mode: r.mode, good: g, smuggling: r.smuggling, lengthKm: r.lengthKm, transit: r.transit)
     }
 
     // MARK: 玩家操作
@@ -200,7 +275,8 @@ struct GameEngine {
         if !isBranch(origin) { return "只能从总部或渗透率达到 30% 的分部出发" }
         if !state.unlockedGoods.contains(goodID) { return "这种货还没解锁" }
         if smuggling && !smugglingAllowed { return "你选了全面合规，不能再走私" }
-        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return "内陆国家没有港口，只能空运" }
+        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return "内陆国家没有港口，只能空运或陆运" }
+        if mode == .land && landPath(from: origin, to: dest) == nil { return "两国之间没有陆路相通（最多穿过 5 个国家）" }
         if state.routes.contains(where: { $0.origin == origin && $0.dest == dest && $0.mode == mode && $0.goodID == goodID }) { return "已经有一条一样的航线了" }
         if state.cash < openCost(mode) { return "资金不够，开这条航线要 \(Money.format(openCost(mode)))" }
         return nil
@@ -212,9 +288,14 @@ struct GameEngine {
         if let err = canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return .failure(.message(err)) }
         guard let o = def(origin), let d = def(dest) else { return .failure(.message("找不到这个国家")) }
         var path: [GeoPoint]
+        var transit: [String]? = nil
         if mode == .sea {
             guard let sp = seaPath, let op = o.port, let dp = d.port else { return .failure(.message("找不到海上航线")) }
             path = densify([op.point] + sp + [dp.point], maxStepDeg: 1.0)
+        } else if mode == .land {
+            guard let via = landPath(from: origin, to: dest) else { return .failure(.message("两国之间没有陆路相通")) }
+            transit = via
+            path = densify(landPoints(origin: origin, dest: dest, transit: via), maxStepDeg: 0.8)
         } else {
             let km = Geo.distanceKm(o.airport, d.airport)
             path = Geo.greatCircle(o.airport, d.airport, steps: max(8, Int(km / 250)))
@@ -228,10 +309,12 @@ struct GameEngine {
         r.openedDay = state.dayInt
         r.chokepoints = Array(chokepoints)
         r.closedAtCompute = Array(closed)
+        r.transit = transit
         state.cash -= tripCost(mode, lengthKm: length)
         state.routes.append(r)
         let g = cfg.good(goodID)?.name ?? goodID
-        news("新航线：\(o.name) → \(d.name)，\(mode.name)\(g)\(smuggling ? "（走私）" : "")", .info)
+        let via = (transit ?? []).isEmpty ? "" : "，途经\((transit ?? []).map(name).joined(separator: "、"))"
+        news("新航线：\(o.name) → \(d.name)，\(mode.name)\(g)\(smuggling ? "（走私）" : "")\(via)", .info)
         return .success(id)
     }
 
@@ -322,6 +405,10 @@ struct GameEngine {
         if r.mode == .sea && !r.chokepoints.isEmpty && !closedChokepoints.isDisjoint(with: r.chokepoints) && r.lastResult == "找不到可走的航道，暂时停航" { return true }
         if r.smuggling, let region = def(r.dest)?.region,
            state.effects.contains(where: { $0.kind == "smugglePause" && $0.target == region }) { return true }
+        if r.mode == .land {
+            let regions = Set(([r.origin, r.dest] + (r.transit ?? [])).compactMap { def($0)?.region })
+            if state.effects.contains(where: { $0.kind == "borderClose" && regions.contains($0.target ?? "") }) { return true }
+        }
         for e in state.effects where e.target == r.dest {
             if e.kind == "localPause" { return true }
             if e.kind == "localSmugglePause" && r.smuggling { return true }
@@ -362,20 +449,31 @@ struct GameEngine {
     private mutating func deliver(_ ri: Int) {
         let r = state.routes[ri]
         guard let g = cfg.good(r.goodID), let di = idx(r.dest) else { return }
-        let est = estimate(origin: r.origin, dest: r.dest, mode: r.mode, good: g, smuggling: r.smuggling, lengthKm: r.lengthKm)
+        let est = estimate(origin: r.origin, dest: r.dest, mode: r.mode, good: g, smuggling: r.smuggling, lengthKm: r.lengthKm, transit: r.transit)
         let alertMult = max(0.2, 1 + effect("alertGain"))
-        let w = state.econ[di].gdp / max(1, world.totalGDP)
         var seized = false
-        if r.smuggling && state.rng.chance(est.seizure) {
+        var seizer: String? = nil
+        if r.smuggling {
+            if r.mode == .land {
+                for (c, p) in landSeizureSteps(dest: r.dest, transit: r.transit ?? [], good: g) where state.rng.chance(p) { seizer = c; break }
+            } else if state.rng.chance(est.seizure) {
+                seizer = r.dest
+            }
+        }
+        if let sz = seizer, let si = idx(sz) {
             seized = true
+            let sw = state.econ[si].gdp / max(1, world.totalGDP)
             state.routes[ri].seized += 1
-            state.routes[ri].lastResult = "货被\(name(r.dest))海关查扣"
-            state.countries[di].alert += 9 * g.risk * alertMult
-            state.countries[di].seizures += 1
+            let atBorder = sz != r.dest
+            state.routes[ri].lastResult = atBorder ? "货在\(name(sz))边境被扣" : "货被\(name(r.dest))海关查扣"
+            state.countries[si].alert += 9 * g.risk * alertMult
+            state.countries[si].seizures += 1
             state.totalSeizures += 1
-            state.enforcement += balance.seizureEnforcement * difficulty.enforcementScale * (1 + 8 * w)
+            state.enforcement += balance.seizureEnforcement * difficulty.enforcementScale * (1 + 8 * sw)
+            bumpOversight(si, .customs, 0.06)
+            if atBorder { bumpOversight(si, .police, 0.04) }
             addExposure(cfg.identityRules.exposurePerSeizure * g.risk)
-            news("\(name(r.dest))海关查扣了你的一批\(g.name)", .bad)
+            news(atBorder ? "你的卡车车队在\(name(sz))边境被拦下，一批\(g.name)被扣" : "\(name(r.dest))海关查扣了你的一批\(g.name)", .bad)
         } else {
             var rev = est.revenue
             for e in state.effects where e.kind == "profitShare" && e.target == r.dest { rev *= max(0, 1 - e.value) }
@@ -400,6 +498,25 @@ struct GameEngine {
         if before <= 0.001 {
             news("你的货第一次进入\(name(r.dest))", .good)
         }
+        // 陆运沿途：走私会惊动过境国家，也会顺路带去一点生意
+        if r.mode == .land {
+            for t in r.transit ?? [] {
+                guard let ti = idx(t) else { continue }
+                if r.smuggling {
+                    state.countries[ti].alert = min(100, state.countries[ti].alert + 1.2 * g.risk * world.countries[ti].customs * alertMult)
+                    bumpOversight(ti, .customs, 0.01)
+                }
+                let tb = state.countries[ti].penetration
+                if tb <= 0.001 {
+                    if state.rng.chance(0.08) {
+                        state.countries[ti].penetration = 0.006
+                        news("路过的卡车车队把你的生意带进了\(name(t))", .good)
+                    }
+                } else {
+                    state.countries[ti].penetration = min(1, tb + seedGain * 0.3 * (1 - tb))
+                }
+            }
+        }
         state.influence += 0.06
     }
 
@@ -421,7 +538,7 @@ struct GameEngine {
             let p = state.countries[i].penetration
             guard p > 0 else { continue }
             let trade = min(120, state.econ[i].tradeShare)
-            let r = balance.baseSpread * (0.6 + trade / 150) * spreadMult * max(0.15, 1 - state.countries[i].alert / 160) * gd
+            let r = balance.baseSpread * (0.6 + trade / 150) * spreadMult * max(0.15, 1 - state.countries[i].alert / 160) * gd * policeSpreadMult(i)
             state.countries[i].penetration = min(1, p + r * p * (1 - p))
         }
 
@@ -496,6 +613,9 @@ struct GameEngine {
             enforcementGain += pow(c.alert / 100, 2) * w + (c.alert >= 60 ? 0.012 : 0)
             state.countries[i] = c
         }
+
+        // 各地警察、海关、税务、情报
+        oversightDaily()
 
         // 全球联合执法
         state.enforcement += enforcementGain * balance.enforcementGain * difficulty.enforcementScale * pressure
@@ -672,6 +792,12 @@ struct GameEngine {
             let pick = state.rng.weighted(entered()) ?? state.rng.int(n)
             region = world.countries[pick].region
             addEffect(kind: "fta", days: e.days, target: region, value: 0, title: fill(e.title, region: region))
+        case "borderClose":
+            let land = state.routes.filter { $0.mode == .land }
+            let regions = Array(Set(land.flatMap { ([$0.dest] + ($0.transit ?? [])).compactMap { def($0)?.region } }))
+            guard !regions.isEmpty else { return }
+            region = regions[state.rng.int(regions.count)]
+            addEffect(kind: "borderClose", days: e.days, target: region, value: 0, title: fill(e.title, region: region))
         case "storm":
             let regions = Array(Set(state.routes.filter { $0.mode == .sea }.compactMap { def($0.dest)?.region }))
             region = regions.isEmpty ? world.countries[state.rng.int(n)].region : regions[state.rng.int(regions.count)]

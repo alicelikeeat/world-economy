@@ -51,6 +51,9 @@ struct CountryState: Codable, Hashable {
     var revenue: Double = 0
     var deliveries: Int = 0
     var seizures: Int = 0
+    var oversight: [Double]? = nil    // 当地警察、海关、税务、情报四个部门的监管力度（0…5）
+    var oversightLevels: [Int]? = nil // 已经播报过的等级
+    var easedDay: Int? = nil          // 上次疏通监管的日子
 }
 
 struct RouteState: Codable, Identifiable, Hashable {
@@ -73,6 +76,7 @@ struct RouteState: Codable, Identifiable, Hashable {
     var needsReroute = false
     var openCost: Double = 0
     var openedDay: Int = 0
+    var transit: [String]? = nil      // 陆运经过的国家（不含起点和终点）
 
     /// 当前载具在路径上的位置（0 = 起点，1 = 终点）
     var position: Double { outbound ? progress : 1 - progress }
@@ -136,7 +140,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 2
+    static let currentVersion = 3
 
     var version = GameState.currentVersion
     var seed: UInt64

@@ -47,11 +47,17 @@ struct Bot {
             let g = goods.randomElement(using: &rng) ?? "electronics"
             let smuggle = rng.next() % 2 == 0
             let bothPorts = world.country(o)?.port != nil && d.port != nil
-            if bothPorts, let p = seaPath(o, d.id) {
+            if rng.next() % 3 == 0, e.landPath(from: o, to: d.id) != nil {
+                e.openRoute(origin: o, dest: d.id, mode: .land, goodID: g, smuggling: smuggle, seaPath: nil, closed: [], chokepoints: [])
+            } else if bothPorts, let p = seaPath(o, d.id) {
                 e.openRoute(origin: o, dest: d.id, mode: .sea, goodID: g, smuggling: smuggle, seaPath: p, closed: [], chokepoints: router.chokepointsOn(p))
             } else if e.state.cash > e.openCost(.air) + 6 {
                 e.openRoute(origin: o, dest: d.id, mode: .air, goodID: g, smuggling: smuggle, seaPath: nil, closed: [], chokepoints: [])
             }
+        }
+        // 监管：哪个部门到了 3 级就疏通一下
+        for (c, _) in e.oversightHotspots.prefix(3) {
+            for a in Agency.allCases where e.oversightLevel(c, a) >= 3 && e.canEase(c, a) == nil { _ = e.ease(c, a); break }
         }
         // 主角：被围时转移或假死，有钱就建安全屋，偶尔行善
         if let d = e.daysUntilCaptured, d < 25 {
@@ -86,9 +92,9 @@ for diff in difficulties {
         let o = e.state.outcome.isOver ? "\(e.state.outcome)" : "timeout"
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
-        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d",
+        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
-                     e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count))
+                     e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count, e.state.routes.filter { $0.mode == .land }.count, e.oversightHotspots.first?.total ?? 0))
     }
     let s = days.sorted()
     print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen)")

@@ -1,5 +1,5 @@
 {
- "version": 3,
+ "version": 4,
  "goods": [
   {
    "id": "electronics",
@@ -91,6 +91,17 @@
    "openCost": 9,
    "tripCost": 0.35,
    "tripCostPer1000Km": 0.3
+  },
+  {
+   "id": "truck",
+   "name": "卡车车队",
+   "mode": "land",
+   "symbol": "truck.box.fill",
+   "speedKmPerDay": 650,
+   "capacity": 4,
+   "openCost": 3,
+   "tripCost": 0.15,
+   "tripCostPer1000Km": 0.12
   }
  ],
  "upgrades": [
@@ -147,9 +158,54 @@
    ],
    "excludes": [],
    "effects": {
-    "landSpill": 1.0
+    "landSpill": 1.0,
+    "landCapacity": 0.3
    },
-   "text": "网络沿陆地边境扩散的速度翻倍。"
+   "text": "网络沿陆地边境扩散的速度翻倍，卡车运量 +30%。"
+  },
+  {
+   "id": "railCorridor",
+   "tree": "logistics",
+   "name": "跨境铁路专列",
+   "symbol": "tram",
+   "cost": 5,
+   "requires": [
+    "landLink"
+   ],
+   "excludes": [],
+   "effects": {
+    "landCapacity": 0.8,
+    "landSpeed": 0.6
+   },
+   "text": "陆运改走铁路，运量 +80%，速度 +60%。"
+  },
+  {
+   "id": "borderNetwork",
+   "tree": "stealth",
+   "name": "边境向导",
+   "symbol": "signpost.right.and.left",
+   "cost": 4,
+   "requires": [
+    "landLink"
+   ],
+   "excludes": [],
+   "effects": {
+    "landSeizure": -0.3
+   },
+   "text": "熟悉山路和小路的向导带车队绕开关卡，陆运走私被扣的概率 −30%。"
+  },
+  {
+   "id": "cleanBooks",
+   "tree": "stealth",
+   "name": "四大会计师事务所",
+   "symbol": "doc.text.magnifyingglass",
+   "cost": 4,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "oversightGain": -0.3
+   },
+   "text": "账目干净得挑不出毛病，各地警察、海关、税务、情报盯上你的速度 −30%。"
   },
   {
    "id": "localAgents",
@@ -707,6 +763,16 @@
      ]
     }
    ]
+  },
+  {
+   "id": "borderclose",
+   "kind": "borderClose",
+   "weight": 0.9,
+   "minDay": 60,
+   "days": 25,
+   "title": "{region}关闭陆路口岸",
+   "text": "{region}多国以防疫和反走私为由关闭陆路口岸，经过这里的卡车车队暂停 25 天。",
+   "concept": null
   }
  ],
  "difficulties": [
@@ -743,7 +809,7 @@
  ],
  "balance": {
   "startInfluence": 3,
-  "baseSpread": 0.0035,
+  "baseSpread": 0.003,
   "deliverySeed": 0.003,
   "passivePerTrillion": 0.07,
   "alertDecay": 0.12,
@@ -759,7 +825,9 @@
   "legalAlert": 0.12,
   "smuggleAlert": 0.9,
   "governmentChancePerDay": 0.05,
-  "governmentMinDay": 40
+  "governmentMinDay": 40,
+  "oversightGain": 0.01,
+  "oversightDecay": 0.004
  },
  "protagonist": {
   "codename": "灯塔",

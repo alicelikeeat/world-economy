@@ -242,7 +242,7 @@ final class GameController: ObservableObject {
         let plan: [(String, TransportMode, String, Bool)] = [
             ("NLD", .sea, "electronics", false), ("USA", .sea, "electronics", false), ("BRA", .sea, "luxury", true),
             ("IND", .sea, "luxury", true), ("DEU", .air, "luxury", false), ("NGA", .sea, "electronics", true),
-            ("AUS", .sea, "electronics", false)
+            ("AUS", .sea, "electronics", false), ("KAZ", .land, "electronics", false), ("VNM", .land, "luxury", true)
         ]
         for (d, m, g, s) in plan {
             var path: [GeoPoint]? = nil, cps = Set<String>()

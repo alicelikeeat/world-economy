@@ -73,6 +73,7 @@ extension GameEngine {
         var s = lv.shrinkKmPerDay * difficulty.enforcementScale
         s *= max(0.5, 1 - cfg.hunt.allySlowdown * Double(state.agent.allies.count))
         if atSafehouse { s *= 0.75 }
+        s *= policeHuntMult
         return s
     }
 

@@ -235,7 +235,7 @@ extension GameEngine {
     // MARK: 作弊
 
     enum Cheat: String, CaseIterable, Identifiable {
-        case cash, influence, calmCountry, calmWorld, clearEnforcement, invincible, unlockAll, spread, clearMeasures
+        case cash, influence, calmCountry, calmWorld, clearEnforcement, invincible, unlockAll, spread, clearMeasures, clearOversight
         var id: String { rawValue }
         var title: String {
             switch self {
@@ -248,6 +248,7 @@ extension GameEngine {
             case .unlockAll: return "解锁全部升级和货物"
             case .spread: return "所有已进入国家渗透 +20%"
             case .clearMeasures: return "取消所有政府措施"
+            case .clearOversight: return "各地警察、海关、税务、情报监管清零"
             }
         }
         var symbol: String {
@@ -261,6 +262,7 @@ extension GameEngine {
             case .unlockAll: return "lock.open"
             case .spread: return "arrow.up.right.circle"
             case .clearMeasures: return "building.columns"
+            case .clearOversight: return "shield.lefthalf.filled.slash"
             }
         }
     }
@@ -292,6 +294,11 @@ extension GameEngine {
             let kinds: Set<String> = ["tariffHike", "localSeizure", "localSmugglePause", "localPause", "profitShare", "travelBan"]
             for e in state.effects where e.kind == "frozen" { state.cash += e.value }
             state.effects.removeAll { kinds.contains($0.kind) || $0.kind == "frozen" }
+        case .clearOversight:
+            for i in state.countries.indices {
+                state.countries[i].oversight = nil
+                state.countries[i].oversightLevels = nil
+            }
         }
         news("（作弊）\(c.title)", .info)
     }

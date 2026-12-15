@@ -29,9 +29,23 @@ struct GoodDef: Codable, Identifiable, Hashable {
     }
 }
 
-enum TransportMode: String, Codable, Hashable {
-    case sea, air
-    var name: String { self == .sea ? "海运" : "空运" }
+enum TransportMode: String, Codable, Hashable, CaseIterable {
+    case sea, air, land
+    var name: String {
+        switch self {
+        case .sea: return "海运"
+        case .air: return "空运"
+        case .land: return "陆运"
+        }
+    }
+    /// 载具图标（SF Symbols）
+    var symbol: String {
+        switch self {
+        case .sea: return "ferry.fill"
+        case .air: return "airplane"
+        case .land: return "truck.box.fill"
+        }
+    }
 }
 
 struct VehicleDef: Codable, Identifiable, Hashable {
@@ -141,6 +155,8 @@ struct BalanceDef: Codable, Hashable {
     /// 当地政府施压：每天的基础概率
     var governmentChancePerDay: Double? = nil
     var governmentMinDay: Int? = nil
+    var oversightGain: Double? = nil
+    var oversightDecay: Double? = nil
     let licenseCost: Double
 }
 
