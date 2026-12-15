@@ -16,7 +16,7 @@ extension GameEngine {
     /// 今天的压力（0…1）
     var governmentPressure: Double {
         let total = world.countries.indices.reduce(0) { $0 + governmentWeight($1) }
-        return min(1, total / 3)
+        return min(1, total / 2)
     }
 
     mutating func maybeTriggerGovernment() {
