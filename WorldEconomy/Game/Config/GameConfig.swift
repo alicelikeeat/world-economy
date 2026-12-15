@@ -256,6 +256,8 @@ struct GameConfig: Codable {
     let identities: [IdentityDef]
     let identityRules: IdentityRulesDef
     let hero: HeroDef
+    /// 1.5：城市安全屋、街头追击、代理人、股市、商战
+    let business: BusinessConfig
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

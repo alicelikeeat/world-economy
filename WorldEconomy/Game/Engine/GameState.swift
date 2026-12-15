@@ -38,6 +38,8 @@ struct CountryEcon: Codable, Hashable {
     var gdpPerCapita: Double
     var tariff: Double
     var tradeShare: Double
+    /// 真实 GDP 增速（%），股市指数的长期走势跟着它
+    var growth: Double? = nil
     var gdp: Double { population * gdpPerCapita }
 }
 
@@ -124,7 +126,7 @@ struct PendingEvent: Codable, Hashable {
 }
 
 enum GameOutcome: String, Codable {
-    case playing, won, lostEnforcement, lostBankrupt, lostHQ, lostCaptured
+    case playing, won, lostEnforcement, lostBankrupt, lostHQ, lostCaptured, rivalWon
 
     var isOver: Bool { self != .playing }
     var title: String {
@@ -135,12 +137,13 @@ enum GameOutcome: String, Codable {
         case .lostBankrupt: return "资金链断了"
         case .lostHQ: return "总部被查封"
         case .lostCaptured: return "灯塔被捕"
+        case .rivalWon: return "对手集团称霸"
         }
     }
 }
 
 struct GameState: Codable {
-    static let currentVersion = 3
+    static let currentVersion = 4
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -186,7 +189,27 @@ struct GameState: Codable {
     /// 作弊：灯塔不会被捕
     var invincible: Bool? = nil
 
+    // 1.5
+    /// 正在进行的街头追击（追击时时间停住）
+    var chase: ChaseState? = nil
+    /// 代理人和招募名单
+    var operatives: [Operative]? = nil
+    var recruits: [Operative]? = nil
+    var recruitsDay: Int? = nil
+    /// 城市设施：货仓、掩护公司、码头仓位、车队站
+    var facilities: [Facility]? = nil
+    /// 股市
+    var market: MarketState? = nil
+    /// 商战里的 AI 对手集团
+    var rivals: [RivalGroup]? = nil
+    /// AI 对战旁观模式：你的集团也由 AI 来经营
+    var spectator: Bool? = nil
+    var winnerName: String? = nil
+
     var dayInt: Int { Int(day) }
+    /// 时间要停下来等玩家（事件卡片或街头追击）
+    var blocked: Bool { pending != nil || chase != nil }
+    var isSpectator: Bool { spectator == true }
     var isEndless: Bool { endless == true || continuedAfterWin == true }
 }
 

@@ -67,7 +67,7 @@ final class GameController: ObservableObject {
     /// 时间是不是在走（船和飞机只有这时才会动）
     var advancing: Bool {
         guard let e = engine else { return false }
-        return speed > 0 && !modalPause && !suspended && e.state.pending == nil && !e.state.outcome.isOver
+        return speed > 0 && !modalPause && !suspended && !e.state.blocked && !e.state.outcome.isOver
     }
 
     /// 1 倍速时，1 秒 = 0.3 天（普通局大约 40 分钟）
@@ -82,10 +82,14 @@ final class GameController: ObservableObject {
     private let tap = UIImpactFeedbackGenerator(style: .medium)
 
     var isPlaying: Bool { engine != nil && !(engine?.state.outcome.isOver ?? true) }
+    /// 旁观模式：自动经营替你的集团做决定
+    private var pilot: AutoPilot?
+    private var pilotSea = false
+    var isSpectating: Bool { engine?.state.isSpectator ?? false }
 
     // MARK: 开局 / 读档
 
-    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?, endless: Bool = false) {
+    func newGame(hq: String, difficultyID: String, weekly: WeeklyChallenge?, store: DataStore?, endless: Bool = false, spectator: Bool = false) {
         let seed = weekly?.seed ?? UInt64.random(in: 1...UInt64.max - 1)
         var econ: [CountryEcon]? = nil
         if let store {
@@ -98,14 +102,18 @@ final class GameController: ObservableObject {
                 let ex = store.series(c.id, Indicator.exports.id).last?.value ?? 0
                 let im = store.series(c.id, Indicator.imports.id).last?.value ?? 0
                 if ex + im > 0 { e.tradeShare = min(200, ex + im) }
+                // 股市的长期走势跟着真实的经济增速
+                if let g = store.series(c.id, Indicator.gdpGrowth.id).last?.value { e.growth = max(-8, min(12, g)) }
                 return e
             }
         }
         engine = GameEngine.newGame(world: world, cfg: cfg, hq: weekly?.hq ?? hq, difficultyID: weekly?.difficultyID ?? difficultyID,
-                                    seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && endless)
+                                    seed: seed, weekly: weekly?.id, econ: econ, endless: weekly == nil && (endless || spectator),
+                                    spectator: weekly == nil && spectator)
         ended = false
         speed = 1
         selectedCountry = nil
+        pilot = engine!.state.isSpectator ? AutoPilot(seed: seed ^ 0x5EED) : nil
         lastSaveDay = 0
         lastBranches = -1
         lastHunt = -1
@@ -117,7 +125,10 @@ final class GameController: ObservableObject {
     @discardableResult
     func continueGame() -> Bool {
         guard let s = SaveStore.load(), !s.outcome.isOver else { return false }
-        engine = GameEngine(state: s, world: world, cfg: cfg)
+        var e = GameEngine(state: s, world: world, cfg: cfg)
+        e.upgradeToV4()
+        engine = e
+        pilot = e.state.isSpectator ? AutoPilot(seed: UInt64(e.state.dayInt + 7)) : nil
         ended = false
         speed = 1
         lastBranches = -1
@@ -133,6 +144,7 @@ final class GameController: ObservableObject {
         if let e = engine, !e.state.outcome.isOver { SaveStore.save(e.state) }
         stop()
         engine = nil
+        pilot = nil
         selectedCountry = nil
     }
 
@@ -172,6 +184,13 @@ final class GameController: ObservableObject {
         let dt = min(0.1, t - lastTime)
         lastTime = t
         guard var e = engine else { return }
+        // 旁观模式：自动经营先做当天的决定（追击和事件也由它处理）
+        if var p = pilot, speed > 0, !modalPause, !suspended, !e.state.outcome.isOver {
+            let req = p.act(&e)
+            pilot = p
+            engine = e
+            if let req, !pilotSea { pilotOpenSea(req) }
+        }
         let running = advancing
         if running == linkIdle { linkIdle = !running; applyRate() }
         if running {
@@ -185,7 +204,8 @@ final class GameController: ObservableObject {
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }
             if e.state.outcome.isOver && !ended { gameEnded() }
-            if e.state.pending != nil { objectWillChange.send(); tap.impactOccurred() }
+            if e.state.pending != nil && pilot == nil { objectWillChange.send(); tap.impactOccurred() }
+            if e.state.chase != nil && pilot == nil { objectWillChange.send(); notify.notificationOccurred(.error) }
             haptics(e)
         }
         onFrame?(e)
@@ -208,7 +228,7 @@ final class GameController: ObservableObject {
         ended = true
         guard let e = engine else { return }
         SaveStore.clear()
-        if e.state.cheated == true { return }
+        if e.state.cheated == true || e.state.isSpectator { return }
         let entry = ScoreEntry(week: e.state.weekly, player: "我", score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
         Task { await cloud.submit(entry) }
@@ -260,6 +280,27 @@ final class GameController: ObservableObject {
             }
         }
         return err
+    }
+
+    /// 旁观模式开海运：先在后台算航道
+    private func pilotOpenSea(_ r: SeaRequest) {
+        pilotSea = true
+        Task {
+            _ = await openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling)
+            self.pilotSea = false
+        }
+    }
+
+    // MARK: 街头追击
+
+    func resolveChase(exitID: Int?, detour: Bool) {
+        mutate { $0.resolveChase(exitID: exitID, detour: detour) }
+        if let c = engine?.state.chase?.result { c.escaped ? notify.notificationOccurred(.success) : notify.notificationOccurred(.error) }
+    }
+
+    func endChase() {
+        mutate { $0.endChase() }
+        if let e = engine, e.state.outcome.isOver, !ended { gameEnded() }
     }
 
     private func reroute(_ id: Int) {
@@ -327,15 +368,24 @@ final class GameController: ObservableObject {
         while e.state.day < days && guardCount < 5000 {
             e.advance(0.5)
             if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 1 : nil) }
+            if e.state.chase != nil {
+                let c = e.safestChaseChoice()
+                e.resolveChase(exitID: c.exitID, detour: c.detour)
+                e.state.chase = nil
+            }
             guardCount += 1
         }
         if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
         // 演示灯塔：几处安全屋、情报机构的包围圈、一点声望
         e.state.seenTutorial = true
         e.state.pending = nil
-        for (i, c) in ["IND", "BRA", "NLD", "NGA"].enumerated() where e.safehouse(in: c) == nil {
-            e.state.safehouses.append(Safehouse(id: 9000 + i, country: c, builtDay: 60 + i * 15, stash: i == 0 ? 12 : 0))
+        for (i, c) in ["IND", "IND", "BRA", "NLD", "NGA"].enumerated() {
+            var h = e.makeHouse(c, city: i == 1 ? e.safehouseCities(c).dropFirst().first?.name : nil)
+            h.builtDay = 60 + i * 15
+            h.stash = i == 0 ? 12 : 0
+            e.state.safehouses.append(h)
         }
+        e.state.agent.houseID = e.state.safehouses.first { $0.country == "IND" }?.id
         e.state.agent.location = "IND"
         e.state.agent.identity = "shipowner"
         e.state.agent.exposure = 46

@@ -14,7 +14,7 @@ struct GameEngine {
 
     // MARK: 开局
 
-    static func newGame(world: WorldData, cfg: GameConfig, hq: String, difficultyID: String, seed: UInt64, weekly: String?, econ: [CountryEcon]? = nil, endless: Bool = false) -> GameEngine {
+    static func newGame(world: WorldData, cfg: GameConfig, hq: String, difficultyID: String, seed: UInt64, weekly: String?, econ: [CountryEcon]? = nil, endless: Bool = false, spectator: Bool = false) -> GameEngine {
         let diff = cfg.difficulty(difficultyID)
         let e = econ ?? world.countries.map { CountryEcon(population: $0.population, gdpPerCapita: $0.gdpPerCapita, tariff: $0.tariff, tradeShare: $0.tradeShare) }
         var countries = [CountryState](repeating: CountryState(), count: world.countries.count)
@@ -28,9 +28,15 @@ struct GameEngine {
                            unlockedGoods: goods,
                            agent: AgentState(location: hq, identity: cfg.identities.first?.id ?? "merchant",
                                              huntRadius: cfg.hunt.startRadiusKm))
-        st.safehouses = [Safehouse(id: 0, country: hq, builtDay: 0)]
         if endless { st.endless = true }
         var eng = GameEngine(state: st, world: world, cfg: cfg)
+        let first = eng.makeHouse(hq, city: eng.defaultSafehouseCity(hq))
+        eng.state.safehouses = [first]
+        eng.state.agent.houseID = first.id
+        if spectator { eng.state.spectator = true }
+        eng.setupRivals(count: spectator ? 4 : cfg.business.rivals.count[difficultyID] ?? 3)
+        eng.setupMarket()
+        eng.refreshRecruits()
         let name = world.country(hq)?.name ?? hq
         eng.news("你在\(name)成立了贸易公司。先开一条航线，把货卖出去。", .info)
         return eng
@@ -84,13 +90,13 @@ struct GameEngine {
         var sum = 0.0
         for (i, c) in state.countries.enumerated() where c.penetration > 0 {
             let id = world.countries[i].id
-            sum += c.penetration * state.econ[i].gdp / 1e12 * balance.passivePerTrillion * countryDemand(id) * taxMult(i)
+            sum += c.penetration * state.econ[i].gdp / 1e12 * balance.passivePerTrillion * countryDemand(id) * taxMult(i) * competitionFactor(id)
         }
         return sum * globalDemand * (1 + effect("passive") + state.passiveAdjust)
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -118,6 +124,13 @@ struct GameEngine {
     func tripCost(_ mode: TransportMode, lengthKm: Double) -> Double {
         let v = cfg.vehicle(mode)
         return (v.tripCost + v.tripCostPer1000Km * lengthKm / 1000) * max(0.3, 1 + effect("tripCost"))
+    }
+
+    /// 码头仓位、车队站让运费变便宜
+    func tripFactor(_ mode: TransportMode, _ o: String, _ d: String) -> Double {
+        let key = mode == .sea ? "seaTrip" : mode == .land ? "landTrip" : ""
+        guard !key.isEmpty else { return 1 }
+        return max(0.5, 1 + facilityEffect(o, key) * 0.5 + facilityEffect(d, key) * 0.5)
     }
 
     /// 两国之间的实际关税（%），考虑贸易战和自贸协定
@@ -236,13 +249,15 @@ struct GameEngine {
         let cap = capacity(mode)
         let gross = cap * good.value * demandFactor(dest, good: good)
         let rate = min(0.9, tariff(from: origin, to: dest) * good.tariffMult / 100)
-        let trip = tripCost(mode, lengthKm: lengthKm)
+        let trip = tripCost(mode, lengthKm: lengthKm) * tripFactor(mode, origin, dest)
         let days = 2 * lengthKm / max(1, speed(mode))
         var revenue: Double
         var seizure = 0.0
         if smuggling {
             revenue = gross * 0.95
             seizure = mode == .land ? landSeizure(dest: dest, transit: via, good: good) : seizureChance(dest: dest, good: good)
+            if mode == .sea { seizure *= max(0.5, 1 + facilityEffect(dest, "seaSeizure")) }
+            if mode == .land { seizure *= max(0.5, 1 + facilityEffect(dest, "landSeizure")) }
         } else {
             var cost = gross * rate * max(0.2, 1 + effect("legalTariff"))
             if good.isControlled { cost += gross * balance.licenseCost * max(0.2, 1 + effect("license")) }
@@ -252,6 +267,8 @@ struct GameEngine {
             revenue = (gross - cost) * (1 + effect("legalMargin"))
             if let i = idx(dest) { revenue *= taxMult(i) }
         }
+        // 对手抢市场、城里的货仓
+        revenue *= competitionFactor(dest) * (1 + facilityEffect(dest, "revenue"))
         let expected = revenue * (1 - seizure) - trip
         return Estimate(gross: gross, revenue: revenue, tripCost: trip, seizure: seizure, expected: expected,
                         roundTripDays: days, perDay: expected / max(0.5, days), tariffRate: rate)
@@ -385,10 +402,10 @@ struct GameEngine {
 
     /// 推进 dt 天（可以是小数）
     mutating func advance(_ dt: Double) {
-        guard !state.outcome.isOver, state.pending == nil, dt > 0 else { return }
+        guard !state.outcome.isOver, !state.blocked, dt > 0 else { return }
         let target = state.day + dt
         // 按天切片，保证每天结算一次
-        while state.day < target && !state.outcome.isOver && state.pending == nil {
+        while state.day < target && !state.outcome.isOver && !state.blocked {
             let nextDay = Double(state.lastSettledDay + 1)
             let stepEnd = min(target, nextDay)
             moveVehicles(stepEnd - state.day)
@@ -438,7 +455,7 @@ struct GameEngine {
                     deliver(i)
                 } else {
                     state.routes[i].outbound = true
-                    let c = tripCost(r.mode, lengthKm: r.lengthKm)
+                    let c = tripCost(r.mode, lengthKm: r.lengthKm) * tripFactor(r.mode, r.origin, r.dest)
                     state.cash -= c
                     state.routes[i].profit -= c
                 }
@@ -455,7 +472,8 @@ struct GameEngine {
         var seizer: String? = nil
         if r.smuggling {
             if r.mode == .land {
-                for (c, p) in landSeizureSteps(dest: r.dest, transit: r.transit ?? [], good: g) where state.rng.chance(p) { seizer = c; break }
+                let cut = max(0.5, 1 + facilityEffect(r.dest, "landSeizure"))
+                for (c, p) in landSeizureSteps(dest: r.dest, transit: r.transit ?? [], good: g) where state.rng.chance(p * cut) { seizer = c; break }
             } else if state.rng.chance(est.seizure) {
                 seizer = r.dest
             }
@@ -483,7 +501,7 @@ struct GameEngine {
             state.countries[di].revenue += rev
             state.routes[ri].lastResult = "送达，收入 \(Money.format(rev))"
             if r.smuggling {
-                state.countries[di].alert += 3.2 * g.risk * world.countries[di].customs * alertMult
+                state.countries[di].alert += 3.2 * g.risk * world.countries[di].customs * alertMult * max(0.5, 1 + facilityEffect(r.dest, "alert"))
             } else if g.isControlled {
                 state.countries[di].alert += 0.4 * alertMult
             }
@@ -587,10 +605,12 @@ struct GameEngine {
         let decay = balance.alertDecay * (1 + effect("alertDecay"))
         let pressure = pressureScale
         var enforcementGain = 0.0
+        var crackdowns: [String] = []
         for i in 0..<n {
             var c = state.countries[i]
             let customs = world.countries[i].customs
-            c.alert += (balance.smuggleAlert ?? 0.4) * c.penetration * c.smuggleShare * customs * alertMult * pressure
+            let front = max(0.5, 1 + facilityEffect(world.countries[i].id, "alert"))
+            c.alert += (balance.smuggleAlert ?? 0.4) * c.penetration * c.smuggleShare * customs * alertMult * pressure * front
             c.alert += (balance.legalAlert ?? 0) * c.penetration * customs * alertMult * pressure
             c.alert = min(100, max(0, c.alert - decay))
             let level = c.alert >= 100 ? 4 : c.alert >= 80 ? 3 : c.alert >= 60 ? 2 : c.alert >= 40 ? 1 : 0
@@ -602,6 +622,7 @@ struct GameEngine {
                 default: break
                 }
             }
+            if level >= 2 && level > c.alertLevel { crackdowns.append(world.countries[i].id) }
             c.alertLevel = level
             if c.alert >= 100 && !c.joinedEnforcement {
                 c.joinedEnforcement = true
@@ -614,8 +635,17 @@ struct GameEngine {
             state.countries[i] = c
         }
 
+        for c in crackdowns { crackdownShock(c) }
+
         // 各地警察、海关、税务、情报
         oversightDaily()
+
+        // 1.5：城市设施、代理人、股市、对手集团
+        facilitiesDaily()
+        operativesDaily()
+        marketDaily()
+        rivalsDaily()
+        if state.outcome.isOver { return }
 
         // 全球联合执法
         state.enforcement += enforcementGain * balance.enforcementGain * difficulty.enforcementScale * pressure
@@ -642,10 +672,10 @@ struct GameEngine {
         }
 
         // 新事件
-        if state.pending == nil && day > 15 && state.rng.chance(balance.eventChancePerDay * difficulty.eventScale) {
+        if !state.blocked && day > 15 && state.rng.chance(balance.eventChancePerDay * difficulty.eventScale) {
             triggerRandomEvent()
         }
-        if state.pending == nil && day > (balance.governmentMinDay ?? 40) {
+        if !state.blocked && day > (balance.governmentMinDay ?? 40) {
             maybeTriggerGovernment()
         }
 
@@ -672,6 +702,10 @@ struct GameEngine {
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
         else if !state.isEndless && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
+        else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth && rivalShare($0) >= difficulty.targetCountries }) {
+            state.winnerName = r.name
+            finish(.rivalWon)
+        }
 
         if state.news.count > 80 { state.news.removeFirst(state.news.count - 80) }
     }
@@ -909,6 +943,21 @@ struct GameEngine {
     }
 
     // MARK: 新闻
+
+    /// 1.4 及更早的存档：给安全屋补上城市，开市，放进对手集团
+    mutating func upgradeToV4() {
+        for i in state.safehouses.indices where state.safehouses[i].city == nil {
+            let h = state.safehouses[i]
+            let made = makeHouse(h.country, city: defaultSafehouseCity(h.country))
+            state.safehouses[i].city = made.city
+            state.safehouses[i].point = made.point
+            state.safehouses[i].label = made.label
+        }
+        if state.agent.houseID == nil { state.agent.houseID = state.safehouses.first { $0.country == state.agent.location }?.id }
+        if state.rivals == nil { setupRivals(count: cfg.business.rivals.count[state.difficultyID] ?? 3) }
+        if state.market == nil { setupMarket() }
+        if state.recruits == nil { refreshRecruits() }
+    }
 
     mutating func news(_ text: String, _ tone: NewsItem.Tone, concept: String? = nil) {
         state.news.append(NewsItem(id: state.nextID, day: state.dayInt, text: text, tone: tone, concept: concept))

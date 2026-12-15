@@ -10,6 +10,10 @@ struct Safehouse: Codable, Hashable, Identifiable {
     var country: String
     var builtDay: Int
     var stash: Double = 0             // 藏在这里的资金（百万美元）
+    // 1.5：每座城市可以有好几间
+    var city: String? = nil           // 城市名
+    var point: GeoPoint? = nil        // 在地图上的位置
+    var label: String? = nil          // 「上海 2 号」这样的叫法
 }
 
 struct AgentState: Codable, Hashable {
@@ -28,6 +32,10 @@ struct AgentState: Codable, Hashable {
     var heroActs = 0
     var fakeDeaths = 0
     var escapes = 0
+    // 1.5
+    var houseID: Int? = nil           // 灯塔现在躲在哪一间安全屋
+    var chases: Int? = nil            // 被街头追击过几次
+    var lastChaseDay: Int? = nil
 }
 
 extension GameEngine {
@@ -53,11 +61,52 @@ extension GameEngine {
         return state.dayInt >= until
     }
 
-    func safehouse(in country: String) -> Safehouse? { state.safehouses.first { $0.country == country } }
+    func safehouse(in country: String) -> Safehouse? {
+        if country == state.agent.location, let h = currentHouse { return h }
+        return state.safehouses.first { $0.country == country }
+    }
+    func houses(in country: String) -> [Safehouse] { state.safehouses.filter { $0.country == country } }
+    func houses(inCity city: String, country: String) -> [Safehouse] {
+        state.safehouses.filter { $0.country == country && $0.city == city }
+    }
     var stashTotal: Double { state.safehouses.reduce(0) { $0 + $1.stash } }
-    var atSafehouse: Bool { safehouse(in: state.agent.location) != nil }
+    /// 灯塔现在躲着的那一间
+    var currentHouse: Safehouse? {
+        let loc = state.agent.location
+        if let id = state.agent.houseID, let h = state.safehouses.first(where: { $0.id == id && $0.country == loc }) { return h }
+        return state.safehouses.first { $0.country == loc }
+    }
+    var atSafehouse: Bool { currentHouse != nil }
 
-    var agentPoint: GeoPoint { def(state.agent.location)?.labelPoint ?? GeoPoint(lat: 0, lon: 0) }
+    func housePoint(_ h: Safehouse) -> GeoPoint { h.point ?? def(h.country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0) }
+    func houseName(_ h: Safehouse) -> String { h.label ?? (h.city.map { "\($0)" } ?? name(h.country)) }
+
+    var agentPoint: GeoPoint {
+        if let h = currentHouse { return housePoint(h) }
+        return def(state.agent.location)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
+    }
+
+    /// 可以安顿安全屋的城市（按人口排），带上已经有几间
+    func safehouseCities(_ country: String) -> [(name: String, point: GeoPoint, count: Int, capital: Bool)] {
+        var out: [(name: String, point: GeoPoint, count: Int, capital: Bool)] = []
+        for c in PlacesData.shared.topCities(country, limit: 6) {
+            out.append((c.name, c.point, houses(inCity: c.name, country: country).count, c.capital))
+        }
+        if out.isEmpty, let d = def(country) {
+            let n = d.name + "市区"
+            out.append((n, d.labelPoint, houses(inCity: n, country: country).count, true))
+        }
+        return out
+    }
+
+    /// 没指定城市时，默认挑一座还有空位的大城市
+    func defaultSafehouseCity(_ country: String) -> String? {
+        let cap = cfg.business.chase.perCity
+        let cities = safehouseCities(country)
+        // 先挑还没有安全屋的城市，分散开更安全
+        if let c = cities.first(where: { $0.count == 0 }) { return c.name }
+        return cities.first { $0.count < cap }?.name
+    }
 
     /// 灯塔离包围圈边缘还有多少公里（没有包围圈时为 nil）
     var huntMarginKm: Double? {
@@ -72,7 +121,11 @@ extension GameEngine {
         guard lv.shrinkKmPerDay > 0 else { return 0 }
         var s = lv.shrinkKmPerDay * difficulty.enforcementScale
         s *= max(0.5, 1 - cfg.hunt.allySlowdown * Double(state.agent.allies.count))
-        if atSafehouse { s *= 0.75 }
+        if let h = currentHouse {
+            // 同一座城市安全屋越多，越好藏
+            let m = Double(houses(inCity: h.city ?? "", country: h.country).count)
+            s *= max(0.6, 0.75 - 0.05 * max(0, m - 1))
+        }
         s *= policeHuntMult
         return s
     }
@@ -87,9 +140,12 @@ extension GameEngine {
         cfg.safehouse.baseCost * (1 + cfg.safehouse.costGrowth * Double(max(0, state.safehouses.count - 1)))
     }
 
-    /// 能不能在某国开安全屋；不能就返回原因
-    func canBuildSafehouse(_ country: String) -> String? {
-        if safehouse(in: country) != nil { return "这里已经有安全屋了" }
+    /// 能不能在某国（某座城市）开安全屋；不能就返回原因
+    func canBuildSafehouse(_ country: String, city: String? = nil) -> String? {
+        let ch = cfg.business.chase
+        if houses(in: country).count >= ch.perCountry { return "这个国家已经有 \(ch.perCountry) 间安全屋了" }
+        guard let c = city ?? defaultSafehouseCity(country) else { return "这里的城市都放满了" }
+        if houses(inCity: c, country: country).count >= ch.perCity { return "\(c)已经有 \(ch.perCity) 间安全屋了" }
         if state.safehouses.count >= cfg.safehouse.maxCount { return "安全屋数量已经到上限" }
         let p = cstate(country)?.penetration ?? 0
         if country != state.hq && p < cfg.safehouse.minPenetration {
@@ -106,7 +162,24 @@ extension GameEngine {
 
     func canMove(to country: String) -> String? {
         if country == state.agent.location { return "灯塔已经在这里" }
-        guard safehouse(in: country) != nil else { return "只能转移到自己的安全屋" }
+        guard let h = state.safehouses.first(where: { $0.country == country }) else { return "只能转移到自己的安全屋" }
+        return canMove(toHouse: h.id)
+    }
+
+    /// 同一个国家里换一间安全屋：便宜、冷却短，也不惊动全球执法
+    var localMoveCost: Double { cfg.safehouse.moveCost * cfg.business.chase.sameCountryMoveShare }
+    var localCooldownLeft: Int {
+        max(0, Int((state.agent.lastMoveDay + cfg.business.chase.sameCountryCooldown - state.day).rounded(.up)))
+    }
+
+    func canMove(toHouse id: Int) -> String? {
+        guard let h = state.safehouses.first(where: { $0.id == id }) else { return "这间安全屋已经没了" }
+        if h.id == currentHouse?.id { return "灯塔就在这里" }
+        if h.country == state.agent.location {
+            if localCooldownLeft > 0 { return "还要等 \(localCooldownLeft) 天才能再换地方" }
+            if state.cash < localMoveCost { return "资金不够" }
+            return nil
+        }
         if isTravelBanned { return "\(name(state.agent.location))限制灯塔出境，暂时走不了" }
         if moveCooldownLeft > 0 { return "还要等 \(moveCooldownLeft) 天才能再次转移" }
         if state.cash < cfg.safehouse.moveCost { return "资金不够" }
@@ -152,32 +225,71 @@ extension GameEngine {
     func agentSeizureFactor(_ i: Int) -> Double {
         let id = world.countries[i].id
         var f = 1.0
-        if safehouse(in: id) != nil {
-            f *= 1 - cfg.safehouse.seizureCut
+        let n = Double(houses(in: id).count)
+        if n > 0 {
+            f *= 1 - min(0.35, cfg.safehouse.seizureCut * (1 + 0.3 * (n - 1)))
         } else if world.countries[i].neighbors.contains(where: { safehouse(in: $0) != nil }) {
             f *= 1 - cfg.safehouse.neighborCut
         }
         if isAlly(id) { f *= 0.85 }
+        f *= operativeSeizureFactor(id)
         f *= 1 - cfg.hero.seizureCutAt100 * state.agent.reputation / 100
         return max(0.2, f)
     }
 
     // MARK: 操作
 
-    mutating func buildSafehouse(_ country: String) -> Bool {
-        guard canBuildSafehouse(country) == nil else { return false }
+    @discardableResult
+    mutating func buildSafehouse(_ country: String, city: String? = nil) -> Bool {
+        guard canBuildSafehouse(country, city: city) == nil,
+              let c = city ?? defaultSafehouseCity(country) else { return false }
         state.cash -= safehouseCost
-        state.safehouses.append(Safehouse(id: state.nextID, country: country, builtDay: state.dayInt))
-        state.nextID += 1
-        news("灯塔在\(name(country))安顿了一处新的安全屋", .good)
+        state.safehouses.append(makeHouse(country, city: c))
+        news("灯塔在\(name(country))\(c)安顿了一处新的安全屋", .good)
         return true
     }
 
+    /// 在城市里挑一个不重样的位置（同城几间分散在不同街区）
+    mutating func makeHouse(_ country: String, city: String?) -> Safehouse {
+        let cities = safehouseCities(country)
+        let c = cities.first { $0.name == city } ?? cities.first
+        let base = c?.point ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
+        let k = houses(inCity: c?.name ?? "", country: country).count
+        var p = base
+        if k > 0 {
+            let ang = Double(k) * 2.4 + state.rng.double()
+            let km = 3 + state.rng.double() * 5
+            p = GeoPoint(lat: base.lat + km / 111 * sin(ang), lon: base.lon + km / (111 * max(0.2, cos(base.lat * .pi / 180))) * cos(ang))
+        }
+        let label = c.map { "\($0.name) \(k + 1) 号" } ?? name(country)
+        let h = Safehouse(id: state.nextID, country: country, builtDay: state.dayInt, city: c?.name, point: p, label: label)
+        state.nextID += 1
+        return h
+    }
+
     mutating func moveAgent(to country: String) -> Bool {
-        guard canMove(to: country) == nil else { return false }
+        guard let h = state.safehouses.first(where: { $0.country == country }) else { return false }
+        return moveAgent(toHouse: h.id)
+    }
+
+    @discardableResult
+    mutating func moveAgent(toHouse id: Int) -> Bool {
+        guard canMove(toHouse: id) == nil, let h = state.safehouses.first(where: { $0.id == id }) else { return false }
+        let country = h.country
+        if country == state.agent.location {
+            state.cash -= localMoveCost
+            state.agent.houseID = h.id
+            state.agent.lastMoveDay = state.day - cfg.safehouse.moveCooldownDays + cfg.business.chase.sameCountryCooldown
+            if state.agent.huntLevel >= 2 {
+                state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 150)
+            }
+            news("灯塔换到了\(houseName(h))", .info)
+            return true
+        }
         let from = state.agent.location
         state.cash -= cfg.safehouse.moveCost
         state.agent.location = country
+        state.agent.houseID = h.id
         state.agent.lastMoveDay = state.day
         state.enforcement = min(100, state.enforcement + cfg.safehouse.moveEnforcement * difficulty.enforcementScale)
         if state.agent.huntLevel >= 2, let c = state.agent.huntCenter {
@@ -212,7 +324,12 @@ extension GameEngine {
     }
 
     mutating func stash(_ country: String, amount: Double) {
-        guard let i = state.safehouses.firstIndex(where: { $0.country == country }) else { return }
+        guard let h = safehouse(in: country) else { return }
+        stash(house: h.id, amount: amount)
+    }
+
+    mutating func stash(house id: Int, amount: Double) {
+        guard let i = state.safehouses.firstIndex(where: { $0.id == id }) else { return }
         let a = amount > 0 ? min(amount, max(0, state.cash)) : max(amount, -state.safehouses[i].stash)
         state.safehouses[i].stash += a
         state.cash -= a
@@ -284,11 +401,13 @@ extension GameEngine {
         let dest = state.safehouses.max { (cstate($0.country)?.alert ?? 0) > (cstate($1.country)?.alert ?? 0) }?.country
         if let dest {
             state.agent.location = dest
+            state.agent.houseID = state.safehouses.first { $0.country == dest }?.id
         } else {
             let hq = state.hq
             state.agent.location = hq
-            state.safehouses.append(Safehouse(id: state.nextID, country: hq, builtDay: state.dayInt))
-            state.nextID += 1
+            let h = makeHouse(hq, city: defaultSafehouseCity(hq))
+            state.safehouses.append(h)
+            state.agent.houseID = h.id
         }
         let fresh = cfg.identities.map(\.id).filter { $0 != state.agent.identity && identityAvailable($0) }
         if let old = state.agent.identity { state.agent.burned[old] = state.dayInt + Int(cfg.identityRules.burnDays) }
@@ -330,17 +449,8 @@ extension GameEngine {
             if state.rng.chance((c.alert - 60) / 100 * 0.01 * difficulty.enforcementScale) { raided.append(h) }
         }
         for h in raided where state.safehouses.count > 1 {
-            state.safehouses.removeAll { $0.id == h.id }
-            let lostStash = h.stash > 0 ? "，藏在里面的 \(Money.format(h.stash)) 也没了" : ""
-            news("\(name(h.country))警方突袭了灯塔的一处安全屋\(lostStash)", .bad)
-            if state.agent.location == h.country {
-                // 灯塔及时撤到另一处安全屋
-                if let next = state.safehouses.first?.country {
-                    state.agent.location = next
-                    news("灯塔在突袭前几分钟撤离，躲进了\(name(next))", .warn)
-                }
-                addExposure(25)
-            }
+            raidHouse(h, by: "警方")
+            if state.chase != nil { return }
         }
 
         // 资金为负时，自动动用藏起来的钱
@@ -412,12 +522,33 @@ extension GameEngine {
                 state.agent.huntRadius = cfg.hunt.startRadiusKm
                 news("包围圈收拢的那一刻，灯塔又一次凭空消失了", .info)
             } else if margin <= 0 || state.agent.huntRadius <= 60 {
-                news("包围圈在\(name(state.agent.location))收拢，灯塔被捕了", .bad)
-                finish(.lostCaptured)
+                // 包围圈收拢：最后一搏，街头追击
+                news("包围圈在\(name(state.agent.location))收拢，警笛从四面八方响起", .bad)
+                startChase(reason: .ring)
                 return
             }
             if let left = daysUntilCaptured, left == 15 {
                 news("包围圈越来越小，大约 15 天后就会收拢。转移、换身份或者假死都能争取时间", .bad)
+            }
+        }
+    }
+
+    /// 一间安全屋被突袭。灯塔正好在里面的话，进入街头追击
+    mutating func raidHouse(_ h: Safehouse, by who: String) {
+        let wasHere = currentHouse?.id == h.id
+        state.safehouses.removeAll { $0.id == h.id }
+        let lostStash = h.stash > 0 ? "，藏在里面的 \(Money.format(h.stash)) 也没了" : ""
+        news("\(name(h.country))\(who)突袭了灯塔在\(houseName(h))的安全屋\(lostStash)", .bad)
+        if wasHere {
+            state.agent.houseID = nil
+            if state.invincible == true || state.chase != nil {
+                if let next = state.safehouses.first {
+                    state.agent.location = next.country
+                    state.agent.houseID = next.id
+                }
+                addExposure(20)
+            } else {
+                startChase(reason: .raid, from: housePoint(h))
             }
         }
     }

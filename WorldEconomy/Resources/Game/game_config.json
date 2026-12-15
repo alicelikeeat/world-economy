@@ -837,13 +837,13 @@
  },
  "safehouse": {
   "baseCost": 8,
-  "costGrowth": 0.35,
+  "costGrowth": 0.22,
   "upkeepPerDay": 0.05,
   "alertPerDay": 0.04,
   "minPenetration": 0.08,
   "seizureCut": 0.18,
   "neighborCut": 0.08,
-  "maxCount": 12,
+  "maxCount": 30,
   "moveCost": 3,
   "moveCooldownDays": 20,
   "moveEnforcement": 0.6
@@ -1831,5 +1831,291 @@
     }
    ]
   }
- ]
+ ],
+ "business": {
+  "chase": {
+   "seconds": 12,
+   "exits": [
+    {
+     "id": "metro",
+     "name": "地铁站",
+     "symbol": "tram.fill",
+     "risk": 0.25,
+     "text": "钻进地铁人潮，换几次线甩掉跟踪。还留在这个国家。"
+    },
+    {
+     "id": "safehouse",
+     "name": "另一间安全屋",
+     "symbol": "house.fill",
+     "risk": 0.2,
+     "text": "穿过小巷躲进同城或同国的另一间安全屋。"
+    },
+    {
+     "id": "port",
+     "name": "港口",
+     "symbol": "ferry.fill",
+     "risk": 0.32,
+     "text": "混上一艘货船出海，去别的国家。"
+    },
+    {
+     "id": "airport",
+     "name": "机场",
+     "symbol": "airplane.departure",
+     "risk": 0.4,
+     "text": "用备用护照登机，飞得最远，也最容易被认出来。"
+    },
+    {
+     "id": "highway",
+     "name": "高速出口",
+     "symbol": "road.lanes",
+     "risk": 0.3,
+     "text": "上高速开往边境，换个国家躲起来。"
+    }
+   ],
+   "perPolice": 0.04,
+   "perHunt": 0.05,
+   "exposureMax": 0.12,
+   "allyCut": 0.03,
+   "reputationCutAt100": 0.1,
+   "repeatPenalty": 0.06,
+   "repeatPenaltyMax": 0.2,
+   "blockBase": 0.35,
+   "blockPerPolice": 0.08,
+   "blockMax": 0.8,
+   "detourRisk": 0.1,
+   "detourBlock": 0.12,
+   "blockedRisk": 0.4,
+   "hideRisk": 0.75,
+   "raidCashLoss": 0.1,
+   "escapeRadiusKm": 1600,
+   "perCity": 3,
+   "perCountry": 6,
+   "sameCountryMoveShare": 0.4,
+   "sameCountryCooldown": 5
+  },
+  "operatives": {
+   "maxCount": 8,
+   "recruitCount": 3,
+   "refreshDays": 30,
+   "hireBase": 4,
+   "hireSkill": 10,
+   "salaryBase": 0.03,
+   "salarySkill": 0.07,
+   "loyaltyDecay": 0.04,
+   "loyaltyPerHunt": 0.05,
+   "betrayBelow": 30,
+   "raiseCost": 30,
+   "codenames": [
+    "夜莺",
+    "灰狼",
+    "渡鸦",
+    "白鹭",
+    "海鹰",
+    "狐狸",
+    "山猫",
+    "乌鸦",
+    "猎豹",
+    "蜂鸟",
+    "蝮蛇",
+    "信鸽",
+    "雪豹",
+    "黑猫",
+    "老鹰",
+    "游隼",
+    "獾",
+    "水獭",
+    "刺猬",
+    "麋鹿"
+   ],
+   "specialties": [
+    {
+     "id": "lawyer",
+     "name": "律师",
+     "symbol": "building.columns.fill",
+     "text": "待命时，所在国的警觉每天多降一点"
+    },
+    {
+     "id": "hacker",
+     "name": "黑客",
+     "symbol": "cpu.fill",
+     "text": "待命时，灯塔的身份暴露度慢慢下降"
+    },
+    {
+     "id": "customs",
+     "name": "海关内线",
+     "symbol": "shippingbox.and.arrow.backward.fill",
+     "text": "待命时，所在国查扣率降低 20%"
+    },
+    {
+     "id": "finance",
+     "name": "金融操盘手",
+     "symbol": "chart.line.uptrend.xyaxis",
+     "text": "待命时，股市洗钱损耗更低"
+    }
+   ],
+   "missions": [
+    {
+     "id": "branch",
+     "name": "开分店",
+     "symbol": "storefront.fill",
+     "text": "在当地铺开门路，渗透率上升",
+     "days": 20,
+     "cost": 6,
+     "specialty": "lawyer",
+     "baseChance": 0.62
+    },
+    {
+     "id": "launder",
+     "name": "洗钱",
+     "symbol": "arrow.triangle.2.circlepath",
+     "text": "把一笔钱洗干净，全球执法压力下降",
+     "days": 15,
+     "cost": 3,
+     "specialty": "finance",
+     "baseChance": 0.6
+    },
+    {
+     "id": "intel",
+     "name": "打探",
+     "symbol": "eye.fill",
+     "text": "摸清当地警方和对手的底，警觉和监管下降",
+     "days": 10,
+     "cost": 2,
+     "specialty": "hacker",
+     "baseChance": 0.68
+    },
+    {
+     "id": "sabotage",
+     "name": "截胡对手",
+     "symbol": "bolt.horizontal.fill",
+     "text": "买通码头和海关，抢走对手在当地的生意",
+     "days": 18,
+     "cost": 5,
+     "specialty": "customs",
+     "baseChance": 0.55
+    }
+   ]
+  },
+  "market": {
+   "listCount": 16,
+   "fee": 0.005,
+   "shortFeePerDay": 0.0004,
+   "launderFee": 0.08,
+   "launderFinanceFee": 0.04,
+   "launderCut": 0.06,
+   "launderMaxCut": 5,
+   "launderCooldown": 20,
+   "crackdownDrop": 0.03,
+   "smugglingDrag": 0.002,
+   "historyDays": 90
+  },
+  "rivals": {
+   "count": {
+    "easy": 2,
+    "normal": 3,
+    "hard": 4
+   },
+   "groups": [
+    {
+     "name": "黑潮集团",
+     "short": "黑潮",
+     "personality": "aggressive"
+    },
+    {
+     "name": "北辰贸易",
+     "short": "北辰",
+     "personality": "cautious"
+    },
+    {
+     "name": "赤狐商会",
+     "short": "赤狐",
+     "personality": "aggressive"
+    },
+    {
+     "name": "银鲸航运",
+     "short": "银鲸",
+     "personality": "expansion"
+    },
+    {
+     "name": "青蛇联合",
+     "short": "青蛇",
+     "personality": "expansion"
+    },
+    {
+     "name": "铁锚资本",
+     "short": "铁锚",
+     "personality": "cautious"
+    }
+   ],
+   "startCash": 30,
+   "startPresence": 0.3,
+   "incomePerTrillion": 0.55,
+   "costPerCountry": 0.035,
+   "expandChance": 0.04,
+   "actionChance": 0.012,
+   "competition": 0.35,
+   "priceWarDays": 25,
+   "priceWarCut": 0.3,
+   "reportAlert": 14,
+   "reportEnforcement": 1.5,
+   "heatPerPresence": 0.02,
+   "heatDecay": 0.25,
+   "counterCost": 5,
+   "reportInfluence": 2,
+   "allyShare": 0.15,
+   "allyDays": 180,
+   "acquirePremium": 1.25,
+   "acquireKeep": 0.6
+  },
+  "facilities": [
+   {
+    "id": "warehouse",
+    "name": "货仓",
+    "symbol": "shippingbox.fill",
+    "cost": 6,
+    "upkeep": 0.03,
+    "text": "货先囤在本地，卖得上价。送到这个国家的货收入多 8%。",
+    "effects": {
+     "revenue": 0.08
+    }
+   },
+   {
+    "id": "front",
+    "name": "掩护公司",
+    "symbol": "building.2.fill",
+    "cost": 8,
+    "upkeep": 0.04,
+    "text": "一家看起来正经的贸易公司。这个国家的警觉涨得慢 15%，每天还有一点合法收入。",
+    "effects": {
+     "alert": -0.15,
+     "passive": 0.04
+    }
+   },
+   {
+    "id": "dock",
+    "name": "码头仓位",
+    "symbol": "ferry.fill",
+    "cost": 7,
+    "upkeep": 0.03,
+    "needsPort": true,
+    "text": "自己人管的泊位。进出这个国家的海运运费少 20%，查扣率低 8%。",
+    "effects": {
+     "seaTrip": -0.2,
+     "seaSeizure": -0.08
+    }
+   },
+   {
+    "id": "depot",
+    "name": "车队站",
+    "symbol": "truck.box.fill",
+    "cost": 5,
+    "upkeep": 0.025,
+    "text": "司机、车和备用车牌。进出这个国家的陆运运费少 20%，过境被扣的概率低 8%。",
+    "effects": {
+     "landTrip": -0.2,
+     "landSeizure": -0.08
+    }
+   }
+  ]
+ }
 }

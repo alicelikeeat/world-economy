@@ -178,7 +178,10 @@ extension GameEngine {
         case "safehouseLost":
             if state.safehouses.count > 1, let h = safehouse(in: here) {
                 state.safehouses.removeAll { $0.id == h.id }
-                if state.agent.location == here, let to = state.safehouses.first?.country { state.agent.location = to }
+                if state.agent.location == here, let to = state.safehouses.first {
+                    state.agent.location = to.country
+                    state.agent.houseID = to.id
+                }
                 news("灯塔放弃了\(place)的安全屋", .warn)
             }
         case "agentFlee":
@@ -216,8 +219,10 @@ extension GameEngine {
     /// 紧急撤离：不管冷却，躲到最安全的另一处安全屋
     mutating func agentFlee(from here: String) {
         let others = state.safehouses.filter { $0.country != here }
-        guard let to = others.min(by: { (cstate($0.country)?.alert ?? 0) < (cstate($1.country)?.alert ?? 0) })?.country else { return }
+        guard let toH = others.min(by: { (cstate($0.country)?.alert ?? 0) < (cstate($1.country)?.alert ?? 0) }) else { return }
+        let to = toH.country
         state.agent.location = to
+        state.agent.houseID = toH.id
         state.agent.lastMoveDay = state.day
         if state.agent.huntLevel >= 2 {
             state.agent.huntCenter = agentPoint

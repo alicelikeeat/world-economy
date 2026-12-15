@@ -197,14 +197,8 @@ extension GameEngine {
             let p = oversightLevel(i, .police)
             if p >= 3 && state.rng.chance(Double(p - 2) * 0.0015 * difficulty.enforcementScale) { raided.append(h) }
         }
-        for h in raided where state.safehouses.count > 1 {
-            state.safehouses.removeAll { $0.id == h.id }
-            news("\(name(h.country))警方顺着线索找到了灯塔的一处安全屋", .bad)
-            if state.agent.location == h.country, let next = state.safehouses.first?.country {
-                state.agent.location = next
-                addExposure(20)
-                news("灯塔从后门离开，转移到了\(name(next))", .warn)
-            }
+        for h in raided where state.safehouses.count > 1 && state.chase == nil {
+            raidHouse(h, by: "警方顺着线索")
         }
     }
 
