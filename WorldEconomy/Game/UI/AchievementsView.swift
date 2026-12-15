@@ -188,7 +188,7 @@ struct AchievementsSheet: View {
                 Text(secret ? "隐藏成就。达成之后才知道是什么。" : a.text).font(.caption).glassText(.white.opacity(got ? 0.8 : 0.55))
                     .fixedSize(horizontal: false, vertical: true)
                 if let rec {
-                    Text("\(rec.date.formatted(date: .abbreviated, time: .omitted)) · 总部\(world.country(rec.hq)?.name ?? rec.hq) · 第 \(rec.day) 天 · \(cfg.difficulty(rec.difficulty).name)")
+                    Text("\(rec.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))) · 总部\(world.country(rec.hq)?.name ?? rec.hq) · 第 \(rec.day) 天 · \(cfg.difficulty(rec.difficulty).name)")
                         .font(.caption2).monospacedDigit().glassText(MedalStyle.color(a.tier).opacity(0.9))
                 }
                 if let r = a.reward, !secret { Text(rewardText(r)).font(.caption2.weight(.semibold)).glassText(GameColor.purple) }

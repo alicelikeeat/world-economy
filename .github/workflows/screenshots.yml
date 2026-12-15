@@ -104,7 +104,7 @@ jobs:
               size=$(stat -f%z "$f")
               running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c worldeconomy || true)
               echo "$s try $t: $size bytes, running=$running"
-              [ "$size" -gt 300000 ] && break
+              [ "$size" -gt 300000 ] && { sleep 3; xcrun simctl io "$UDID" screenshot "$f"; break; }
             done
             i=$((i+1))
           done

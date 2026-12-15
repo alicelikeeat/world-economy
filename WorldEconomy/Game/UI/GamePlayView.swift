@@ -565,7 +565,7 @@ struct CountryPanel: View {
             if let p = x.powers[id], p.endsDay > day {
                 smallAction("受保护 \(p.endsDay - day) 天", "person.3.fill", tint: GameColor.purple, reason: "\(p.name)正在照应你") {}
             } else {
-                smallAction("地方势力 \(Money.format(engine.powerCost(id)))", "person.3.fill", tint: GameColor.purple, reason: engine.canHirePower(id)) { confirm = "power" }
+                smallAction("势力 \(Money.format(engine.powerCost(id)))", "person.3.fill", tint: GameColor.purple, reason: engine.canHirePower(id)) { confirm = "power" }
             }
             if let d = x.deals[id], d.endsDay > day {
                 smallAction("合作中 \(d.endsDay - day) 天", "building.columns.fill", tint: GameColor.sky, reason: "和\(d.name)的合作还在进行") {}
