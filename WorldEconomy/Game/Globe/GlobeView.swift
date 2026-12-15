@@ -380,10 +380,17 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         }
 
         // 安全屋、灯塔的位置和追捕包围圈
-        for h in e.state.safehouses {
-            guard let d = e.world.country(h.country), h.country != e.state.agent.location else { continue }
+        // 同一国家的几间安全屋在地球上太近，按国家只画一个
+        var seen = Set<String>()
+        for h in e.state.safehouses where h.country != e.state.agent.location && seen.insert(h.country).inserted {
+            guard let d = e.world.country(h.country) else { continue }
             let p = GeoPoint(lat: d.labelPoint.lat - 1.2, lon: d.labelPoint.lon + 1.2)
             markersNode.addChildNode(RouteBuilder.marker(symbol: "house.fill", color: GamePalette.purple, at: p, size: 0.03))
+        }
+        for r in e.rivalsAlive {
+            guard let d = e.world.country(r.hq) else { continue }
+            let p = GeoPoint(lat: d.labelPoint.lat + 1.4, lon: d.labelPoint.lon - 1.4)
+            markersNode.addChildNode(RouteBuilder.marker(symbol: "flag.2.crossed.fill", color: GamePalette.coral, at: p, size: 0.028))
         }
         if let d = e.world.country(e.state.agent.location) {
             let p = GeoPoint(lat: d.labelPoint.lat - 1.2, lon: d.labelPoint.lon + 1.2)

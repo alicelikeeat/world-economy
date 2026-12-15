@@ -594,7 +594,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         // 总部、安全屋、灯塔：只有真的变了才换，免得每天把玻璃标记拆了重建
         let hqPen = Int((e.cstate(e.state.hq)?.penetration ?? 0) * 200)
         let agentKey = "\(e.state.hq)|\(hqPen)|\(selected == e.state.hq)|\(e.state.agent.location)|"
-            + e.state.safehouses.map(\.country).joined(separator: ",")
+            + e.state.safehouses.map { "\($0.id)" }.joined(separator: ",") + "|\(e.state.agent.houseID ?? -1)|"
+            + e.facilities.map { "\($0.id)" }.joined(separator: ",") + "|"
+            + e.rivalsAlive.map { "\($0.id)\($0.relation.rawValue)" }.joined(separator: ",")
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
@@ -613,15 +615,29 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             agentMarks.append(GameAnnotation(kind: .hq, coordinate: hq.labelPoint.coordinate, symbol: "star.fill", tint: GamePalette.mint,
                                              label: selected == hq.id ? "\(hq.name) 总部" : nil, progress: pen, size: 32))
         }
-        for h in e.state.safehouses where h.country != e.state.agent.location {
-            guard let d = e.world.country(h.country) else { continue }
-            let p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4)
-            agentMarks.append(GameAnnotation(kind: .safehouse(h.country), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 26))
+        // 对手总部（旁观和商战时一眼看到谁在哪）
+        let rivalTints = [GamePalette.coral, GamePalette.sky, GamePalette.amber, GamePalette.purple,
+                          UIColor(red: 0.6, green: 0.9, blue: 0.4, alpha: 1), UIColor.systemPink]
+        for r in e.rivalsAlive {
+            guard let d = e.world.country(r.hq) else { continue }
+            let p = GeoPoint(lat: d.labelPoint.lat + 1.6, lon: d.labelPoint.lon - 1.6)
+            agentMarks.append(GameAnnotation(kind: .safehouse(r.hq), coordinate: p.coordinate, symbol: "flag.2.crossed.fill",
+                                             tint: rivalTints[r.color % rivalTints.count], label: selected == r.hq ? r.short : nil, size: 26))
         }
-        if let d = e.world.country(e.state.agent.location) {
-            let p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4)
-            agentMarks.append(GameAnnotation(kind: .beacon, coordinate: p.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
+        // 城市设施：在城市位置上画个小货箱（同城多个只画一个）
+        var facSeen = Set<String>()
+        for f in e.facilities where facSeen.insert("\(f.country)|\(f.city)").inserted {
+            agentMarks.append(GameAnnotation(kind: .safehouse(f.country), coordinate: f.point.coordinate, symbol: "shippingbox.fill", tint: GamePalette.amber, size: 20))
         }
+        // 安全屋画在所在城市的街区上
+        for h in e.state.safehouses where h.id != e.state.agent.houseID {
+            let p: GeoPoint
+            if let hp = h.point { p = hp }
+            else if let d = e.world.country(h.country) { p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4) }
+            else { continue }
+            agentMarks.append(GameAnnotation(kind: .safehouse(h.country), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
+        }
+        agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         v.addAnnotations(agentMarks)
     }
 

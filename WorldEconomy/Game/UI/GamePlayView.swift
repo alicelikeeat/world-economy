@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 游戏主界面：地球 + 玻璃 HUD
 
 enum GameSheet: Identifiable, Equatable {
-    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab)
 
     var id: String {
         switch self {
@@ -16,6 +16,7 @@ enum GameSheet: Identifiable, Equatable {
         case .concept(let c): return "concept-\(c)"
         case .howTo: return "howto"
         case .cheats: return "cheats"
+        case .empire(let t): return "empire-\(t.rawValue)"
         }
     }
 }
@@ -38,7 +39,15 @@ struct GamePlayView: View {
             if let e = game.engine {
                 hud(e)
             }
+            // 街头追击：全屏街景（旁观模式里由 AI 自己选路）
+            if let e = game.engine, let ch = e.state.chase, !game.isSpectating {
+                ChaseView(game: game, chase: ch, engine: e)
+                    .id(ch.startedDay * 1000 + (e.state.agent.chases ?? 0))
+                    .transition(.opacity.combined(with: .scale(scale: 1.04)))
+                    .zIndex(5)
+            }
         }
+        .animation(.easeInOut(duration: 0.35), value: game.engine?.state.chase == nil)
         .sheet(item: $sheet) { s in
             GameSheetHost(game: game, sheet: s, open: { sheet = $0 })
                 .environmentObject(store)
@@ -86,6 +95,14 @@ struct GamePlayView: View {
                 topBar(e)
                 if let n = e.state.news.last {
                     newsTicker(n)
+                }
+                if e.state.isSpectator {
+                    Button { sheet = .empire(.rivals) } label: {
+                        StandingsCard(e: e, compact: true).frame(maxWidth: 380)
+                    }
+                    .buttonStyle(.plain)
+                    .gameGlassID("standings", in: glassNS)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Spacer(minLength: 0)
                 if let sel = game.selectedCountry, let d = e.world.country(sel) {
@@ -289,19 +306,27 @@ struct GamePlayView: View {
                 navButton("升级", "sparkles", dot: hasAffordableUpgrade(e)) { sheet = .upgrades }
                 navButton("世界", "globe.asia.australia", badge: e.countriesEntered) { sheet = .world }
                 navButton("情报", "dot.radiowaves.left.and.right", dot: !e.state.effects.isEmpty) { sheet = .intel }
+                navButton("帝国", "crown", dot: e.operatives.contains { $0.status == .idle && $0.loyalty < 35 }) { sheet = .empire(.operatives) }
             }
             .padding(4)
             .gameCapsule(interactive: true)
             .gameGlassID("nav", in: glassNS)
 
-            Button { sheet = .newRoute(origin: nil, dest: nil) } label: {
-                Label("新航线", systemImage: "plus").font(.subheadline.weight(.bold)).glassText()
+            if e.state.isSpectator {
+                Label("旁观", systemImage: "eye.fill").font(.subheadline.weight(.bold)).glassText(GameColor.amber)
                     .padding(.horizontal, 14).frame(height: 50)
-                    .contentShape(Capsule())
+                    .gameCapsule(tint: GameColor.amber)
+                    .gameGlassID("new", in: glassNS)
+            } else {
+                Button { sheet = .newRoute(origin: nil, dest: nil) } label: {
+                    Label("新航线", systemImage: "plus").font(.subheadline.weight(.bold)).glassText()
+                        .padding(.horizontal, 14).frame(height: 50)
+                        .contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: GameColor.mint, interactive: true)
+                .gameGlassID("new", in: glassNS)
             }
-            .buttonStyle(.plain)
-            .gameCapsule(tint: GameColor.mint, interactive: true)
-            .gameGlassID("new", in: glassNS)
         }
         .frame(maxWidth: 560)
     }
@@ -344,6 +369,8 @@ struct CountryPanel: View {
     let country: CountryDef
     let open: (GameSheet) -> Void
     @State private var easing: Agency?
+    @State private var picking: String?       // "house" 或设施种类：正在挑城市
+    @State private var pickFacility = false
 
     var body: some View {
         let cs = engine.cstate(country.id) ?? CountryState()
@@ -476,27 +503,75 @@ struct CountryPanel: View {
         }
     }
 
-    /// 灯塔在这个国家能做的事：安全屋、转移、暗中资助
+    /// 灯塔在这个国家能做的事：安全屋（可以挑城市）、设施、转移、暗中资助
     private var agentActions: some View {
         let id = country.id
-        let hasHouse = engine.safehouse(in: id) != nil
+        let houses = engine.houses(in: id)
         let here = engine.agent.location == id
-        return HStack(spacing: 8) {
-            if hasHouse {
-                smallAction(here ? "灯塔在这里" : "转移到这里", "figure.walk.motion", tint: GameColor.purple,
-                            reason: here ? "灯塔已经在这里" : engine.canMove(to: id)) {
-                    game.mutate { _ = $0.moveAgent(to: id) }
+        return VStack(spacing: 8) {
+            if !engine.rivalsIn(id).isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "flag.2.crossed.fill").font(.caption2.weight(.bold)).glassText(GameColor.coral)
+                    Text(engine.rivalsIn(id).map { "\($0.short) \(Int(($0.presence[id] ?? 0) * 100))%" }.joined(separator: " · "))
+                        .font(.caption2.weight(.semibold)).lineLimit(1).glassText(.white.opacity(0.8))
+                    Spacer(minLength: 0)
+                    Button { open(.empire(.rivals)) } label: {
+                        Text("商战").font(.caption2.weight(.bold)).glassText(GameColor.coral).padding(.horizontal, 8).padding(.vertical, 3).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain).gameCapsule(tint: GameColor.coral, interactive: true)
                 }
-            } else {
+            }
+            HStack(spacing: 8) {
                 smallAction("建安全屋 \(Money.format(engine.safehouseCost))", "house.badge.plus", tint: GameColor.purple,
-                            reason: engine.canBuildSafehouse(id)) {
-                    game.mutate { _ = $0.buildSafehouse(id) }
+                            reason: engine.canBuildSafehouse(id)) { picking = "house" }
+                if !houses.isEmpty {
+                    smallAction(here ? "灯塔在这里" : "转移到这里", "figure.walk.motion", tint: GameColor.purple,
+                                reason: here ? "灯塔已经在这里" : engine.canMove(to: id)) {
+                        game.mutate { _ = $0.moveAgent(to: id) }
+                    }
                 }
             }
-            smallAction("暗中资助 \(Money.format(engine.heroCost))", "heart.circle", tint: GameColor.mint,
-                        reason: engine.canHelp(id)) {
-                game.mutate { _ = $0.help(id) }
+            HStack(spacing: 8) {
+                smallAction("城市设施", "building.2.crop.circle", tint: GameColor.amber,
+                            reason: engine.state.isSpectator ? "旁观模式" : nil) { pickFacility = true }
+                smallAction("暗中资助 \(Money.format(engine.heroCost))", "heart.circle", tint: GameColor.mint,
+                            reason: engine.canHelp(id)) {
+                    game.mutate { _ = $0.help(id) }
+                }
             }
+        }
+        .confirmationDialog("建在哪座城市？", isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), titleVisibility: .visible) {
+            if let kind = picking {
+                ForEach(engine.safehouseCities(id), id: \.name) { c in
+                    if kind == "house" {
+                        let n = engine.houses(inCity: c.name, country: id).count
+                        Button("\(c.name)\(c.capital ? "（首都）" : "")\(n > 0 ? " · 已有 \(n) 间" : "")") {
+                            if let r = engine.canBuildSafehouse(id, city: c.name) { game.showToast(r) }
+                            else { game.mutate { _ = $0.buildSafehouse(id, city: c.name) } }
+                        }
+                    } else {
+                        Button("\(c.name)\(c.capital ? "（首都）" : "")") {
+                            if let r = engine.canBuildFacility(kind, country: id, city: c.name) { game.showToast(r) }
+                            else { game.mutate { _ = $0.buildFacility(kind, country: id, city: c.name) } }
+                        }
+                    }
+                }
+                Button("取消", role: .cancel) {}
+            }
+        } message: {
+            if picking == "house" { Text("同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。") }
+            else if let k = picking, let f = engine.cfg.business.facility(k) { Text("\(f.name) \(Money.format(engine.facilityCost(k)))，每天维护 \(Money.format(f.upkeep))。\(f.text)") }
+        }
+        .confirmationDialog("开哪种设施？", isPresented: $pickFacility, titleVisibility: .visible) {
+            ForEach(engine.cfg.business.facilities) { f in
+                Button("\(f.name) · \(Money.format(engine.facilityCost(f.id)))\(f.needsPort == true && country.port == nil ? "（需要港口）" : "")") {
+                    DispatchQueue.main.async { picking = f.id }
+                }
+            }
+            Button("取消", role: .cancel) {}
+        } message: {
+            Text(engine.facilities(in: id).isEmpty ? "这个国家还没有设施。每座城市每种设施只能开一处。"
+                 : "已有：" + engine.facilities(in: id).map { "\($0.city)\(engine.cfg.business.facility($0.kind)?.name ?? "")" }.joined(separator: "、"))
         }
     }
 
@@ -698,6 +773,7 @@ struct EndCard: View {
             Text("得分 \(engine.score)").font(.system(.title3, design: .rounded).weight(.heavy)).monospacedDigit().glassText(GameColor.mint)
                 .padding(.horizontal, 18).padding(.vertical, 8).gameCapsule(tint: GameColor.mint)
             if let w = s.weekly { Text("每周挑战 \(w)").font(.caption).glassText(.white.opacity(0.7)) }
+            if s.isSpectator { StandingsCard(e: engine) }
             if s.cheated == true {
                 Label("这局开过作弊，不进排行榜", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
             }
@@ -729,7 +805,8 @@ struct EndCard: View {
         case .lostEnforcement: return "太多国家盯上了你的走私网络，联合执法把它连根拔起。"
         case .lostBankrupt: return "资金连续 30 天是负数，供应商不再给你发货。"
         case .lostHQ: return "总部所在国的警觉到顶，公司被查封了。"
-        case .lostCaptured: return "包围圈收拢，灯塔没能及时转移，也来不及伪造死亡。"
+        case .lostCaptured: return "灯塔在街头追击里被捕了。"
+        case .rivalWon: return "\(engine.state.winnerName ?? "对手集团")抢先拿下了足够多的市场，成了地下贸易的新霸主。"
         case .playing: return ""
         }
     }

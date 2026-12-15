@@ -19,6 +19,7 @@ struct GameSheetHost: View {
             case .concept(let c): ConceptSheet(conceptID: c)
             case .howTo: NavigationStack { HowToPlayView() }
             case .cheats: CheatSheet(game: game)
+            case .empire(let t): EmpireSheet(game: game, tab: t)
             }
         }
         .presentationDetents(detents)
@@ -29,7 +30,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .concept, .howTo, .agent: return [.large]
+        case .newRoute, .concept, .howTo, .agent, .empire: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
