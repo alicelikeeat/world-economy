@@ -15,6 +15,8 @@ struct AutoPilot {
     var rng: SeededRNG
     /// 每天最多做几件事，旁观时看得清楚一些
     var lastDay = -1
+    /// 平衡测试用：让 AI 也碰违禁品，看看全球通缉有多致命
+    var contraband = false
 
     init(seed: UInt64) { rng = SeededRNG(seed: seed) }
 
@@ -51,7 +53,7 @@ struct AutoPilot {
         if e.state.routes.count < 40, e.state.cash > e.openCost(.sea) + 6, let d = pick(Array(targets)) {
             let o = pick(origins) ?? e.state.hq
             let g = pick(Array(e.state.unlockedGoods).sorted()) ?? "electronics"
-            let smuggle = rng.next() % 2 == 0
+            let smuggle = g == e.exDef.contraband.goodID || rng.next() % 2 == 0
             let bothPorts = e.world.country(o)?.port != nil && d.port != nil
             if rng.next() % 3 == 0, e.landPath(from: o, to: d.id) != nil {
                 _ = e.openRoute(origin: o, dest: d.id, mode: .land, goodID: g, smuggling: smuggle, seaPath: nil, closed: [], chokepoints: [])
@@ -89,10 +91,13 @@ struct AutoPilot {
             case "finance": kind = e.state.enforcement > 40 ? "launder" : "branch"
             case "hacker": kind = "intel"
             case "customs": kind = e.rivalsIn(o.country).isEmpty ? "branch" : "sabotage"
+            case "charm": kind = "turn"
+            case "spy": kind = e.state.agent.huntLevel >= 2 ? "counterintel" : (e.rivalsIn(o.country).isEmpty ? "counterintel" : "infiltrate")
             default: kind = "branch"
             }
             let nbs = [o.country] + (e.def(o.country)?.neighbors ?? [])
-            let target = kind == "branch" ? (nbs.first { (e.cstate($0)?.penetration ?? 1) < 0.5 } ?? o.country) : o.country
+            let hot = e.origins.max { (e.cstate($0)?.alert ?? 0) < (e.cstate($1)?.alert ?? 0) } ?? o.country
+            let target = kind == "branch" ? (nbs.first { (e.cstate($0)?.penetration ?? 1) < 0.5 } ?? o.country) : kind == "turn" ? hot : o.country
             if e.canSend(o.id, kind, target: target) == nil { e.send(o.id, kind, target: target) }
         }
         // 股市：执法压力高就洗钱，闲钱买增长快的指数，做空落后的对手
@@ -112,6 +117,27 @@ struct AutoPilot {
                 e.report(r.id)
             }
         }
+        // 1.6：护航、打点、地方势力、政府合作、外星贸易
+        for r in e.state.routes where r.escort == nil {
+            guard let est = e.estimate(for: r), est.loss > 0.03 else { continue }
+            let opts = e.escortOptions(r.mode)
+            if let best = opts.max(by: { $0.lossCut - $0.costShare * 4 < $1.lossCut - $1.costShare * 4 }) { e.setEscort(r.id, best.id) }
+        }
+        if rng.next() % 5 == 0 {
+            let smugDests = Set(e.state.routes.filter(\.smuggling).map(\.dest))
+            if let c = smugDests.filter({ e.corruption($0) >= 0.5 && e.canBribe($0) == nil }).sorted().first, e.state.cash > e.bribeCost(c) * 4 { e.bribe(c) }
+        }
+        if rng.next() % 9 == 0, e.state.cash > 50 {
+            let dests = Set(e.state.routes.map(\.dest))
+            if let c = dests.filter({ e.isWarZone($0) || (e.cstate($0)?.alert ?? 0) > 45 }).sorted().first, e.canHirePower(c) == nil { e.hirePower(c) }
+        }
+        if rng.next() % 12 == 0, e.state.cash > 40 {
+            let legal = Set(e.state.routes.filter { !$0.smuggling }.map(\.dest))
+            if let c = legal.sorted().first(where: { e.canSignDeal($0) == nil }) { e.signDeal(c) }
+        }
+        if e.state.cash > 60, e.canShipAlien() == nil { e.shipAlien() }
+        if contraband, !e.contrabandUnlocked, e.state.dayInt > 120, e.canUnlockContraband() == nil { e.unlockContraband() }
+
         // 平掉赚够的空头
         for p in e.market.positions where p.shares < 0 && e.positionProfit(p) > 4 { e.closePosition(p.id) }
         return sea

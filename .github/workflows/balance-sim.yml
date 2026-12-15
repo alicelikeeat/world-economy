@@ -31,7 +31,7 @@ jobs:
         run: |
           ./balance-sim 20 2>&1 | tee sim.txt
           grep "^==" sim.txt >> "$GITHUB_STEP_SUMMARY"
-          for d in easy normal hard endless spectator; do
+          for d in easy normal hard nightmare endless spectator contraband; do
             echo "::notice title=sim-$d::$(grep "^$d #" sim.txt | sed 's/ cash=.*nw=/ nw=/' | tr '\n' '|')"
           done
           grep "^==" sim.txt | while read -r l; do echo "::notice title=summary::$l"; done

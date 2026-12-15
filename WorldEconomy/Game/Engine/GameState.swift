@@ -79,6 +79,8 @@ struct RouteState: Codable, Identifiable, Hashable {
     var openCost: Double = 0
     var openedDay: Int = 0
     var transit: [String]? = nil      // 陆运经过的国家（不含起点和终点）
+    /// 1.6：护航（navy / convoy / stealth）
+    var escort: String? = nil
 
     /// 当前载具在路径上的位置（0 = 起点，1 = 终点）
     var position: Double { outbound ? progress : 1 - progress }
@@ -143,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 4
+    static let currentVersion = 5
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -205,6 +207,10 @@ struct GameState: Codable {
     /// AI 对战旁观模式：你的集团也由 AI 来经营
     var spectator: Bool? = nil
     var winnerName: String? = nil
+
+    // 1.6
+    /// 分层关税之外的一切：腐败、战区、地方势力、政府合作、通缉、外星贸易、成就
+    var expansion: ExpansionState? = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）

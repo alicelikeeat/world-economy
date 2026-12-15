@@ -1,5 +1,5 @@
 {
- "version": 4,
+ "version": 6,
  "goods": [
   {
    "id": "electronics",
@@ -67,6 +67,19 @@
    "startUnlocked": false,
    "hidden": true,
    "blurb": "预留给以后的版本。"
+  },
+  {
+   "id": "contraband",
+   "name": "毒品",
+   "emoji": "☠️",
+   "category": "contraband",
+   "value": 9.0,
+   "tariffMult": 0,
+   "risk": 2.6,
+   "richBias": 0.2,
+   "spread": 0.5,
+   "startUnlocked": false,
+   "blurb": "违禁的毒品，只能走私。一趟的利润是所有货里最高的，但只要被查到一次，灯塔就会被全球通缉；送到的地方经济会受损，你的民间声望也会一落千丈。游戏里只有贸易和惩罚，不涉及任何制作或使用的细节。"
   }
  ],
  "vehicles": [
@@ -805,6 +818,17 @@
    "enforcementScale": 1.4,
    "seizureScale": 1.2,
    "eventScale": 1.3
+  },
+  {
+   "id": "nightmare",
+   "name": "噩梦",
+   "startCash": 20,
+   "targetNetWorth": 6000,
+   "targetCountries": 34,
+   "enforcementScale": 1.8,
+   "seizureScale": 1.4,
+   "eventScale": 1.5,
+   "unlock": "legend"
   }
  ],
  "balance": {
@@ -1894,7 +1918,7 @@
    "sameCountryCooldown": 5
   },
   "operatives": {
-   "maxCount": 8,
+   "maxCount": 10,
    "recruitCount": 3,
    "refreshDays": 30,
    "hireBase": 4,
@@ -1951,6 +1975,18 @@
      "name": "金融操盘手",
      "symbol": "chart.line.uptrend.xyaxis",
      "text": "待命时，股市洗钱损耗更低"
+    },
+    {
+     "id": "charm",
+     "name": "魅力特工",
+     "symbol": "sparkles",
+     "text": "能说会道、人脉极广，待命时所在国的各个部门对你慢慢放松"
+    },
+    {
+     "id": "spy",
+     "name": "间谍",
+     "symbol": "binoculars.fill",
+     "text": "待命时提前听到风声，所在国的安全屋更难被突袭"
     }
    ],
    "missions": [
@@ -1992,6 +2028,36 @@
      "days": 18,
      "cost": 5,
      "specialty": "customs",
+     "baseChance": 0.55
+    },
+    {
+     "id": "turn",
+     "name": "打通关系",
+     "symbol": "person.2.wave.2.fill",
+     "text": "在酒会和饭局上结交官员，当地警察、海关、税务都松一级",
+     "days": 16,
+     "cost": 5,
+     "specialty": "charm",
+     "baseChance": 0.58
+    },
+    {
+     "id": "infiltrate",
+     "name": "潜入对手",
+     "symbol": "theatermasks.fill",
+     "text": "混进对手集团，偷走它的账本和客户",
+     "days": 22,
+     "cost": 6,
+     "specialty": "spy",
+     "baseChance": 0.5
+    },
+    {
+     "id": "counterintel",
+     "name": "反情报",
+     "symbol": "antenna.radiowaves.left.and.right.slash",
+     "text": "放出假线索，追捕的包围圈扩大，执法压力下降",
+     "days": 14,
+     "cost": 4,
+     "specialty": "spy",
      "baseChance": 0.55
     }
    ]
@@ -2121,6 +2187,580 @@
      "landTrip": -0.2,
      "landSeizure": -0.08
     }
+   }
+  ]
+ },
+ "expansion": {
+  "tiers": {
+   "provinceBase": 0.012,
+   "provinceSpread": 0.022,
+   "cityBase": 0.004,
+   "citySpread": 0.016,
+   "federalProvinceBonus": 0.018,
+   "federal": [
+    "USA",
+    "CAN",
+    "BRA",
+    "IND",
+    "DEU",
+    "AUS",
+    "MEX",
+    "RUS",
+    "ARG",
+    "NGA",
+    "MYS",
+    "CHE",
+    "AUT",
+    "BEL",
+    "PAK",
+    "ETH",
+    "ARE",
+    "VEN",
+    "NPL",
+    "IRQ",
+    "SDN",
+    "SSD",
+    "SOM",
+    "BIH",
+    "MMR"
+   ],
+   "freePorts": [
+    "SGP",
+    "ARE",
+    "PAN",
+    "HKG",
+    "MAC",
+    "DJI",
+    "MLT",
+    "CYP"
+   ],
+   "roadFeePerTransit": 0.02,
+   "roadFeePer1000Km": 0.008,
+   "airportFee": 0.01,
+   "canalFees": {
+    "suez": 0.03,
+    "panama": 0.03,
+    "babelmandeb": 0.0,
+    "hormuz": 0.0,
+    "malacca": 0.0
+   }
+  },
+  "corruption": {
+   "scores": {
+    "DNK": 0.1,
+    "FIN": 0.13,
+    "NZL": 0.15,
+    "NOR": 0.16,
+    "SGP": 0.17,
+    "SWE": 0.18,
+    "CHE": 0.18,
+    "NLD": 0.21,
+    "DEU": 0.22,
+    "LUX": 0.22,
+    "IRL": 0.23,
+    "CAN": 0.24,
+    "EST": 0.24,
+    "AUS": 0.25,
+    "BEL": 0.27,
+    "JPN": 0.27,
+    "URY": 0.27,
+    "ISL": 0.28,
+    "AUT": 0.29,
+    "FRA": 0.29,
+    "GBR": 0.29,
+    "USA": 0.31,
+    "ARE": 0.32,
+    "CHL": 0.34,
+    "KOR": 0.37,
+    "ISR": 0.38,
+    "PRT": 0.39,
+    "LTU": 0.39,
+    "ESP": 0.4,
+    "LVA": 0.4,
+    "QAT": 0.42,
+    "CZE": 0.43,
+    "ITA": 0.44,
+    "SVN": 0.44,
+    "CRI": 0.45,
+    "POL": 0.46,
+    "SVK": 0.46,
+    "SAU": 0.48,
+    "MYS": 0.5,
+    "HRV": 0.5,
+    "GRC": 0.51,
+    "KWT": 0.54,
+    "ROU": 0.54,
+    "JOR": 0.54,
+    "BGR": 0.55,
+    "OMN": 0.57,
+    "GHA": 0.57,
+    "SEN": 0.57,
+    "CHN": 0.58,
+    "HUN": 0.58,
+    "CUB": 0.58,
+    "ZAF": 0.59,
+    "VNM": 0.59,
+    "COL": 0.6,
+    "TUN": 0.6,
+    "TZA": 0.6,
+    "CIV": 0.6,
+    "IND": 0.61,
+    "KAZ": 0.61,
+    "MAR": 0.62,
+    "ARG": 0.63,
+    "ETH": 0.63,
+    "BRA": 0.64,
+    "DZA": 0.64,
+    "SRB": 0.64,
+    "UKR": 0.64,
+    "EGY": 0.65,
+    "THA": 0.65,
+    "NPL": 0.65,
+    "DOM": 0.65,
+    "PAN": 0.65,
+    "TUR": 0.66,
+    "IDN": 0.66,
+    "PHL": 0.66,
+    "ECU": 0.66,
+    "LKA": 0.66,
+    "PER": 0.67,
+    "UZB": 0.67,
+    "MNG": 0.67,
+    "AGO": 0.67,
+    "MEX": 0.69,
+    "KEN": 0.69,
+    "PAK": 0.71,
+    "BOL": 0.71,
+    "LAO": 0.72,
+    "PRY": 0.72,
+    "CMR": 0.73,
+    "RUS": 0.74,
+    "UGA": 0.74,
+    "NGA": 0.75,
+    "MOZ": 0.75,
+    "BGD": 0.76,
+    "IRN": 0.76,
+    "LBN": 0.76,
+    "ZWE": 0.76,
+    "IRQ": 0.77,
+    "GTM": 0.77,
+    "HND": 0.77,
+    "KHM": 0.78,
+    "AFG": 0.8,
+    "MMR": 0.8,
+    "SDN": 0.8,
+    "COD": 0.8,
+    "LBY": 0.82,
+    "PRK": 0.83,
+    "NIC": 0.83,
+    "YEM": 0.84,
+    "VEN": 0.87,
+    "SYR": 0.87,
+    "SSD": 0.87,
+    "SOM": 0.89
+   },
+   "seizureCut": 0.35,
+   "informalFee": 0.06,
+   "bribeBase": 6,
+   "bribeDays": 60,
+   "bribeSeizure": 0.5,
+   "stingMax": 0.35,
+   "stingEnforcement": 5,
+   "stingAlert": 18,
+   "easeDiscount": 2
+  },
+  "escorts": [
+   {
+    "id": "navy",
+    "name": "军舰护航",
+    "symbol": "shield.lefthalf.filled",
+    "text": "雇一艘退役军舰跟船，海盗和战区几乎碰不到你的货",
+    "modes": [
+     "sea"
+    ],
+    "costShare": 0.06,
+    "lossCut": 0.85,
+    "seizureCut": 0.0,
+    "alert": 0.6
+   },
+   {
+    "id": "convoy",
+    "name": "军警押运",
+    "symbol": "car.2.fill",
+    "text": "雇武装押运队跟车或押机，战区和边境劫掠的损失大减",
+    "modes": [
+     "land",
+     "air"
+    ],
+    "costShare": 0.05,
+    "lossCut": 0.75,
+    "seizureCut": 0.0,
+    "alert": 0.5
+   },
+   {
+    "id": "stealth",
+    "name": "暗中护送",
+    "symbol": "eye.slash.fill",
+    "text": "低调的私人保镖，不惹眼，挡得住一半麻烦",
+    "modes": [
+     "sea",
+     "land",
+     "air"
+    ],
+    "costShare": 0.03,
+    "lossCut": 0.45,
+    "seizureCut": 0.08,
+    "alert": 0.0
+   }
+  ],
+  "piracy": {
+   "chokepoints": {
+    "babelmandeb": 0.05,
+    "malacca": 0.025,
+    "hormuz": 0.02,
+    "suez": 0.005,
+    "panama": 0.0
+   },
+   "regions": {
+    "Sub-Saharan Africa": 0.012
+   },
+   "lossShare": 1.0
+  },
+  "warZone": {
+   "minDay": 90,
+   "chancePerDay": 0.006,
+   "minDays": 60,
+   "maxDays": 150,
+   "priceMult": 1.9,
+   "lossChance": 0.22,
+   "seizureMult": 0.45,
+   "maxActive": 3,
+   "names": [
+    "爆发武装冲突",
+    "陷入内战",
+    "被军阀割据",
+    "边境开战",
+    "发生政变"
+   ]
+  },
+  "localPower": {
+   "cost": 8,
+   "days": 90,
+   "seizureCut": 0.35,
+   "lossCut": 0.5,
+   "chaseCut": 0.08,
+   "exposeChancePerDay": 0.004,
+   "exposeEnforcement": 4,
+   "exposeAlert": 15,
+   "names": [
+    "码头工会",
+    "山地商帮",
+    "沿海船帮",
+    "边境驼队",
+    "老城商会",
+    "河港帮",
+    "矿区兄弟会",
+    "沙漠车队"
+   ]
+  },
+  "govDeal": {
+   "cost": 10,
+   "influence": 3,
+   "days": 180,
+   "taxCut": 0.5,
+   "spreadBoost": 0.25,
+   "maxSmuggleShare": 0.35,
+   "betrayChance": 0.12,
+   "betrayAlert": 25,
+   "agencies": [
+    "商务部",
+    "海关总署",
+    "发展署",
+    "港务局",
+    "贸易促进会"
+   ]
+  },
+  "contraband": {
+   "goodID": "contraband",
+   "seizureEnforcement": 22,
+   "wantedEnforcementPerDay": 0.25,
+   "economyHarm": 0.94,
+   "harmDays": 120,
+   "reputationLoss": 6,
+   "alertAll": 12,
+   "deliveryEnforcement": 0.6,
+   "wantedHuntFloor": 2,
+   "wantedShrinkMult": 1.8,
+   "liftAfterDays": 240,
+   "liftBelowEnforcement": 25,
+   "unlockInfluence": 2
+  },
+  "alien": {
+   "minDay": 220,
+   "chancePerDay": 0.004,
+   "stationName": "尼莫点信号站",
+   "lat": -48.88,
+   "lon": -123.39,
+   "shipCost": 15,
+   "shipDays": 40,
+   "minTrust": 0,
+   "boons": [
+    {
+     "id": "alloy",
+     "name": "异星合金",
+     "text": "船体更轻，所有航线快 12%",
+     "effect": "speedAll",
+     "value": 0.12
+    },
+    {
+     "id": "cloak",
+     "name": "相位涂层",
+     "text": "货箱能骗过扫描仪，走私被查扣的概率低 12%",
+     "effect": "seizure",
+     "value": -0.12
+    },
+    {
+     "id": "oracle",
+     "name": "预言芯片",
+     "text": "提前看到市场波动，被动收入多 15%",
+     "effect": "passive",
+     "value": 0.15
+    },
+    {
+     "id": "veil",
+     "name": "静默信标",
+     "text": "追捕者的雷达失灵，执法压力每天多降一点",
+     "effect": "enforcementDecay",
+     "value": 0.02
+    }
+   ]
+  },
+  "startOptions": [
+   {
+    "id": "extraHouse",
+    "name": "老巢",
+    "text": "开局在总部多一间安全屋",
+    "from": "houses10"
+   },
+   {
+    "id": "veteranOp",
+    "name": "老部下",
+    "text": "开局带一个老练的代理人",
+    "from": "spymaster"
+   },
+   {
+    "id": "seedMoney",
+    "name": "第一桶金",
+    "text": "开局多 15 资金",
+    "from": "launder"
+   }
+  ],
+  "achievements": [
+   {
+    "id": "firstBranch",
+    "name": "第一块地盘",
+    "category": "empire",
+    "tier": "bronze",
+    "text": "总部之外，第一次把一个国家做成分部"
+   },
+   {
+    "id": "tenBranches",
+    "name": "十国连锁",
+    "category": "empire",
+    "tier": "silver",
+    "text": "同时拥有 10 个以上的分部"
+   },
+   {
+    "id": "worldEmpire",
+    "name": "日不落",
+    "category": "empire",
+    "tier": "gold",
+    "text": "同时拥有 40 个以上的分部"
+   },
+   {
+    "id": "cityLord",
+    "name": "城市之王",
+    "category": "empire",
+    "tier": "silver",
+    "text": "同时拥有 12 处以上的城市设施"
+   },
+   {
+    "id": "takeover",
+    "name": "吞并",
+    "category": "empire",
+    "tier": "gold",
+    "text": "收购一个对手集团"
+   },
+   {
+    "id": "monopoly",
+    "name": "一家独大",
+    "category": "empire",
+    "tier": "gold",
+    "hidden": true,
+    "text": "所有对手都出局后赢下一局"
+   },
+   {
+    "id": "houses10",
+    "name": "狡兔十窟",
+    "category": "shadow",
+    "tier": "bronze",
+    "text": "同时拥有 10 间安全屋",
+    "reward": "start:extraHouse"
+   },
+   {
+    "id": "escapeArtist",
+    "name": "虎口脱险",
+    "category": "shadow",
+    "tier": "silver",
+    "text": "从被捕风险 50% 以上的街头追击里逃出来"
+   },
+   {
+    "id": "fakeDeath",
+    "name": "金蝉脱壳",
+    "category": "shadow",
+    "tier": "bronze",
+    "text": "第一次伪造自己的死亡"
+   },
+   {
+    "id": "ghostNet",
+    "name": "影子网络",
+    "category": "shadow",
+    "tier": "gold",
+    "text": "在 15 个国家拥有安全屋"
+   },
+   {
+    "id": "spymaster",
+    "name": "谍影重重",
+    "category": "shadow",
+    "tier": "silver",
+    "text": "魅力特工和间谍一共办成 3 件事",
+    "reward": "start:veteranOp"
+   },
+   {
+    "id": "launder",
+    "name": "白手套",
+    "category": "economy",
+    "tier": "bronze",
+    "text": "一共洗白 100 资金",
+    "reward": "start:seedMoney"
+   },
+   {
+    "id": "bear",
+    "name": "做空大师",
+    "category": "economy",
+    "tier": "silver",
+    "text": "做空一共赚到 80"
+   },
+   {
+    "id": "taxDodger",
+    "name": "关税猎手",
+    "category": "economy",
+    "tier": "silver",
+    "text": "靠走私一共省下 500 的税"
+   },
+   {
+    "id": "cleanWin",
+    "name": "守法商人",
+    "category": "economy",
+    "tier": "gold",
+    "text": "一次都没走私，赢下一局"
+   },
+   {
+    "id": "warTrader",
+    "name": "刀尖起舞",
+    "category": "economy",
+    "tier": "silver",
+    "text": "把 10 批货送进战区"
+   },
+   {
+    "id": "partner",
+    "name": "官商同盟",
+    "category": "economy",
+    "tier": "bronze",
+    "text": "和 3 个国家的政府部门签下合作"
+   },
+   {
+    "id": "heroActs",
+    "name": "暗中行善",
+    "category": "hero",
+    "tier": "bronze",
+    "text": "暗中出手帮助 5 次"
+   },
+   {
+    "id": "beloved",
+    "name": "民心所向",
+    "category": "hero",
+    "tier": "silver",
+    "text": "民间声望达到 90"
+   },
+   {
+    "id": "allies",
+    "name": "四海之内",
+    "category": "hero",
+    "tier": "gold",
+    "text": "同时有 10 个国家暗中帮你"
+   },
+   {
+    "id": "cleanHands",
+    "name": "双手干净",
+    "category": "hero",
+    "tier": "silver",
+    "hidden": true,
+    "text": "从没碰过违禁品，声望 60 以上赢下一局"
+   },
+   {
+    "id": "allEnemies",
+    "name": "天下皆敌",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "在全球通缉下活过 100 天",
+    "reward": "title"
+   },
+   {
+    "id": "bones",
+    "name": "白骨之上",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "碰过违禁品之后，还是赢下了一局",
+    "reward": "title"
+   },
+   {
+    "id": "neverExisted",
+    "name": "从未存在",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "不伪造死亡、不被军队围捕，赢下一局",
+    "reward": "title"
+   },
+   {
+    "id": "seventyTwo",
+    "name": "七十二变",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "一局里用遍 5 个身份，没有一个暴露",
+    "reward": "title"
+   },
+   {
+    "id": "starMerchant",
+    "name": "星际商人",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "和信号站完成 3 次交易",
+    "reward": "title"
+   },
+   {
+    "id": "untouchable",
+    "name": "片叶不沾",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "困难以上难度，一批货都没被查扣就赢下一局",
+    "reward": "title"
    }
   ]
  }

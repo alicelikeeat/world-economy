@@ -120,6 +120,7 @@ extension GameEngine {
         let lv = huntLevelDef
         guard lv.shrinkKmPerDay > 0 else { return 0 }
         var s = lv.shrinkKmPerDay * difficulty.enforcementScale
+        if state.expansion?.wanted == true { s *= exDef.contraband.wantedShrinkMult }
         s *= max(0.5, 1 - cfg.hunt.allySlowdown * Double(state.agent.allies.count))
         if let h = currentHouse {
             // 同一座城市安全屋越多，越好藏
@@ -316,6 +317,7 @@ extension GameEngine {
         state.cash -= idDef.switchCost
         state.agent.identity = id
         state.agent.exposure = 0
+        state.ex.stats.identitiesUsed.insert(id)
         if state.agent.huntLevel >= 2 {
             state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.identityBonusKm)
         }
@@ -370,6 +372,7 @@ extension GameEngine {
         state.agent.burned[id] = state.dayInt + Int(cfg.identityRules.burnDays)
         state.agent.identity = nil
         state.agent.exposure = 0
+        state.ex.stats.everBurned = true
         if state.agent.huntLevel >= 2 {
             state.agent.huntRadius = max(0, state.agent.huntRadius - cfg.identityRules.burnRadiusCut)
         }
@@ -415,6 +418,12 @@ extension GameEngine {
         state.agent.exposure = 0
         state.agent.lastFakeDeathDay = state.day
         state.agent.fakeDeaths += 1
+        // 没在运违禁品的话，「灯塔已死」也让红色通缉令失效
+        if state.expansion?.wanted == true && !state.routes.contains(where: { $0.goodID == exDef.contraband.goodID }) {
+            state.ex.wanted = false
+            state.ex.wantedSince = nil
+        }
+        if let id = state.agent.identity { state.ex.stats.identitiesUsed.insert(id) }
         state.agent.huntCenter = nil
         state.agent.huntRadius = cfg.hunt.startRadiusKm
         state.agent.huntLevel = huntLevel(for: state.enforcement)
@@ -428,7 +437,9 @@ extension GameEngine {
     // MARK: 每日
 
     func huntLevel(for enforcement: Double) -> Int {
-        cfg.hunt.levels.filter { enforcement >= $0.enforcement }.map(\.level).max() ?? 0
+        let lv = cfg.hunt.levels.filter { enforcement >= $0.enforcement }.map(\.level).max() ?? 0
+        // 全球通缉：至少是情报机构追查
+        return state.expansion?.wanted == true ? max(lv, exDef.contraband.wantedHuntFloor) : lv
     }
 
     mutating func agentDaily() {
@@ -446,7 +457,8 @@ extension GameEngine {
         var raided: [Safehouse] = []
         for h in state.safehouses {
             guard let c = cstate(h.country), c.alert >= 70 else { continue }
-            if state.rng.chance((c.alert - 60) / 100 * 0.01 * difficulty.enforcementScale) { raided.append(h) }
+            let spy = idleOperatives(in: h.country, "spy").isEmpty ? 1.0 : 0.5
+            if state.rng.chance((c.alert - 60) / 100 * 0.01 * difficulty.enforcementScale * spy) { raided.append(h) }
         }
         for h in raided where state.safehouses.count > 1 {
             raidHouse(h, by: "警方")

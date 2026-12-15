@@ -5,7 +5,7 @@ import Foundation
 
 let args = CommandLine.arguments
 let runs = args.count > 1 ? Int(args[1]) ?? 20 : 20
-let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "endless", "spectator"]
+let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "nightmare", "endless", "spectator", "contraband"]
 let world = WorldData.shared
 let cfg = GameConfig.shared
 let router = SeaRouter(world: world)
@@ -30,9 +30,10 @@ for diff in difficulties {
     for r in 0..<runs {
         let seed = UInt64(1000 + r * 7919)
         let endless = diff == "endless"
-        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff == "spectator") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff == "spectator")
+        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff == "spectator" || diff == "contraband") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff == "spectator")
         e.state.seenTutorial = true
         var bot = AutoPilot(seed: seed ^ 0xABCDEF)
+        bot.contraband = diff == "contraband"
         var firstBranch = -1, level2 = -1, maxAlert = 0.0
         while !e.state.outcome.isOver && e.state.day < 4000 {
             if let p = e.state.pending, p.government == true {
@@ -57,10 +58,11 @@ for diff in difficulties {
         let o = e.state.outcome.isOver ? "\(e.state.outcome)" : "timeout"
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
-        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d",
+        print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d ach=%@ wanted=%d/%d war=%d deals=%d bribes=%d lost=%d taxSaved=%.0f alien=%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
                      e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count, e.state.routes.filter { $0.mode == .land }.count, e.oversightHotspots.first?.total ?? 0,
-                     e.state.safehouses.count, e.facilities.count, e.activeOperatives.count, e.portfolioValue, e.rivalsAlive.count, e.rivals.filter { $0.relation == .acquired }.count, e.rivals.filter { $0.relation == .destroyed }.count, e.rivals.count, e.state.winnerName ?? "-", e.rivalsAlive.map { e.rivalValuation($0) }.max() ?? 0, e.rivalsAlive.map { e.rivalShare($0) }.max() ?? 0))
+                     e.state.safehouses.count, e.facilities.count, e.activeOperatives.count, e.portfolioValue, e.rivalsAlive.count, e.rivals.filter { $0.relation == .acquired }.count, e.rivals.filter { $0.relation == .destroyed }.count, e.rivals.count, e.state.winnerName ?? "-", e.rivalsAlive.map { e.rivalValuation($0) }.max() ?? 0, e.rivalsAlive.map { e.rivalShare($0) }.max() ?? 0,
+                     e.ex.earned.joined(separator: ","), e.ex.wanted ? 1 : 0, e.ex.stats.wantedDays, e.ex.stats.warDeliveries, e.ex.stats.dealsSigned.count, e.ex.stats.bribes, e.ex.stats.piracyLosses, e.ex.stats.taxSaved, e.ex.alienTrades))
     }
     let s = days.sorted()
     print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen), chases \(chaseEscaped)/\(chasesSeen) escaped")

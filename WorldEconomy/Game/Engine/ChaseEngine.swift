@@ -58,6 +58,7 @@ extension GameEngine {
         r -= d.reputationCutAt100 * state.agent.reputation / 100
         r += min(d.repeatPenaltyMax, d.repeatPenalty * Double(state.agent.chases ?? 0))
         r -= operativeChaseCut(country)
+        if hasPower(country) { r -= exDef.localPower.chaseCut }
         return r
     }
 
@@ -177,6 +178,7 @@ extension GameEngine {
                 state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, max(state.agent.huntRadius, 0) + d.escapeRadiusKm)
             }
             state.agent.escapes += 1
+            if risk >= 0.5 { state.ex.stats.bigEscapes += 1 }
             gainReputation(1)
             ch.result = ChaseResult(escaped: true, title: "甩掉了", text: text, exitID: exit?.id, detour: detour)
             news("灯塔在\(city)的追击中脱身", .good)
@@ -194,6 +196,7 @@ extension GameEngine {
                     state.agent.burned[id] = state.dayInt + Int(cfg.identityRules.burnDays)
                     state.agent.identity = nil
                     state.agent.exposure = 0
+                    state.ex.stats.everBurned = true
                 }
                 state.enforcement = min(100, state.enforcement + 3 * difficulty.enforcementScale)
                 if let h = state.safehouses.first(where: { $0.country != ch.country }) ?? state.safehouses.first {

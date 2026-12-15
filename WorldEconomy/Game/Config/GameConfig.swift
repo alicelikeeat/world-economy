@@ -18,12 +18,15 @@ struct GoodDef: Codable, Identifiable, Hashable {
     var hidden: Bool? = nil   // 预留给以后版本的商品
     let blurb: String
 
-    var isControlled: Bool { category == "controlled" }
+    var isControlled: Bool { category == "controlled" || category == "contraband" }
+    /// 违禁品：只能走私，碰了就会被全球通缉
+    var isContraband: Bool { category == "contraband" }
     var categoryName: String {
         switch category {
         case "consumer": return "日用消费品"
         case "highTariff": return "高关税商品"
         case "controlled": return "管制商品"
+        case "contraband": return "违禁品"
         default: return category
         }
     }
@@ -132,6 +135,8 @@ struct DifficultyDef: Codable, Identifiable, Hashable {
     let enforcementScale: Double
     let seizureScale: Double
     let eventScale: Double
+    /// 1.6：要先拿到某类成就才能选（比如传说成就解锁噩梦难度）
+    var unlock: String? = nil
 }
 
 struct BalanceDef: Codable, Hashable {
@@ -258,6 +263,8 @@ struct GameConfig: Codable {
     let hero: HeroDef
     /// 1.5：城市安全屋、街头追击、代理人、股市、商战
     let business: BusinessConfig
+    /// 1.6：分层关税、腐败、护航、战区、地方势力、政府合作、违禁品、外星贸易、成就
+    let expansion: ExpansionConfig
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

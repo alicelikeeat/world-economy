@@ -149,6 +149,7 @@ extension GameEngine {
         guard var m = state.market, let i = m.positions.firstIndex(where: { $0.id == id }), let s = stock(id) else { return false }
         let p = m.positions[i]
         let value = p.shares * s.price
+        if p.shares < 0 { state.ex.stats.shortProfit += max(0, positionProfit(p)) }
         if value >= 0 { state.cash += value * (1 - tradeFee) }
         else { state.cash += value * (1 + tradeFee) }
         m.positions.remove(at: i)
@@ -180,6 +181,7 @@ extension GameEngine {
             state.countries[hi].oversight = o
         }
         m.laundered += amount
+        state.ex.stats.laundered += amount
         m.lastLaunderDay = state.dayInt
         state.market = m
         news("一笔 \(Money.format(amount)) 的资金在股市里转了几圈，干净了", .info)

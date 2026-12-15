@@ -50,7 +50,9 @@ extension GameEngine {
     /// 追击时，当地有律师或黑客能帮灯塔少一点风险
     func operativeChaseCut(_ country: String) -> Double {
         let n = operatives.filter { $0.status == .idle && $0.country == country && ($0.specialty == "hacker" || $0.specialty == "lawyer") }.count
-        return min(0.1, 0.05 * Double(n))
+        // 间谍提前听到风声
+        let spy = idleOperatives(in: country, "spy").isEmpty ? 0.0 : 0.05
+        return min(0.14, 0.05 * Double(n) + spy)
     }
 
     var hasIdleFinance: Bool { operatives.contains { $0.status == .idle && $0.specialty == "finance" } }
@@ -84,8 +86,12 @@ extension GameEngine {
             if p >= 0.6 { return "这里已经铺得很开了" }
         case "launder":
             if state.cash < m.cost + 10 { return "账上至少要有 \(Money.format(m.cost + 10)) 才能洗" }
-        case "sabotage":
+        case "sabotage", "infiltrate":
             if rivalsIn(target).isEmpty { return "这里没有对手的生意" }
+        case "turn":
+            if p < 0.01 && safehouse(in: target) == nil { return "你在这里还没有落脚点" }
+        case "counterintel":
+            if state.agent.huntLevel < 1 && state.enforcement < 10 { return "现在没人在追你，不用放假线索" }
         default: break
         }
         return nil
@@ -201,6 +207,7 @@ extension GameEngine {
                 switch ops[i].specialty {
                 case "lawyer": state.countries[ci].alert = max(0, state.countries[ci].alert - 0.12 * (0.5 + ops[i].skill))
                 case "hacker": if state.agent.identity != nil { state.agent.exposure = max(0, state.agent.exposure - 0.08 * (0.5 + ops[i].skill)) }
+                case "charm": state.countries[ci].alert = max(0, state.countries[ci].alert - 0.08 * (0.5 + ops[i].skill))
                 default: break
                 }
             }
@@ -229,6 +236,7 @@ extension GameEngine {
         ops[i].mission = nil
         ops[i].status = .idle
         if ok {
+            if m.kind == "turn" || m.kind == "infiltrate" || m.kind == "counterintel" { state.ex.stats.specialOps += 1 }
             ops[i].successes += 1
             ops[i].loyalty = min(100, ops[i].loyalty + 8)
             ops[i].skill = min(1, ops[i].skill + 0.03)
@@ -258,6 +266,29 @@ extension GameEngine {
             case "sabotage":
                 if let r = m.rival { hitRival(r, in: m.target, by: 0.12, gain: 0.04) }
                 news("\(who)在\(name(m.target))截走了对手的一大单生意", .good)
+            case "turn":
+                if let ci = idx(m.target) {
+                    lowerOversight(ci, .customs, 1)
+                    lowerOversight(ci, .police, 0.6)
+                    state.countries[ci].alert = max(0, state.countries[ci].alert - 15)
+                }
+                state.ex.bribes[m.target] = state.dayInt + exDef.corruption.bribeDays
+                news("\(who)和\(name(m.target))几位关键官员交上了朋友，海关和警察那边都松了", .good)
+            case "infiltrate":
+                if let r = m.rival {
+                    exposeRival(r, in: m.target)
+                    hitRival(r, in: m.target, by: 0.08, gain: 0.03)
+                    let take = (4 + 6 * o.skill).rounded()
+                    state.cash += take
+                    news("\(who)混进了\(rival(r)?.name ?? "对手")，带回了客户名单和 \(Money.format(take)) 的账外资金", .good)
+                }
+            case "counterintel":
+                state.enforcement = max(0, state.enforcement - 4)
+                if state.agent.huntLevel >= 2 {
+                    state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 600)
+                }
+                addExposure(-10)
+                news("\(who)放出的假线索把追捕者引向了\(name(m.target))", .good)
             default: break
             }
         } else if state.rng.chance(0.65) {

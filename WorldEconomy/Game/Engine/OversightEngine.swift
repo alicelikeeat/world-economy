@@ -205,7 +205,9 @@ extension GameEngine {
     // MARK: 玩家应对
 
     func easeCost(_ id: String, _ a: Agency) -> Int {
-        1 + oversightLevel(id, a)
+        // 越腐败的地方越好疏通
+        let discount = Int((corruption(id) * Double(exDef.corruption.easeDiscount)).rounded(.down))
+        return max(1, 1 + oversightLevel(id, a) - discount)
     }
 
     func canEase(_ id: String, _ a: Agency) -> String? {

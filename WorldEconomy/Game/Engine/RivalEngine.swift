@@ -190,6 +190,7 @@ extension GameEngine {
         }
         rs[i].relation = .acquired
         rs[i].presence = [:]
+        state.ex.stats.takeovers += 1
         state.rivals = rs
         if var m = state.market, let k = m.stocks.firstIndex(where: { $0.id == id }) {
             m.stocks[k].price *= 1.25
