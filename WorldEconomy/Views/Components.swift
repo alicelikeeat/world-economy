@@ -142,6 +142,8 @@ extension View {
                 }
             }
         }
+        // 年份轴不能从 0 开始，否则数据会挤在最右边
+        .chartXScale(domain: .automatic(includesZero: false))
     }
 
     func valueAxis(_ unit: IndicatorUnit) -> some View {
@@ -199,6 +201,8 @@ struct Sparkline: View {
                     .lineStyle(StrokeStyle(lineWidth: 2))
             }
         }
+        .chartXScale(domain: .automatic(includesZero: false))
+        .chartYScale(domain: .automatic(includesZero: showZero))
         .chartXAxis(.hidden)
         .chartYAxis(.hidden)
         .chartLegend(.hidden)
