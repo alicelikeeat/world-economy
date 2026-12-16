@@ -288,6 +288,12 @@ final class GameController: ObservableObject {
         return nil
     }
 
+    /// 调 AI 强度：旁观时也能随时调（不算动手）
+    func tune(_ f: (inout GameEngine) -> Void) {
+        mutate(f)
+        notify.notificationOccurred(.success)
+    }
+
     func mutate(_ f: (inout GameEngine) -> Void) {
         guard var e = engine else { return }
         f(&e)
@@ -491,12 +497,14 @@ final class GameController: ObservableObject {
         if let i = e.state.routes.firstIndex(where: { $0.dest == "NGA" }) { e.state.routes[i].escort = e.escortOptions(.sea).first?.id }
         // 1.8：几位大人物、忠诚度的征兆、教团、升级等级、更多商品
         demoLoyalty(&e)
+        if mode == "nation" { demoNation(&e) }
         if mode == "chase" {
             e.state.chase = nil
             e.startChase(reason: .raid)
         }
         engine = e
         selectedCountry = (sheet == nil && mode == nil) ? "IND" : nil
+        if mode == "nation" && sheet == nil { selectedCountry = nil }
         requestedSheet = sheet
         speed = 1
         bumpStructure()
@@ -554,6 +562,53 @@ extension GameController {
         e.state.influence = max(e.state.influence, 14)
     }
 
+    /// 截图用：已经建国的一局，带军队、法律、对手国家和一份建国密谋
+    func demoNation(_ e: inout GameEngine) {
+        let d = e.state.dayInt
+        let host = "IND"
+        if let i = e.idx(host) { e.state.countries[i].penetration = max(e.state.countries[i].penetration, 0.86) }
+        let h = e.houses(in: host).first
+        let cap = h?.point ?? e.world.country(host).map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 19, lon: 73)
+        var n = Nation(name: "潮汐联邦", method: "zone", host: host, capital: cap, capitalName: "\(h?.city ?? "孟买")特区",
+                       foundedDay: max(0, d - 70), radiusKm: e.nationDef?.method("zone").radiusKm ?? 260,
+                       support: 68, legitimacy: 52, leverage: 41, nextConflictDay: d + 30)
+        n.treasury = 186
+        n.tariff = 0.08
+        n.laws = ["freePort", "secrecy"]
+        n.passports = 3
+        n.recognized = ["NGA", "BRA", "SGP", "ARE", "PER"]
+        n.sanctions = ["USA"]
+        n.stateFaith = "orbit"
+        n.units = ["coastGuard": 2, "navy": 1, "intel": 1]
+        n.mercs = ["special": 1]
+        n.minister = e.state.operatives?.first { $0.codename == "鲸鲨" }?.id
+        n.conflicts = 3
+        n.conflictsWon = 2
+        var w = e.state.nations ?? NationWorld()
+        w.mine = n
+        w.lastDiplomacyDay = d - 4
+        let groups = e.rivals.filter { $0.relation == .rival }
+        if let r = groups.first {
+            let rh = r.presence.filter { $0.key != host }.max { $0.value < $1.value }?.key ?? r.hq
+            let c = e.world.country(rh)
+            w.rivals.append(RivalNation(id: r.id, name: "\(r.short)·北辰共和国", group: r.name, method: "proxy", host: rh,
+                                        capital: c.map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 50, lon: 10),
+                                        capitalName: "\(e.name(rh))首都", foundedDay: d - 40, radiusKm: 420, power: 4, color: r.color))
+        }
+        if groups.count > 1 {
+            let r = groups[1]
+            let rh = r.presence.max { $0.value < $1.value }?.key ?? r.hq
+            w.plots.append(NationPlot(rival: r.id, host: rh, day: d + 18, spotted: true))
+        }
+        e.state.nations = w
+        e.state.agent.huntLevel = 1
+        // 几个国家能看出强弱的 AI 强度
+        if var rs = e.state.rivals {
+            for i in rs.indices { rs[i].level = [3, 4, 2, 5, 1][i % 5]; rs[i].trend = [0.12, 0.31, -0.05, 0.22, -0.14][i % 5] }
+            e.state.rivals = rs
+        }
+    }
+
     /// 截图用：AI 旁观模式跑到中盘
     func demoSpectate(sheet: GameSheet? = nil) {
         newGame(hq: "DEU", difficultyID: "normal", weekly: nil, store: nil, spectator: true)
@@ -584,6 +639,12 @@ extension GameController {
             e.applyMeddle(.taxDown, group: nil, country: e.state.hq)
             if var m = e.state.meddle { m.points = 2; e.state.meddle = m }
         }
+        if var rs = e.state.rivals {
+            for i in rs.indices { rs[i].level = [5, 3, 4, 2, 1][i % 5]; rs[i].trend = [0.28, 0.09, 0.17, -0.06, -0.2][i % 5] }
+            e.state.rivals = rs
+        }
+        e.state.pilotLevel = 3
+        e.state.rubberBand = true
         engine = e
         pilot = p
         requestedSheet = sheet

@@ -159,6 +159,9 @@ struct NewGameSheet: View {
     @State private var difficulty = "normal"
     @State private var mode: Int
     @State private var meddleLevel: MeddleLevel = .light
+    @State private var aiLevel = 0
+    @State private var pilotLevel = 3
+    @State private var rubber = false
     @State private var search = ""
     private let world = WorldData.shared
     private let cfg = GameConfig.shared
@@ -238,6 +241,7 @@ struct NewGameSheet: View {
                                 }
                             }
                         }
+                        AIStartPicker(level: $aiLevel, pilot: $pilotLevel, rubber: $rubber, spectator: mode == 2)
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
@@ -263,7 +267,7 @@ struct NewGameSheet: View {
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
-                    Button { start(hq, difficulty, mode, mode == 2 ? [meddleLevel.option] : Array(startPicks).sorted()) } label: {
+                    Button { start(hq, difficulty, mode, startOptions) } label: {
                         Text(mode == 2 ? "开始观战" : "在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
@@ -275,6 +279,13 @@ struct NewGameSheet: View {
             .navigationTitle("新游戏")
             .navigationBarTitleDisplayMode(.inline)
         }
+    }
+
+    private var startOptions: [String] {
+        var o = mode == 2 ? [meddleLevel.option, "pilot\(pilotLevel)"] : Array(startPicks).sorted()
+        if aiLevel > 0 { o.append("ai\(aiLevel)") }
+        if rubber { o.append("rubber") }
+        return o
     }
 
     private func modeButton(_ title: String, _ note: String, on: Bool, action: @escaping () -> Void) -> some View {

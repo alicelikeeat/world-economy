@@ -23,6 +23,7 @@ struct MeddleSheet: View {
                     VStack(alignment: .leading, spacing: 12) {
                         SheetTitle(title: "干预", subtitle: "你不能替任何集团做决定，但可以在背后推一把。")
                         pointsCard(e, m)
+                        AIStrengthCard(game: game, e: e)
                         if m.level == .none {
                             Text("这局选的是纯旁观，没有干预点。下一局开局时可以选「适度」或「较多」。")
                                 .font(.callout).glassText(.white.opacity(0.8))

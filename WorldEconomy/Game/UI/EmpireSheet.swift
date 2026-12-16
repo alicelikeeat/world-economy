@@ -4,7 +4,7 @@ import SwiftUI
 // 1.5 新玩法都在这里。四个分页用一条玻璃分段条切换。
 
 enum EmpireTab: String, CaseIterable, Identifiable {
-    case operatives, faith, market, rivals, cities, underworld
+    case operatives, faith, market, rivals, cities, underworld, nation
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -14,6 +14,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .rivals: return "商战"
         case .cities: return "城市据点"
         case .underworld: return "江湖"
+        case .nation: return "国家"
         }
     }
     var symbol: String {
@@ -24,6 +25,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .rivals: return "flag.2.crossed.fill"
         case .cities: return "building.2.fill"
         case .underworld: return "globe.asia.australia.fill"
+        case .nation: return "flag.fill"
         }
     }
     var tint: Color {
@@ -34,6 +36,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .rivals: return GameColor.coral
         case .cities: return GameColor.amber
         case .underworld: return GameColor.sky
+        case .nation: return GameColor.mint
         }
     }
 }
@@ -57,6 +60,7 @@ struct EmpireSheet: View {
                         case .rivals: RivalsPane(game: game, e: e)
                         case .cities: CitiesPane(game: game, e: e)
                         case .underworld: UnderworldPane(game: game, e: e)
+                        case .nation: NationPane(game: game, e: e)
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 30)
@@ -96,13 +100,13 @@ struct EmpireSheet: View {
 
 // MARK: 共用小件
 
-private extension View {
+extension View {
     func empireCard(tint: Color? = nil) -> some View {
         self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint)
     }
 }
 
-private struct PaneHeader: View {
+struct PaneHeader: View {
     let title: String
     let symbol: String
     let color: Color
@@ -117,7 +121,7 @@ private struct PaneHeader: View {
     }
 }
 
-private struct MiniGlassButton: View {
+struct MiniGlassButton: View {
     let title: String
     var enabled = true
     var tint: Color? = nil
@@ -132,7 +136,7 @@ private struct MiniGlassButton: View {
     }
 }
 
-private struct Pill: View {
+struct Pill: View {
     let text: String
     var symbol: String? = nil
     var color: Color = .white
@@ -591,13 +595,19 @@ private struct MarketPane: View {
 
 // MARK: 商战
 
-private struct RivalsPane: View {
+struct RivalsPane: View {
     @ObservedObject var game: GameController
     let e: GameEngine
 
     var body: some View {
         VStack(spacing: 12) {
-            StandingsCard(e: e)
+            if e.state.isSpectator {
+                AIStrengthCard(game: game, e: e)
+                StandingsCard(e: e)
+            } else {
+                StandingsCard(e: e)
+                AIStrengthCard(game: game, e: e)
+            }
             ForEach(e.rivals.filter { $0.relation != .acquired && $0.relation != .destroyed }) { r in rivalCard(r) }
             let gone = e.rivals.filter { $0.relation == .acquired || $0.relation == .destroyed }
             if !gone.isEmpty {
@@ -684,11 +694,21 @@ struct StandingsCard: View {
                            trailing: "目标 \(e.difficulty.targetCountries) 个分部")
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
-                let c = r.me ? GameColor.amber : RivalsPane.color(e.rivals.first { $0.name == r.name }?.color ?? i)
+                let g = e.rivals.first { $0.name == r.name }
+                let c = r.me ? GameColor.amber : RivalsPane.color(g?.color ?? i)
+                let lv: AILevelDef? = r.me ? (e.state.isSpectator ? e.pilotLevelDef : nil) : g.flatMap { e.rivalLevelDef($0) }
+                let trend = r.me ? e.state.pilotTrend : g?.trend
                 HStack(spacing: 8) {
                     Text("\(i + 1)").font(.caption.weight(.heavy)).monospacedDigit().glassText(c).frame(width: 14)
                     Text(r.name).font(.caption.weight(.semibold)).lineLimit(1).glassText(r.alive ? .white : .white.opacity(0.4))
                         .frame(width: compact ? 74 : 96, alignment: .leading)
+                    if let lv, r.alive {
+                        Image(systemName: lv.symbol).font(.system(size: 10, weight: .bold)).glassText(AIStrengthCard.color(lv.level)).frame(width: 14)
+                    }
+                    if let trend, r.alive, abs(trend) >= 0.05 {
+                        Image(systemName: trend > 0 ? "arrow.up.right" : "arrow.down.right").font(.system(size: 9, weight: .heavy))
+                            .glassText(trend > 0 ? GameColor.mint : GameColor.coral)
+                    }
                     GlassMeter(value: r.value / top, color: r.alive ? c : .gray, height: compact ? 5 : 7)
                     Text("\(r.countries)").font(.caption2.weight(.bold)).monospacedDigit().glassText(.white.opacity(0.8)).frame(width: 20, alignment: .trailing)
                 }

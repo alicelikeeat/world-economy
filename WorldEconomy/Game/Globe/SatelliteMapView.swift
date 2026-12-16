@@ -127,6 +127,12 @@ final class RouteOverlay: MKPolyline {
 
 final class HuntRingOverlay: MKCircle {}
 
+/// 1.9：国家的领土（以首都为中心的圆）
+final class TerritoryOverlay: MKCircle {
+    var color: UIColor = .white
+    var mine = false
+}
+
 // MARK: - 玻璃标记
 
 final class GlassMarkerView: MKAnnotationView {
@@ -354,6 +360,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var routeOverlays: [Int: (sig: String, overlays: [RouteOverlay])] = [:]
     private var routeGeo: [Int: (points: [GeoPoint], cumulative: [Double])] = [:]
     private var ring: HuntRingOverlay?
+    private var territories: [TerritoryOverlay] = []
+    private var territorySig = ""
     private var ringSig = ""
     private var placedCamera = false
     private var placeMarks: [Int: PlaceAnnotation] = [:]
@@ -662,11 +670,42 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             agentMarks.append(GameAnnotation(kind: .station, coordinate: e.alienPoint.coordinate, symbol: "sparkles",
                                              tint: GamePalette.mint, label: e.exDef.alien.stationName, size: 30))
         }
+        // 1.9：国家的旗帜
+        if let n = e.myNation {
+            agentMarks.append(GameAnnotation(kind: .safehouse(n.host), coordinate: n.capital.coordinate, symbol: "flag.fill",
+                                             tint: GamePalette.mint, label: n.name, size: 30))
+        }
+        for rn in e.rivalNations {
+            agentMarks.append(GameAnnotation(kind: .safehouse(rn.host), coordinate: rn.capital.coordinate, symbol: "flag.fill",
+                                             tint: rivalTints[rn.color % rivalTints.count], label: selected == rn.host ? rn.name : nil, size: 26))
+        }
         agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         v.addAnnotations(agentMarks)
     }
 
+    /// 领土：自己的国家用薄荷绿，AI 商会的国家用它们的颜色
+    private func rebuildTerritory(_ e: GameEngine) {
+        guard let v = map else { return }
+        let rivalTints = [GamePalette.coral, GamePalette.sky, GamePalette.amber, GamePalette.purple,
+                          UIColor(red: 0.6, green: 0.9, blue: 0.4, alpha: 1), UIColor.systemPink]
+        var want: [(GeoPoint, Double, UIColor, Bool)] = []
+        if let n = e.myNation { want.append((n.capital, n.radiusKm, GamePalette.mint, true)) }
+        for rn in e.rivalNations { want.append((rn.capital, rn.radiusKm, rivalTints[rn.color % rivalTints.count], false)) }
+        let sig = want.map { "\(Int($0.0.lat * 10)),\(Int($0.0.lon * 10)),\(Int($0.1)),\($0.3)" }.joined(separator: "|")
+        guard sig != territorySig else { return }
+        territorySig = sig
+        if !territories.isEmpty { v.removeOverlays(territories); territories = [] }
+        for w in want {
+            let o = TerritoryOverlay(center: w.0.coordinate, radius: w.1 * 1000)
+            o.color = w.2
+            o.mine = w.3
+            territories.append(o)
+        }
+        if !territories.isEmpty { v.addOverlays(territories, level: .aboveRoads) }
+    }
+
     private func rebuildRing(_ e: GameEngine) {
+        rebuildTerritory(e)
         guard let v = map else { return }
         let wantRing = e.state.agent.huntLevel >= 2 ? e.state.agent.huntCenter : nil
         let sig = wantRing.map { "\(Int($0.lat * 10))-\(Int($0.lon * 10))-\(Int(e.state.agent.huntRadius / 20))" } ?? ""
@@ -724,6 +763,14 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
                 r.lineWidth = 2.2
                 if o.dashed { r.lineDashPattern = [6, 5] }
             }
+            return r
+        }
+        if let t = overlay as? TerritoryOverlay {
+            let r = MKCircleRenderer(circle: t)
+            r.strokeColor = t.color.withAlphaComponent(0.95)
+            r.fillColor = t.color.withAlphaComponent(t.mine ? 0.16 : 0.11)
+            r.lineWidth = t.mine ? 2.5 : 1.8
+            if !t.mine { r.lineDashPattern = [4, 4] }
             return r
         }
         if let c = overlay as? HuntRingOverlay {

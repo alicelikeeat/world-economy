@@ -334,6 +334,7 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
                 rgb = coral; a = 0.10 * alert
             }
             if d.id == e.state.hq { rgb = mint; a = 0.3 }
+            if let n = e.myNation, n.method == "proxy", d.id == n.host { rgb = mint; a = 0.38 }
             if d.id == selected { rgb = simd_mix(rgb, SIMD3(repeating: 1), SIMD3(repeating: 0.25)); a = min(0.36, max(a + 0.08, 0.2)) }
             if a > 0 { colors[d.index] = SIMD4(rgb, a) }
         }
@@ -396,6 +397,13 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         for z in e.ex.wars {
             guard let d = e.world.country(z.country) else { continue }
             markersNode.addChildNode(RouteBuilder.marker(symbol: "flame.fill", color: GamePalette.coral, at: d.labelPoint, size: 0.034))
+        }
+        // 1.9：国家的旗帜
+        if let n = e.myNation {
+            markersNode.addChildNode(RouteBuilder.marker(symbol: "flag.fill", color: GamePalette.mint, at: n.capital, size: 0.045))
+        }
+        for rn in e.rivalNations {
+            markersNode.addChildNode(RouteBuilder.marker(symbol: "flag.fill", color: GamePalette.coral, at: rn.capital, size: 0.034))
         }
         if e.ex.alienContact {
             markersNode.addChildNode(RouteBuilder.marker(symbol: "sparkles", color: GamePalette.mint, at: e.alienPoint, size: 0.04))
