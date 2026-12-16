@@ -747,8 +747,8 @@ extension GameController {
         let b1 = e.base(house: h1.id)?.id ?? 0
         switch mode {
         case "basemap":
-            selectedCountry = "IND"
-            if let p = e.def("IND")?.labelPoint { pendingFocus = (p, 6_000_000) }
+            selectedCountry = nil
+            if let p = e.def("IND")?.labelPoint { pendingFocus = (p, 6_500_000) }
         case "basesheet": pendingFocus = nil; requestedSheet = .base(b1)
         case "basehire": pendingFocus = nil; requestedSheet = .base(h3.flatMap { e.base(house: $0.id)?.id } ?? b1)
         default: pendingFocus = nil; requestedSheet = .empire(.bases)
