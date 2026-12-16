@@ -3924,11 +3924,11 @@
    8
   ],
   "treasuryCap": [
+   30,
    60,
-   120,
-   220,
-   380,
-   600
+   100,
+   160,
+   240
   ],
   "incomePerLevel": 0.32,
   "stances": [
@@ -4047,7 +4047,7 @@
   "bonusCooldown": 10,
   "rivalMax": 3,
   "rivalEvery": 28,
-  "rivalGrowth": 0.0012,
+  "rivalGrowth": 0.0005,
   "bossNames": [
    "老秤",
    "铁扇",

@@ -610,10 +610,12 @@ extension GameEngine {
             if (day - rb.founded) > 0, (day - rb.founded) % 40 == 0, rb.level < 4 { w.rivalBases[i].level += 1 }
             guard let ri = rs.firstIndex(where: { $0.id == rb.rival }) else { continue }
             let g = d.rivalGrowth * Double(rb.level) * (rb.stance == "expand" ? 1.3 : rb.stance == "stealth" ? 0.7 : 1)
-            rs[ri].presence[rb.country] = min(1, (rs[ri].presence[rb.country] ?? 0) + g)
+            // 份额到四成五以后基地就帮不上多少了
+            if (rs[ri].presence[rb.country] ?? 0) < 0.45 { rs[ri].presence[rb.country] = (rs[ri].presence[rb.country] ?? 0) + g }
             if let nb = def(rb.country)?.neighbors, !nb.isEmpty, state.rng.chance(0.3) {
                 let n = nb[state.rng.int(nb.count)]
-                if (rs[ri].presence[n] ?? 0) > 0.01 { rs[ri].presence[n] = min(1, (rs[ri].presence[n] ?? 0) + g * 0.5) }
+                let pn = rs[ri].presence[n] ?? 0
+                if pn > 0.01 && pn < 0.45 { rs[ri].presence[n] = pn + g * 0.5 }
             }
             // 对手被盯得紧时基地可能被端
             let risk = max(0, rs[ri].heat - 55) / 3000 * (rb.stance == "stealth" ? 0.5 : 1)
@@ -658,7 +660,7 @@ extension GameEngine {
     mutating func autoManageBases() {
         guard let d = basesDef else { return }
         // 有钱就把最大的安全屋改成基地
-        if bases.count < baseCap, state.cash > d.cost(toLevel: 1) * 3 {
+        if bases.count < baseCap, state.dayInt > 60, state.cash > d.cost(toLevel: 1) * 4 {
             let cands = state.safehouses.filter { base(house: $0.id) == nil }
                 .sorted { (cstate($0.country)?.penetration ?? 0) > (cstate($1.country)?.penetration ?? 0) }
             if let h = cands.first { makeBase(house: h.id) }
@@ -678,7 +680,7 @@ extension GameEngine {
             setBaseStance(b.id, s)
             setBaseCut(b.id, boss.loyalty < 40 ? "low" : boss.loyalty > 70 ? "high" : "normal")
             if boss.loyalty < 40, canBonus(b.id) == nil { bonusBoss(b.id) }
-            if canUpgradeBase(b.id) == nil, state.cash > d.cost(toLevel: b.level + 1) * 2.5 { upgradeBase(b.id) }
+            if canUpgradeBase(b.id) == nil, state.cash > d.cost(toLevel: b.level + 1) * 3 { upgradeBase(b.id) }
             if b.treasury < d.expandCost, state.cash > 60 { fundBase(b.id, 20) }
         }
     }

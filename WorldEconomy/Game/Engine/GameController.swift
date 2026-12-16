@@ -665,7 +665,7 @@ final class GameController: ObservableObject {
         selectedPlace = nil
         if mode == "flowmap" {
             selectedCountry = nil
-            if let p = e.def(id)?.labelPoint { pendingFocus = (p, 2_600_000) }
+            if let p = e.def(id)?.labelPoint { pendingFocus = (p, 6_500_000) }
         } else {
             pendingFocus = nil
             requestedSheet = .flow(mode == "flowbatch" ? .batches : mode == "flowmarket" ? .markets : .stock)
@@ -748,7 +748,7 @@ extension GameController {
         switch mode {
         case "basemap":
             selectedCountry = "IND"
-            if let p = e.def("IND")?.labelPoint { pendingFocus = (p, 3_200_000) }
+            if let p = e.def("IND")?.labelPoint { pendingFocus = (p, 6_000_000) }
         case "basesheet": pendingFocus = nil; requestedSheet = .base(b1)
         case "basehire": pendingFocus = nil; requestedSheet = .base(h3.flatMap { e.base(house: $0.id)?.id } ?? b1)
         default: pendingFocus = nil; requestedSheet = .empire(.bases)
