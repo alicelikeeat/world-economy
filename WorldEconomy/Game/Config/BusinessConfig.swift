@@ -142,6 +142,7 @@ struct RivalsDef: Codable, Hashable {
     var entryCost: Double? = nil
     var spectatorBoost: Double? = nil // 旁观模式里对手跑得更快
     var winNetWorthShare: Double? = nil // 对手称霸要达到你胜利资产目标的几成
+    var winCountryShare: Double? = nil // 对手称霸要占的国家数是你胜利目标的几倍
     var acquireFloor: Double? = nil
 }
 

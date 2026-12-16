@@ -2542,8 +2542,8 @@
    "growth": 0.012,
    "entryPresence": 0.05,
    "entryCost": 6,
-   "spectatorBoost": 1.35,
-   "winNetWorthShare": 0.55,
+   "spectatorBoost": 1.2,
+   "winNetWorthShare": 0.8, "winCountryShare": 1.3,
    "acquireFloor": 40
   },
   "facilities": [

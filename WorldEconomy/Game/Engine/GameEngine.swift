@@ -754,7 +754,7 @@ struct GameEngine {
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
         else if !state.isEndless && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
-        else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth * (rivalDef.winNetWorthShare ?? 1) && rivalShare($0) >= difficulty.targetCountries }) {
+        else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth * (rivalDef.winNetWorthShare ?? 1) && Double(rivalShare($0)) >= Double(difficulty.targetCountries) * (rivalDef.winCountryShare ?? 1) }) {
             state.winnerName = r.name
             finish(.rivalWon)
         }
