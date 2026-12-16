@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 7
+    static let currentVersion = 8
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -235,6 +235,10 @@ struct GameState: Codable {
     var aiLowered: Bool? = nil
     var rubber: [String: Double]? = nil
     var autoManage: AutoManage? = nil
+
+    // 1.11
+    /// 货物流动：每批货的去向、库存、市场饱和、海关排队、航线流量
+    var flow: FlowState? = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）

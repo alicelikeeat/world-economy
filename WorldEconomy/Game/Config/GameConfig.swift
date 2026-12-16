@@ -273,6 +273,8 @@ struct GameConfig: Codable {
     var aiLevels: AILevelsDef? = nil
     /// 1.10：城市的条件和特色
     var cities: CitiesDef? = nil
+    /// 1.11：货物流动、库存、海关排队
+    var flow: FlowDef? = nil
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

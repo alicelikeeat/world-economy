@@ -107,7 +107,7 @@ struct GameEngine {
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets + stockValue() * 0.5 }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -464,8 +464,10 @@ struct GameEngine {
     }
 
     private func speedFactor(_ r: RouteState) -> Double {
-        guard r.mode == .sea else { return 1 }
-        var f = 1.0
+        // 1.11：目的地海关堵了，去的路上就慢
+        let q = r.outbound ? queueSpeed(r.dest) : 1
+        guard r.mode == .sea else { return q }
+        var f = q
         let ro = def(r.origin)?.region, rd = def(r.dest)?.region
         for e in state.effects where e.kind == "storm" && (e.target == ro || e.target == rd) { f *= e.value }
         return f
@@ -502,11 +504,13 @@ struct GameEngine {
             let pirates = r.mode == .sea && piracyChance(mode: r.mode, origin: r.origin, dest: r.dest, chokepoints: r.chokepoints) > 0 && !(isWarZone(r.dest) && state.rng.chance(0.5))
             state.routes[ri].trips += 1
             state.routes[ri].lastResult = pirates ? "被海盗劫走" : "毁于战火"
+            flowLost(route: r, value: est.revenue, status: "lost", note: pirates ? "\(r.mode.name)从\(name(r.origin))出发，在海上被海盗劫走" : "\(r.mode.name)从\(name(r.origin))出发，在\(name(r.dest))附近毁于战火")
             state.ex.stats.piracyLosses += 1
             news(pirates ? "你去\(name(r.dest))的货船在海上被海盗劫持，一批\(g.name)没了" : "一批运往\(name(r.dest))的\(g.name)毁于战火", .bad)
             return
         }
         if let e = exDef.escort(r.escort), e.alert > 0 { state.countries[di].alert = min(100, state.countries[di].alert + e.alert) }
+        if r.mode != .land { flowArrive(r.dest) }
         let alertMult = max(0.2, 1 + effect("alertGain"))
         var seized = false
         var seizer: String? = nil
@@ -514,7 +518,7 @@ struct GameEngine {
             if r.mode == .land {
                 let cut = max(0.5, 1 + facilityEffect(r.dest, "landSeizure"))
                 for (c, p) in landSeizureSteps(dest: r.dest, transit: r.transit ?? [], good: g) where state.rng.chance(p * cut) { seizer = c; break }
-            } else if state.rng.chance(est.seizure) {
+            } else if state.rng.chance(est.seizure * queueInspect(r.dest)) {
                 seizer = r.dest
             }
         }
@@ -533,14 +537,18 @@ struct GameEngine {
             addExposure(cfg.identityRules.exposurePerSeizure * g.risk)
             if g.isContraband { contrabandSeized(si) }
             news(atBorder ? "你的卡车车队在\(name(sz))边境被拦下，一批\(g.name)被扣" : "\(name(r.dest))海关查扣了你的一批\(g.name)", .bad)
+            flowLost(route: r, value: est.revenue, status: "seized", note: atBorder ? "\(r.mode.name)从\(name(r.origin))出发，在\(name(sz))边境被扣" : "\(r.mode.name)从\(name(r.origin))出发，被\(name(r.dest))海关查扣")
         } else {
             var rev = est.revenue
             for e in state.effects where e.kind == "profitShare" && e.target == r.dest { rev *= max(0, 1 - e.value) }
+            let full = rev
+            // 1.11：市场饱和时只能当场卖掉一部分，剩下的进库存
+            rev = flowDeliver(route: r, revenue: rev)
             state.cash += rev
             state.totalRevenue += rev
             state.routes[ri].profit += rev
             state.countries[di].revenue += rev
-            state.routes[ri].lastResult = "送达，收入 \(Money.format(rev))"
+            state.routes[ri].lastResult = rev < full - 0.0001 ? "送达，卖掉 \(Money.format(rev))，其余进库存" : "送达，收入 \(Money.format(rev))"
             if est.warPremium { state.ex.stats.warDeliveries += 1 }
             if r.smuggling {
                 state.ex.stats.everSmuggled = true
@@ -689,6 +697,7 @@ struct GameEngine {
 
         // 1.5：城市设施、代理人、股市、对手集团
         facilitiesDaily()
+        flowDaily()
         operativesDaily()
         faithDaily()
         marketDaily()

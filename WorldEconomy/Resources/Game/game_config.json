@@ -1,5 +1,5 @@
 {
- "version": 9,
+ "version": 10,
  "goods": [
   {
    "id": "electronics",
@@ -3858,5 +3858,51 @@
   "rentCostPower": 0.5,
   "estateMinSize": 3,
   "estateAssetShare": 0.6
+ },
+ "flow": {
+  "glutPerBatch": 0.35,
+  "glutDecay": 0.06,
+  "glutFree": 0.6,
+  "glutSlope": 0.7,
+  "minSellShare": 0.3,
+  "marketBase": 0.6,
+  "marketGDP": 12,
+  "marketCityDemand": 0.4,
+  "marketPerOutlet": 0.3,
+  "stockSellRate": 0.07,
+  "feeOwnWarehouse": 0.002,
+  "feeRented": 0.008,
+  "warehouseShelfMult": 1.6,
+  "shelfDays": {
+   "coffee": 45,
+   "fashion": 90,
+   "medicine": 120,
+   "electronics": 150,
+   "chips": 180,
+   "batteries": 240,
+   "solar": 300,
+   "contraband": 60
+  },
+  "scrappable": [
+   "electronics",
+   "batteries",
+   "solar",
+   "chips"
+  ],
+  "dumpShare": 0.55,
+  "scrapShare": 0.3,
+  "transferFee": 0.1,
+  "contrabandAlertPerDay": 0.25,
+  "destroyAlert": 4,
+  "destroyExposure": 3,
+  "queuePerBatch": 1,
+  "queueDecay": 0.18,
+  "queueCapacity": 2.5,
+  "queueSlow": 0.12,
+  "queueSlowMax": 0.4,
+  "queueInspectCut": 0.05,
+  "queueInspectCutMax": 0.25,
+  "volumeDecay": 0.04,
+  "batchLog": 120
  }
 }
