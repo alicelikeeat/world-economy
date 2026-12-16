@@ -20,6 +20,7 @@ struct GameSheetHost: View {
             case .howTo: NavigationStack { HowToPlayView() }
             case .cheats: CheatSheet(game: game)
             case .empire(let t): EmpireSheet(game: game, tab: t)
+            case .offlineMaps: OfflineMapsView(engine: game.engine, game: game)
             }
         }
         .presentationDetents(detents)
@@ -30,7 +31,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .concept, .howTo, .agent, .empire: return [.large]
+        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
@@ -121,6 +122,7 @@ struct RoutesSheet: View {
                 }
                 .buttonStyle(.plain)
             }
+            RouteSnapshotThumb(route: r, tint: tint)
             HStack(spacing: 0) {
                 miniStat("送达", "\(r.trips) 趟")
                 miniStat("累计利润", Money.format(r.profit), r.profit >= 0 ? GameColor.mint : GameColor.coral)
@@ -954,6 +956,7 @@ struct HowToPlayView: View {
             VStack(alignment: .leading, spacing: 12) {
                 section("目标", "经营一家跨国贸易公司。让身家达到目标，同时在足够多的国家把渗透率做到 30% 以上。", "flag.checkered", GameColor.mint)
                 section("开航线", "从总部或分部出发，选目的地、运输方式、货物，以及合规还是走私。海运慢但量大；空运快但运费高，适合贵重的货；陆运沿陆地边境走，最便宜，但每过一个国家都有一道关卡。", "point.topleft.down.to.point.bottomright.curvepath", GameColor.mint)
+                section("离线地图", "苹果不让别的 app 下载它的离线地图，所以《暗流》有两招：联网时自动拍下你据点所在街区和常走航线的苹果地图；也可以在「离线地图」里按城市下载开源的 OpenStreetMap 街道图，每次一个城市、不超过 50 MB。断网时，追击画面会先用离线街道图，其次用街区快照，都没有就画示意图。", "map.fill", GameColor.mint)
                 section("时间和画面", "顶部可以暂停，或者在 ×1、×2、×4、×8 之间切换速度。打开面板和菜单时时间会停。菜单里能切换「画面」：流畅、均衡、省电，手机变热时会自动省电；也能在苹果 3D 卫星图和离线地球之间切换。", "timer", .cyan)
                 section("渗透和扩散", "货送到一个国家，你在那里的渗透率就会上升，并且像传染一样自己慢慢长大，还会越过陆地边境、借航空枢纽跳到远方。渗透率到 30% 的国家成为分部，可以从那里开新航线。", "circle.hexagongrid", .cyan)
                 section("走私和警觉", "走私不交关税，赚得更多，但海关可能查扣你的货，目的国警觉会上升。太多国家警觉太高，全球联合执法进度就会上涨，到 100% 游戏失败。", "eye", GameColor.purple)

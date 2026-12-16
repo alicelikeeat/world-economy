@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 游戏主界面：地球 + 玻璃 HUD
 
 enum GameSheet: Identifiable, Equatable {
-    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab)
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps
 
     var id: String {
         switch self {
@@ -17,6 +17,7 @@ enum GameSheet: Identifiable, Equatable {
         case .howTo: return "howto"
         case .cheats: return "cheats"
         case .empire(let t): return "empire-\(t.rawValue)"
+        case .offlineMaps: return "offline-maps"
         }
     }
 }
@@ -63,6 +64,7 @@ struct GamePlayView: View {
             Button(mapMode == "apple" ? "地图：切换到离线地球" : "地图：切换到苹果 3D 卫星图") {
                 mapMode = mapMode == "apple" ? "globe" : "apple"
             }
+            Button("离线地图") { sheet = .offlineMaps }
             Button("\(energy.label)（点一下切换）") {
                 energy.cycle()
                 game.showToast("画面：\(energy.chosen.name)。\(Self.energyHint(energy.chosen))")
@@ -79,6 +81,13 @@ struct GamePlayView: View {
             }
         }
         .onDisappear { OrientationLock.set(false) }
+        // 联网时，据点或航线变了就补拍街区和航线快照（等几秒，别和动画抢）
+        .task(id: game.structureVersion) {
+            guard !game.isSpectating, let e = game.engine, e.state.chase == nil else { return }
+            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            if Task.isCancelled { return }
+            await MapSnapshotCache.shared.refresh(for: e, limit: 3)
+        }
     }
 
     static func energyHint(_ m: EnergyMode) -> String {

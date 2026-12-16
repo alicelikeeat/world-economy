@@ -1,4 +1,4 @@
-name: Build unsigned IPA
+name: Build unsigned IPA (暗流)
 
 on:
   push:
@@ -16,7 +16,7 @@ jobs:
   build:
     if: "!contains(github.event.head_commit.message, '[no-ipa]')"
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 45
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
 
@@ -65,32 +65,33 @@ jobs:
           set -o pipefail
           xcodebuild \
             -project WorldEconomy.xcodeproj \
-            -scheme WorldEconomy \
+            -scheme DarkCurrent \
             -configuration Release \
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            -skipPackagePluginValidation \
             build | tee xcodebuild.log | grep -E "error:|warning: unre|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Release-iphoneos/WorldEconomy.app
+          test -d build/Build/Products/Release-iphoneos/DarkCurrent.app
 
       - name: Package IPA
         run: |
-          PL=build/Build/Products/Release-iphoneos/WorldEconomy.app/Info.plist
+          PL=build/Build/Products/Release-iphoneos/DarkCurrent.app/Info.plist
           VERSION=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$PL")
           BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$PL")
           echo "VERSION=$VERSION" >> $GITHUB_ENV
           echo "BUILD=$BUILD" >> $GITHUB_ENV
           mkdir -p Payload
-          cp -R build/Build/Products/Release-iphoneos/WorldEconomy.app Payload/
-          zip -qry WorldEconomy-unsigned.ipa Payload
-          ls -lh WorldEconomy-unsigned.ipa
+          cp -R build/Build/Products/Release-iphoneos/DarkCurrent.app Payload/
+          zip -qry DarkCurrent-unsigned.ipa Payload
+          ls -lh DarkCurrent-unsigned.ipa
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: WorldEconomy-unsigned-ipa
-          path: WorldEconomy-unsigned.ipa
+          name: DarkCurrent-unsigned-ipa
+          path: DarkCurrent-unsigned.ipa
 
       - name: Upload build log on failure
         if: failure()
@@ -104,12 +105,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          # 发布页用 App 自己的版本号和构建号，比如 v1.3.1-build6
-          TAG="v${VERSION}-build${BUILD}"
+          # 世界经济 app 暂停在 1.6.0，现在只出《暗流》。
+          # 发布页用 App 自己的版本号和构建号，加前缀免得和世界经济的标签撞上，比如 DarkCurrent-v1.7.0-build11
+          TAG="DarkCurrent-v${VERSION}-build${BUILD}"
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" WorldEconomy-unsigned.ipa --clobber
+            gh release upload "$TAG" DarkCurrent-unsigned.ipa --clobber
           else
-            gh release create "$TAG" WorldEconomy-unsigned.ipa \
-              --title "世界经济 ${VERSION} (build ${BUILD})" \
+            gh release create "$TAG" DarkCurrent-unsigned.ipa \
+              --title "暗流 ${VERSION} (build ${BUILD})" \
               --notes "未签名 IPA，用 AltStore / Sideloadly / TrollStore 等工具侧载。提交：${GITHUB_SHA::7}"
           fi

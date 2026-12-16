@@ -1,4 +1,4 @@
-name: Simulator screenshots
+name: Simulator screenshots (暗流)
 
 on:
   workflow_dispatch:
@@ -6,9 +6,12 @@ on:
       runner:
         description: "macOS runner label (macos-15 or macos-15-intel when arm64 is busy)"
         default: macos-15
+      shots:
+        description: "要截的页面，空格分隔（留空就截默认这一组）"
+        default: ""
   push:
     branches: [main]
-    paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/**']
+    paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/**', 'DarkCurrent/**']
 
 permissions:
   contents: write
@@ -17,7 +20,7 @@ jobs:
   shots:
     if: "!contains(github.event.head_commit.message, '[no-ipa]')"
     runs-on: ${{ inputs.runner || 'macos-15' }}
-    timeout-minutes: 50
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
 
@@ -84,25 +87,32 @@ jobs:
       - name: Build for simulator
         run: |
           set -o pipefail
-          xcodebuild -project WorldEconomy.xcodeproj -scheme WorldEconomy -configuration Debug \
+          xcodebuild -project WorldEconomy.xcodeproj -scheme DarkCurrent -configuration Debug \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build \
-            CODE_SIGNING_ALLOWED=NO build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
+            CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Debug-iphonesimulator/DarkCurrent.app
 
       - name: Take screenshots
+        env:
+          SHOTS_IN: ${{ inputs.shots }}
         run: |
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/WorldEconomy.app
+          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/DarkCurrent.app
           mkdir -p shots
+          SHOTS="$SHOTS_IN"
+          [ -z "$SHOTS" ] && SHOTS="home gameplay gamechase gamechaseoffline offlinemaps settings gamecities gameroutes gamemedals gameunderworld"
+          BID=com.alicelikeeat.darkcurrent
           i=1
-          for s in dashboard country indicator compare quadrant learn school quiz bank concept countries analysis game gameplay agent gameroutes gameupgrades gamechase gameempire gamespectate gameunderworld gamemedals; do
-            xcrun simctl terminate "$UDID" com.alicelikeeat.worldeconomy 2>/dev/null || true
-            xcrun simctl launch "$UDID" com.alicelikeeat.worldeconomy -shot "$s"
+          for s in $SHOTS; do
+            xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
+            EXTRA=""
+            [ "$s" = "gamechaseoffline" ] && EXTRA="-offline"
+            xcrun simctl launch "$UDID" $BID -shot "$s" $EXTRA
             f="shots/$(printf %02d $i)-$s.png"
             for t in 1 2 3 4 5 6; do
               sleep 5
               xcrun simctl io "$UDID" screenshot "$f"
               size=$(stat -f%z "$f")
-              running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c worldeconomy || true)
+              running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)
               echo "$s try $t: $size bytes, running=$running"
               [ "$size" -gt 300000 ] && { sleep 3; xcrun simctl io "$UDID" screenshot "$f"; break; }
             done
@@ -110,8 +120,8 @@ jobs:
           done
           ls -l shots
           echo "== crash reports =="
-          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i world || echo "none"
-          for c in ~/Library/Logs/DiagnosticReports/*World*; do [ -f "$c" ] && head -80 "$c"; done || true
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i darkcurrent || echo "none"
+          for c in ~/Library/Logs/DiagnosticReports/*DarkCurrent*; do [ -f "$c" ] && head -80 "$c"; done || true
 
       - name: Upload screenshots
         if: always()
@@ -124,9 +134,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cd shots && zip -q ../screenshots.zip *.png && cd ..
-          gh release view screenshots >/dev/null 2>&1 || gh release create screenshots --prerelease --title "App 截图" --notes "iOS 模拟器里自动截取的页面截图"
-          gh release upload screenshots shots/*.png screenshots.zip --clobber
+          cd shots && zip -q ../darkcurrent-screenshots.zip *.png && cd ..
+          gh release view darkcurrent-screenshots >/dev/null 2>&1 || gh release create darkcurrent-screenshots --prerelease --title "暗流 截图" --notes "iOS 模拟器里自动截取的《暗流》页面截图"
+          for f in shots/*.png; do cp "$f" "dc-$(basename "$f")"; done
+          gh release upload darkcurrent-screenshots dc-*.png darkcurrent-screenshots.zip --clobber
 
       - name: Upload build log on failure
         if: failure()

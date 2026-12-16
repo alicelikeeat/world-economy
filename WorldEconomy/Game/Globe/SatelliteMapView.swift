@@ -15,7 +15,11 @@ final class NetworkStatus: ObservableObject {
     @Published private(set) var online = true
     private let monitor = NWPathMonitor()
 
+    /// 截图和测试用：启动参数 -offline 假装断网
+    static let simulatedOffline = ProcessInfo.processInfo.arguments.contains("-offline")
+
     private init() {
+        if Self.simulatedOffline { online = false; return }
         monitor.pathUpdateHandler = { path in
             let ok = path.status == .satisfied
             Task { @MainActor in NetworkStatus.shared.online = ok }

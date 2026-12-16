@@ -19,21 +19,39 @@ struct ChaseView: View {
     let engine: GameEngine
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @ObservedObject private var energy = EnergyMonitor.shared
+    @ObservedObject private var net = NetworkStatus.shared
+    @ObservedObject private var packs = OfflinePackManager.shared
+    @ObservedObject private var snaps = MapSnapshotCache.shared
 
     @State private var left: Double = 12
     @State private var selected: (exit: Int, detour: Bool)?
     @State private var legs: [String: ChaseLeg] = [:]
     @State private var camera: MapCameraPosition = .automatic
     @State private var pulse = false
+    @State private var packFocus: CLLocationCoordinate2D?
     @Namespace private var ns
 
     private var def: ChaseDef { engine.cfg.business.chase }
-    private var useAppleMap: Bool { mapMode == "apple" && energy.effective != .saver }
+    /// 街景用哪种地图：在线用苹果 3D；断网（或选了离线地球）时，有离线包用离线包，有快照用快照，都没有就画示意图
+    private enum StreetMode { case apple, pack, snapshot, schematic }
+    private var mode: StreetMode {
+        let saver = energy.effective == .saver
+        if mapMode == "apple" && !saver && net.online { return .apple }
+        if !saver && packs.covering(chase.center) != nil { return .pack }
+        if snaps.city(covering: chase.center) != nil { return .snapshot }
+        return .schematic
+    }
+    private var useAppleMap: Bool { mode == .apple }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if useAppleMap { streetMap.ignoresSafeArea() } else { schematic.ignoresSafeArea() }
+            switch mode {
+            case .apple: streetMap.ignoresSafeArea()
+            case .pack: packMap.ignoresSafeArea()
+            case .snapshot: snapshotMap.ignoresSafeArea()
+            case .schematic: schematic.ignoresSafeArea()
+            }
             LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea().allowsHitTesting(false)
             GlassGroup(spacing: 12) {
@@ -49,7 +67,17 @@ struct ChaseView: View {
         .preferredColorScheme(.dark)
         .task(id: chase.startedDay) { await countdown() }
         .task(id: "legs-\(chase.startedDay)") { await buildLegs() }
+        .task(id: "snap-\(chase.startedDay)") {
+            // 在线被追时顺手拍下这个街区，下次断网再在这里被追就有真实街道看
+            // （截图时假装断网，也先拍一张好演示离线快照）
+            guard snaps.city(covering: chase.center) == nil else { return }
+            if NetworkStatus.simulatedOffline || (net.online && snaps.autoCache && energy.effective != .saver) {
+                try? await Task.sleep(nanoseconds: 1_500_000_000)
+                await snaps.cacheCity(title: chase.city, country: chase.country, center: chase.center, force: NetworkStatus.simulatedOffline)
+            }
+        }
         .onAppear {
+            OfflinePackManager.shared.start()
             left = def.seconds
             camera = .camera(MapCamera(centerCoordinate: chase.center.coordinate, distance: 7_500, heading: 20, pitch: 62))
             withAnimation(.easeInOut(duration: 0.9).repeatForever()) { pulse = true }
@@ -66,7 +94,7 @@ struct ChaseView: View {
                 .gameGlass(Circle(), tint: GameColor.coral)
             VStack(alignment: .leading, spacing: 1) {
                 Text(chase.reason == .ring ? "街头追击" : "安全屋被突袭").font(.headline).glassText()
-                Text("\(chase.city) · \(engine.name(chase.country))").font(.caption).glassText(.white.opacity(0.75))
+                Text("\(chase.city) · \(engine.name(chase.country))\(modeNote)").font(.caption).lineLimit(1).glassText(.white.opacity(0.75))
             }
             Spacer(minLength: 6)
             if chase.result == nil {
@@ -233,7 +261,17 @@ struct ChaseView: View {
         return CLLocationCoordinate2D(latitude: lat, longitude: lon)
     }
 
+    private var modeNote: String {
+        switch mode {
+        case .apple: return ""
+        case .pack: return " · 离线街景"
+        case .snapshot: return " · 离线快照"
+        case .schematic: return " · 示意图"
+        }
+    }
+
     private func focus(on x: ChaseExit) {
+        if mode == .pack { packFocus = gatePoint(x); return }
         guard useAppleMap else { return }
         let g = gatePoint(x)
         let mid = CLLocationCoordinate2D(latitude: (g.latitude + chase.center.lat) / 2, longitude: (g.longitude + chase.center.lon) / 2)
@@ -251,7 +289,7 @@ struct ChaseView: View {
             for r in x.routes {
                 let id = "\(x.id)-\(r.detour)"
                 var coords = fallback(to: g, bend: r.detour ? 0.35 : 0.08)
-                if useAppleMap {
+                if net.online {
                     let req = MKDirections.Request()
                     req.source = MKMapItem(placemark: MKPlacemark(coordinate: chase.center.coordinate))
                     req.destination = MKMapItem(placemark: MKPlacemark(coordinate: g))
@@ -340,6 +378,53 @@ struct ChaseView: View {
         .mapControls { }
     }
 
+    // MARK: 离线街景：开源离线包
+
+    private var packMap: some View {
+        ZStack(alignment: .bottomTrailing) {
+            OfflineStreetMap(center: chase.center.coordinate, lines: packLines, marks: packMarks, focus: packFocus) { id in
+                guard let n = Int(id.dropFirst(5)), let x = chase.exits.first(where: { $0.id == n }) else { return }
+                let best = x.routes.min { $0.risk < $1.risk }
+                withAnimation(.spring(response: 0.35, dampingFraction: 0.8)) { selected = (x.id, best?.detour ?? false) }
+                focus(on: x)
+            }
+            OSMAttribution().padding(.bottom, 4).padding(.trailing, 4)
+        }
+    }
+
+    private var packLines: [StreetLine] {
+        Array(legs.values).sorted { $0.id < $1.id }.map { l in
+            let sel = isSelected(l)
+            return StreetLine(id: l.id + (sel ? "-on" : ""), coords: l.coords,
+                              color: UIColor(sel ? GameColor.mint : (l.detour ? GameColor.sky : GameColor.amber)),
+                              width: sel ? 7 : 3.5, alpha: sel ? 1 : 0.6)
+        }
+    }
+
+    private var packMarks: [StreetMark] {
+        var out = chase.exits.map { x in
+            StreetMark(id: "exit-\(x.id)", coord: gatePoint(x), symbol: Self.symbol(x.kind), color: UIColor(Self.color(x.kind)), size: 30)
+        }
+        for l in legs.values { if let b = roadblock(l) {
+            out.append(StreetMark(id: "block-\(l.id)", coord: b, symbol: "exclamationmark.octagon.fill", color: UIColor(GameColor.coral), size: 26))
+        } }
+        out.append(StreetMark(id: "beacon", coord: chase.center.coordinate, symbol: "figure.run", color: UIColor(GameColor.amber), size: 34))
+        return out
+    }
+
+    // MARK: 离线快照：苹果地图街区图
+
+    private var snapshotMap: some View {
+        Canvas { ctx, size in
+            guard let e = snaps.city(covering: chase.center), let img = snaps.image(e.id) else { return }
+            let f = SnapshotFrame(entry: e, imageSize: img.size, in: size)
+            ctx.draw(Image(uiImage: img), in: f.imageRect)
+            ctx.fill(Path(CGRect(origin: .zero, size: size)), with: .color(.black.opacity(0.18)))
+            drawStreet(ctx, size: size, center: f.point(chase.center.coordinate)) { f.point($0) }
+        }
+        .background(Color(red: 0.04, green: 0.05, blue: 0.09))
+    }
+
     // MARK: 离线示意图
 
     private var schematic: some View {
@@ -354,35 +439,53 @@ struct ChaseView: View {
             var y = c.y.truncatingRemainder(dividingBy: step)
             while y < size.height { grid.move(to: CGPoint(x: 0, y: y)); grid.addLine(to: CGPoint(x: size.width, y: y)); y += step }
             ctx.stroke(grid, with: .color(.white.opacity(0.07)), lineWidth: 1)
-            func pt(_ g: CLLocationCoordinate2D) -> CGPoint {
+            drawStreet(ctx, size: size, center: c) { g in
                 let dx = (g.longitude - chase.center.lon) * 111 * max(0.2, cos(chase.center.lat * .pi / 180))
                 let dy = (g.latitude - chase.center.lat) * 111
                 return CGPoint(x: c.x + dx * scale, y: c.y - dy * scale)
             }
-            for l in legs.values {
-                var p = Path()
-                for (i, g) in l.coords.enumerated() { i == 0 ? p.move(to: pt(g)) : p.addLine(to: pt(g)) }
-                let sel = isSelected(l)
-                ctx.stroke(p, with: .color(sel ? GameColor.mint : (l.detour ? GameColor.sky.opacity(0.5) : GameColor.amber.opacity(0.55))),
-                           style: StrokeStyle(lineWidth: sel ? 6 : 3, lineCap: .round, lineJoin: .round, dash: l.detour ? [6, 6] : []))
-                if let b = roadblock(l) {
-                    let q = pt(b)
-                    ctx.fill(Path(ellipseIn: CGRect(x: q.x - 9, y: q.y - 9, width: 18, height: 18)), with: .color(GameColor.coral))
-                    var xm = Path(); xm.move(to: CGPoint(x: q.x - 4, y: q.y - 4)); xm.addLine(to: CGPoint(x: q.x + 4, y: q.y + 4))
-                    xm.move(to: CGPoint(x: q.x + 4, y: q.y - 4)); xm.addLine(to: CGPoint(x: q.x - 4, y: q.y + 4))
-                    ctx.stroke(xm, with: .color(.white), lineWidth: 2)
-                }
-            }
-            for xe in chase.exits {
-                let q = pt(gatePoint(xe))
-                ctx.fill(Path(ellipseIn: CGRect(x: q.x - 13, y: q.y - 13, width: 26, height: 26)), with: .color(Self.color(xe.kind).opacity(0.85)))
-                ctx.draw(Text(Image(systemName: Self.symbol(xe.kind))).font(.system(size: 12, weight: .bold)).foregroundColor(.black), at: q)
-                ctx.draw(Text(xe.name).font(.caption2.weight(.semibold)).foregroundColor(.white.opacity(0.85)), at: CGPoint(x: q.x, y: q.y + 22))
-            }
-            ctx.fill(Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)), with: .color(GameColor.amber))
-            ctx.draw(Text(Image(systemName: "figure.run")).font(.system(size: 14, weight: .heavy)).foregroundColor(.black), at: c)
         }
         .background(Color(red: 0.04, green: 0.05, blue: 0.09))
+    }
+
+    /// 示意图和快照共用：路线、路障、出口、灯塔、警灯
+    private func drawStreet(_ ctx: GraphicsContext, size: CGSize, center c: CGPoint, _ pt: (CLLocationCoordinate2D) -> CGPoint) {
+        for l in legs.values {
+            var p = Path()
+            for (i, g) in l.coords.enumerated() { i == 0 ? p.move(to: pt(g)) : p.addLine(to: pt(g)) }
+            let sel = isSelected(l)
+            ctx.stroke(p, with: .color(.black.opacity(0.4)), style: StrokeStyle(lineWidth: sel ? 9 : 5, lineCap: .round, lineJoin: .round))
+            ctx.stroke(p, with: .color(sel ? GameColor.mint : (l.detour ? GameColor.sky.opacity(0.7) : GameColor.amber.opacity(0.75))),
+                       style: StrokeStyle(lineWidth: sel ? 6 : 3, lineCap: .round, lineJoin: .round, dash: l.detour ? [6, 6] : []))
+            if let b = roadblock(l) {
+                let q = pt(b)
+                ctx.fill(Path(ellipseIn: CGRect(x: q.x - 9, y: q.y - 9, width: 18, height: 18)), with: .color(GameColor.coral))
+                var xm = Path(); xm.move(to: CGPoint(x: q.x - 4, y: q.y - 4)); xm.addLine(to: CGPoint(x: q.x + 4, y: q.y + 4))
+                xm.move(to: CGPoint(x: q.x + 4, y: q.y - 4)); xm.addLine(to: CGPoint(x: q.x - 4, y: q.y + 4))
+                ctx.stroke(xm, with: .color(.white), lineWidth: 2)
+            }
+        }
+        for xe in chase.exits {
+            let q = pt(gatePoint(xe))
+            ctx.fill(Path(ellipseIn: CGRect(x: q.x - 13, y: q.y - 13, width: 26, height: 26)), with: .color(Self.color(xe.kind).opacity(0.9)))
+            ctx.stroke(Path(ellipseIn: CGRect(x: q.x - 13, y: q.y - 13, width: 26, height: 26)), with: .color(.white.opacity(0.8)), lineWidth: 1.2)
+            ctx.draw(Text(Image(systemName: Self.symbol(xe.kind))).font(.system(size: 12, weight: .bold)).foregroundColor(.black), at: q)
+            ctx.draw(Text(xe.name).font(.caption2.weight(.semibold)).foregroundColor(.white), at: CGPoint(x: q.x, y: q.y + 22))
+        }
+        // 警灯
+        for i in 0..<6 {
+            let ang = Double(i) / 6 * 2 * .pi + 0.4
+            let km = 1.6 + Double(i % 2) * 0.7
+            let g = CLLocationCoordinate2D(latitude: chase.center.lat + km / 111 * cos(ang),
+                                           longitude: chase.center.lon + km / (111 * max(0.2, cos(chase.center.lat * .pi / 180))) * sin(ang))
+            let q = pt(g)
+            let col: Color = i % 2 == 0 ? .red : .blue
+            ctx.fill(Path(ellipseIn: CGRect(x: q.x - 9, y: q.y - 9, width: 18, height: 18)), with: .color(col.opacity(0.25)))
+            ctx.fill(Path(ellipseIn: CGRect(x: q.x - 4.5, y: q.y - 4.5, width: 9, height: 9)), with: .color(col))
+        }
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 26, y: c.y - 26, width: 52, height: 52)), with: .color(GameColor.amber.opacity(0.22)))
+        ctx.fill(Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)), with: .color(GameColor.amber))
+        ctx.draw(Text(Image(systemName: "figure.run")).font(.system(size: 14, weight: .heavy)).foregroundColor(.black), at: c)
     }
 
     // MARK: 样式

@@ -9,12 +9,17 @@ struct DarkCurrentTab: View {
     var autoDemo = false
     var demoSheet: GameSheet? = nil
     var demoMode: String? = nil
+    /// 独立的《暗流》app：用重新设计的主界面
+    var standalone = false
 
     var body: some View {
         NavigationStack {
             Group {
                 if game.engine != nil {
                     GamePlayView(game: game)
+                        .toolbar(.hidden, for: .navigationBar)
+                } else if standalone {
+                    DarkCurrentHome(game: game)
                         .toolbar(.hidden, for: .navigationBar)
                 } else {
                     GameMenuView(game: game)
@@ -152,10 +157,15 @@ struct NewGameSheet: View {
     @State private var startPicks: Set<String> = []
     @ObservedObject private var medals = AchievementStore.shared
     @State private var difficulty = "normal"
-    @State private var mode = 0
+    @State private var mode: Int
     @State private var search = ""
     private let world = WorldData.shared
     private let cfg = GameConfig.shared
+
+    init(initialMode: Int = 0, start: @escaping (String, String, Int, [String]) -> Void) {
+        self.start = start
+        _mode = State(initialValue: initialMode)
+    }
 
     private let picks: [(String, String)] = [
         ("CHN", "超大市场，起步收入高"), ("SGP", "航运枢纽，但本国市场小"), ("NLD", "欧洲门户，关税低"),

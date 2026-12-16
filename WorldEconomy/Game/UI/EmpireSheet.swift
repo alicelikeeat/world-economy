@@ -566,8 +566,12 @@ private struct CitiesPane: View {
                 Text(city).font(.subheadline.weight(.bold)).glassText()
                 Text(e.name(country)).font(.caption2).glassText(.white.opacity(0.65))
                 Spacer()
+                if OfflinePackManager.shared.has(country: country, city: city) {
+                    Pill(text: "离线地图", symbol: "map.fill", color: GameColor.mint)
+                }
                 Pill(text: "警觉 \(Int(alert))", color: GameColor.alert(alert))
             }
+            CitySnapshotThumb(country: country, city: city, height: 96)
             ForEach(houses) { h in
                 let here = e.state.agent.houseID == h.id
                 HStack(spacing: 8) {
