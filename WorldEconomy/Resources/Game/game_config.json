@@ -3515,5 +3515,89 @@
    "changeSupport": -15,
    "changeFavor": -25
   }
+ },
+ "aiLevels": {
+  "defaults": {
+   "easy": 2,
+   "normal": 2,
+   "hard": 3,
+   "nightmare": 4,
+   "spectator": 3
+  },
+  "levels": [
+   {
+    "level": 1,
+    "name": "新手",
+    "symbol": "tortoise.fill",
+    "note": "赚钱慢，常犯错，很少找你麻烦",
+    "income": 0.7,
+    "growth": 0.7,
+    "expand": 0.6,
+    "action": 0.55,
+    "smart": 0.15,
+    "heat": 1.25,
+    "nation": 0.4,
+    "pilotSkip": 0.55
+   },
+   {
+    "level": 2,
+    "name": "普通",
+    "symbol": "figure.walk",
+    "note": "按部就班地做生意",
+    "income": 1.0,
+    "growth": 1.0,
+    "expand": 1.0,
+    "action": 1.0,
+    "smart": 0.4,
+    "heat": 1.0,
+    "nation": 1.0,
+    "pilotSkip": 0.3
+   },
+   {
+    "level": 3,
+    "name": "老练",
+    "symbol": "figure.run",
+    "note": "会挑大市场，躲风头，专打领头的",
+    "income": 1.2,
+    "growth": 1.2,
+    "expand": 1.25,
+    "action": 1.2,
+    "smart": 0.65,
+    "heat": 0.9,
+    "nation": 1.4,
+    "pilotSkip": 0.12
+   },
+   {
+    "level": 4,
+    "name": "狠角色",
+    "symbol": "flame.fill",
+    "note": "扩张快，下手狠，很会藏",
+    "income": 1.45,
+    "growth": 1.4,
+    "expand": 1.5,
+    "action": 1.5,
+    "smart": 0.85,
+    "heat": 0.8,
+    "nation": 1.9,
+    "pilotSkip": 0.0
+   },
+   {
+    "level": 5,
+    "name": "传奇",
+    "symbol": "crown.fill",
+    "note": "几乎不犯错，钱滚钱",
+    "income": 1.8,
+    "growth": 1.7,
+    "expand": 1.8,
+    "action": 1.8,
+    "smart": 0.97,
+    "heat": 0.7,
+    "nation": 2.5,
+    "pilotSkip": 0.0
+   }
+  ],
+  "rubberLeader": 0.85,
+  "rubberLast": 1.3,
+  "surge": 0.25
  }
 }

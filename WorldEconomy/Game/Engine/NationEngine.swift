@@ -413,8 +413,8 @@ extension GameEngine {
             }
             let ally = state.agent.allies.contains(c.id)
             if cs.penetration >= balance.branchThreshold || ally {
-                var p = 0.03 + n.legitimacy / 500 + (ally ? 0.1 : 0)
-                if activeOperatives.contains(where: { $0.country == c.id && tier($0) >= 3 }) { p += 0.05 }
+                var p = 0.012 + n.legitimacy / 900 + (ally ? 0.05 : 0)
+                if activeOperatives.contains(where: { $0.country == c.id && tier($0) >= 3 }) { p += 0.03 }
                 if cs.alert > 60 { p *= 0.3 }
                 if state.rng.chance(p) { newRec.append(c.id); continue }
             }
@@ -423,7 +423,7 @@ extension GameEngine {
                 if state.rng.chance(p) { newSan.append(c.id) }
             }
         }
-        newRec = Array(newRec.prefix(2))
+        newRec = Array(newRec.prefix(1))
         newSan = Array(newSan.prefix(1))
         withNation {
             $0.recognized += newRec
@@ -852,7 +852,7 @@ extension GameEngine {
             guard r.cash >= d.rival.minCash, r.heat <= d.rival.maxHeat,
                   let top = r.presence.filter({ $0.value >= d.rival.minShare }).max(by: { $0.value < $1.value }),
                   top.key != myNation?.host,
-                  state.rng.chance(d.rival.chance) else { continue }
+                  state.rng.chance(d.rival.chance * (rivalLevelDef(r)?.nation ?? 1)) else { continue }
             let spotted = activeOperatives.contains { $0.country == top.key } || unitCount("intel") > 0
             withWorld { $0.plots.append(NationPlot(rival: r.id, host: top.key, day: day + d.rival.plotDays, spotted: spotted)) }
             if spotted { news("情报：\(r.name)正在\(name(top.key))筹备建国，大约 \(d.rival.plotDays) 天后动手", .warn) }
@@ -997,7 +997,7 @@ extension GameEngine {
         guard let n = myNation, let d = nationDef else { return }
         if roll % 7 == 0, let l = d.laws.first(where: { canEnact($0.id) == nil && !n.laws.contains($0.id) && $0.id != "secrecy" }) { toggleLaw(l.id) }
         if roll % 5 == 0, totalUnits < 4, let u = d.units.first(where: { canRecruit($0.id, merc: false) == nil }) { recruit(u.id, merc: false) }
-        if roll % 9 == 0, let c = lobbyTargets.first, canLobby(c) == nil { lobby(c) }
+        if roll % 30 == 0, let c = lobbyTargets.first, canLobby(c) == nil { lobby(c) }
         if n.treasury > 120 { withdrawTreasury(60) }
     }
 }

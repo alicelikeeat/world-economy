@@ -100,3 +100,31 @@ struct NationDef: Codable, Hashable {
     func unit(_ id: String) -> NationUnitDef? { units.first { $0.id == id } }
     func conflict(_ id: String) -> NationConflictDef { conflicts.first { $0.id == id } ?? conflicts[0] }
 }
+
+// MARK: - 1.9 AI 强度
+
+struct AILevelDef: Codable, Hashable, Identifiable {
+    let level: Int
+    let name: String
+    let symbol: String
+    let note: String
+    let income: Double
+    let growth: Double
+    let expand: Double
+    let action: Double
+    let smart: Double      // 做出聪明选择的概率：挑大市场、打领头的、风头紧时收手
+    let heat: Double
+    let nation: Double
+    let pilotSkip: Double  // 旁观时暗流 AI 发呆的概率
+    var id: Int { level }
+}
+
+struct AILevelsDef: Codable, Hashable {
+    let defaults: [String: Int]
+    let levels: [AILevelDef]
+    let rubberLeader: Double
+    let rubberLast: Double
+    let surge: Double
+
+    func level(_ n: Int) -> AILevelDef { levels.first { $0.level == n } ?? levels[min(max(0, n - 1), levels.count - 1)] }
+}

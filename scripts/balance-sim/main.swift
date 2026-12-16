@@ -5,7 +5,7 @@ import Foundation
 
 let args = CommandLine.arguments
 let runs = args.count > 1 ? Int(args[1]) ?? 20 : 20
-let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "nightmare", "endless", "spectator", "contraband"]
+let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "nightmare", "endless", "spectator", "spectator-ai1", "spectator-ai5", "spectator-rubber", "contraband"]
 let world = WorldData.shared
 let cfg = GameConfig.shared
 let router = SeaRouter(world: world)
@@ -31,7 +31,8 @@ for diff in difficulties {
     for r in 0..<runs {
         let seed = UInt64(1000 + r * 7919)
         let endless = diff == "endless"
-        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff == "spectator" || diff == "contraband") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff == "spectator")
+        var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff.hasPrefix("spectator") || diff == "contraband") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff.hasPrefix("spectator"),
+                                   startOptions: diff == "spectator-ai1" ? ["ai1", "pilot3"] : diff == "spectator-ai5" ? ["ai5", "pilot3"] : diff == "spectator-rubber" ? ["rubber"] : [])
         e.state.seenTutorial = true
         var bot = AutoPilot(seed: seed ^ 0xABCDEF)
         bot.contraband = diff == "contraband"

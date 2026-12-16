@@ -40,6 +40,8 @@ struct AutoPilot {
         }
         guard e.state.dayInt != lastDay else { return nil }
         lastDay = e.state.dayInt
+        // 1.9：旁观时暗流 AI 的强度——档位低的常常发呆
+        if e.state.isSpectator, let lv = e.pilotLevelDef, rng.double() < lv.pilotSkip { return nil }
         var sea: SeaRequest? = nil
 
         for b in e.state.bubbles { _ = e.collectBubble(b.id) }

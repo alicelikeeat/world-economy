@@ -39,7 +39,10 @@ struct GameEngine {
         eng.refreshRecruits()
         eng.state.expansion = ExpansionState()
         if let id = eng.state.agent.identity { eng.state.ex.stats.identitiesUsed.insert(id) }
-        if !spectator && !startOptions.isEmpty { eng.applyStartOptions(startOptions) }
+        let aiOpts = startOptions.filter { $0.hasPrefix("ai") || $0.hasPrefix("pilot") || $0 == "rubber" }
+        let others = startOptions.filter { !aiOpts.contains($0) && !$0.hasPrefix("meddle") }
+        eng.applyAIOptions(aiOpts)
+        if !spectator && !others.isEmpty { eng.applyStartOptions(others) }
         let name = world.country(hq)?.name ?? hq
         eng.news("你在\(name)成立了贸易公司。先开一条航线，把货卖出去。", .info)
         return eng
@@ -59,7 +62,7 @@ struct GameEngine {
             guard let u = cfg.upgrade(id), let v = u.effects[key] else { return sum }
             return sum + v * upgradeScale(u, key)
         }
-        let total = ups + identityEffect(key) + expansionEffect(key) + nationEffect(key)
+        let total = ups + identityEffect(key) + expansionEffect(key) + nationEffect(key) + pilotEffect(key)
         // 降成本、降查扣一类的效果叠到再高也留一点
         return GameEngine.cappedKeys.contains(key) ? max(-0.85, total) : total
     }
@@ -689,6 +692,7 @@ struct GameEngine {
         marketDaily()
         rivalsDaily()
         nationDaily()
+        aiCommentaryDaily()
         meddleDaily()
         if state.outcome.isOver { return }
 

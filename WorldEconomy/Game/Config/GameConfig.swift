@@ -269,6 +269,8 @@ struct GameConfig: Codable {
     let expansion: ExpansionConfig
     /// 1.9：建国、军队、外交、AI 商会建国
     var nation: NationDef? = nil
+    /// 1.9：AI 强度五档
+    var aiLevels: AILevelsDef? = nil
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

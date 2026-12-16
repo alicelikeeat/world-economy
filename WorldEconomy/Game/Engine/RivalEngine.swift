@@ -23,6 +23,10 @@ struct RivalGroup: Codable, Hashable, Identifiable {
     var grudge: Double = 0            // 对你的敌意
     var lastMove: String? = nil       // 最近一步，界面上显示
     var peak: Double = 0
+    // 1.9：AI 强度（1…5，nil 跟着难度走）和最近十天的势头
+    var level: Int? = nil
+    var trendFrom: Double? = nil
+    var trend: Double? = nil
 }
 
 extension GameEngine {
@@ -241,25 +245,31 @@ extension GameEngine {
     // MARK: 每日
 
     mutating func rivalsDaily() {
+        updateRubber()
         guard var rs = state.rivals, !rs.isEmpty else { return }
         let day = state.dayInt
         let d = rivalDef
         let boost = state.isSpectator ? (d.spectatorBoost ?? 1) : 1
         for i in rs.indices where rs[i].relation == .rival || rs[i].relation == .allied {
             var r = rs[i]
+            // 1.9：强度档位和动态平衡
+            let lv = rivalLevelDef(r)
+            let rb = rubberFactor(r.id)
             // 收入和开销
-            let inc = rivalIncome(r)
+            let inc = rivalIncome(r) * (lv?.income ?? 1) * rb
             r.cash += inc - d.costPerCountry * Double(r.presence.count)
             // 份额自然增长
             for (c, p) in r.presence {
                 guard let ci = idx(c) else { continue }
                 let crowd = state.countries[ci].penetration + rs.filter { $0.id != r.id }.reduce(0) { $0 + ($1.presence[c] ?? 0) }
-                let g = (d.growth ?? 0.004) * boost * p * (1 - p) * max(0.1, 1 - crowd)
+                let g = (d.growth ?? 0.004) * boost * (lv?.growth ?? 1) * rb * p * (1 - p) * max(0.1, 1 - crowd)
                 r.presence[c] = min(1, p + g)
             }
             // 执法热度
             let size = r.presence.values.reduce(0, +)
-            r.heat = max(0, r.heat + d.heatPerPresence * size * difficulty.enforcementScale - d.heatDecay)
+            r.heat = max(0, r.heat + d.heatPerPresence * size * difficulty.enforcementScale * (lv?.heat ?? 1) - d.heatDecay)
+            // 聪明的对手风头紧时会收手
+            if r.heat > 60, state.rng.chance(lv?.smart ?? 0) { r.heat = max(0, r.heat - 0.4) }
             // 结盟到期
             if r.relation == .allied, let u = r.allyUntil, day >= u {
                 r.relation = .rival
@@ -267,7 +277,7 @@ extension GameEngine {
                 news("你和\(r.name)的盟约到期了", .info)
             }
             // 扩张：份额高的国家往邻国铺，有钱就跳去大经济体
-            let expand = boost * d.expandChance * (r.personality == "expansion" ? 1.6 : r.personality == "cautious" ? 0.7 : 1)
+            let expand = boost * d.expandChance * (lv?.expand ?? 1) * (r.personality == "expansion" ? 1.6 : r.personality == "cautious" ? 0.7 : 1)
             if r.cash > 12 && state.rng.chance(expand) {
                 var target: String?
                 let strong = r.presence.filter { $0.value > 0.2 }.map(\.key).sorted()
@@ -275,6 +285,14 @@ extension GameEngine {
                     let from = strong[state.rng.int(strong.count)]
                     let nbs = (def(from)?.neighbors ?? []).filter { r.presence[$0] == nil }
                     if !nbs.isEmpty { target = nbs[state.rng.int(nbs.count)] }
+                }
+                if target == nil, state.rng.chance((lv?.smart ?? 0) * 0.7) {
+                    // 挑没人抢的大市场
+                    target = world.countries.indices.filter { r.presence[world.countries[$0].id] == nil }.max { a, b in
+                        let ca = state.countries[a].penetration + rs.reduce(0) { $0 + ($1.presence[world.countries[a].id] ?? 0) }
+                        let cb = state.countries[b].penetration + rs.reduce(0) { $0 + ($1.presence[world.countries[b].id] ?? 0) }
+                        return state.econ[a].gdp / (1 + 3 * ca) < state.econ[b].gdp / (1 + 3 * cb)
+                    }.map { world.countries[$0].id }
                 }
                 if target == nil {
                     let cands: [(String, Double)] = world.countries.indices.compactMap { k in
@@ -298,12 +316,23 @@ extension GameEngine {
         for i in rs.indices {
             let r = rival(rs[i].id) ?? rs[i]
             guard r.relation == .rival || r.relation == .allied else { continue }
-            let mult = r.personality == "aggressive" ? 1.6 : r.personality == "cautious" ? 0.6 : 1
+            let lv = rivalLevelDef(r)
+            let mult = (r.personality == "aggressive" ? 1.6 : r.personality == "cautious" ? 0.6 : 1) * (lv?.action ?? 1)
+            // 风头紧的时候，聪明的对手先不出手
+            if r.heat > 70, state.rng.chance(lv?.smart ?? 0) { continue }
             guard state.rng.chance(d.actionChance * mult * (1 + r.grudge / 100)) else { continue }
             let shared = sharedCountries(r)
             // 对其他对手
-            let others = rivalsAlive.filter { $0.id != r.id }
-            let hitPlayer = r.relation == .rival && !shared.isEmpty && (others.isEmpty || state.rng.chance(0.55 + r.grudge / 200))
+            var others = rivalsAlive.filter { $0.id != r.id }
+            let smart = state.rng.chance(lv?.smart ?? 0)
+            var hitPlayer = r.relation == .rival && !shared.isEmpty && (others.isEmpty || state.rng.chance(0.55 + r.grudge / 200))
+            if smart {
+                // 专打领头的那个
+                let top = others.max { rivalValuation($0) < rivalValuation($1) }
+                let meAhead = netWorth >= (top.map { rivalValuation($0) } ?? 0)
+                hitPlayer = r.relation == .rival && !shared.isEmpty && (meAhead || top == nil)
+                if let top, !hitPlayer { others = [top] }
+            }
             if hitPlayer {
                 let c = shared[state.rng.int(shared.count)]
                 if state.rng.chance(0.55) {
