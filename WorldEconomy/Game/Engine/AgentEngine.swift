@@ -259,18 +259,27 @@ extension GameEngine {
     mutating func makeHouse(_ country: String, city: String?) -> Safehouse {
         let cities = safehouseCities(country)
         // 1.10：任何一座城市都能落脚，不只是名单上的几座
-        let any = city.flatMap { n in (PlacesData.shared.byCountry[country] ?? []).first { $0.kind == .city && $0.name == n } }
-        let c = cities.first { $0.name == city } ?? any ?? cities.first
-        let base = c?.point ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
-        let k = houses(inCity: c?.name ?? "", country: country).count
+        var cName: String? = nil
+        var cPoint: GeoPoint? = nil
+        if let hit = cities.first(where: { $0.name == city }) {
+            cName = hit.name; cPoint = hit.point
+        } else if let n = city, let pd = (PlacesData.shared.byCountry[country] ?? []).first(where: { $0.kind == .city && $0.name == n }) {
+            cName = pd.name; cPoint = pd.point
+        } else if let first = cities.first {
+            cName = first.name; cPoint = first.point
+        }
+        let base: GeoPoint = cPoint ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
+        let k = houses(inCity: cName ?? "", country: country).count
         var p = base
         if k > 0 {
             let ang = Double(k) * 2.4 + state.rng.double()
             let km = 3 + state.rng.double() * 5
-            p = GeoPoint(lat: base.lat + km / 111 * sin(ang), lon: base.lon + km / (111 * max(0.2, cos(base.lat * .pi / 180))) * cos(ang))
+            let dLat: Double = km / 111 * sin(ang)
+            let dLon: Double = km / (111 * max(0.2, cos(base.lat * .pi / 180))) * cos(ang)
+            p = GeoPoint(lat: base.lat + dLat, lon: base.lon + dLon)
         }
-        let label = c.map { "\($0.name) \(k + 1) 号" } ?? name(country)
-        let h = Safehouse(id: state.nextID, country: country, builtDay: state.dayInt, city: c?.name, point: p, label: label)
+        let label: String = cName.map { "\($0) \(k + 1) 号" } ?? name(country)
+        let h = Safehouse(id: state.nextID, country: country, builtDay: state.dayInt, city: cName, point: p, label: label)
         state.nextID += 1
         return h
     }
