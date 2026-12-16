@@ -144,7 +144,7 @@ struct SavesView: View {
         .confirmationDialog("回到较早的自动存档", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
             if let m = restoring {
                 ForEach(Array(SaveSlots.backups(m.id).enumerated()), id: \.offset) { _, b in
-                    Button("第 \(b.day) 天（\(b.date.formatted(date: .abbreviated, time: .shortened))）") {
+                    Button("第 \(b.day) 天（\(b.date.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))))）") {
                         if m.id == game.activeSlotID { game.quitToMenu() }
                         note = SaveSlots.restore(m.id, backup: b.n) ? "已回到第 \(b.day) 天，现在的进度留成了备份" : "这份备份读不出来"
                         restoring = nil
@@ -222,7 +222,7 @@ struct SavesView: View {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(m.name).font(.headline).lineLimit(1).glassText()
                     Text("第 \(m.day) 天 · 总部\(country) · \(diff)").font(.caption).glassText(.white.opacity(0.75)).lineLimit(1)
-                    Text(m.updated.formatted(date: .abbreviated, time: .shortened)).font(.caption2).monospacedDigit().glassText(.white.opacity(0.6))
+                    Text(m.updated.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN")))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.6))
                 }
                 Spacer(minLength: 0)
             }

@@ -329,7 +329,7 @@ struct LeaderboardView: View {
                                         .frame(width: 34, height: 34).gameGlass(Circle(), tint: i < 3 ? GameColor.amber : nil)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text("\(s.player) · 总部\(game.world.country(s.hq)?.name ?? s.hq)").font(.subheadline.weight(.semibold)).glassText()
-                                        Text("\(s.won ? "胜利" : "失败") · 第 \(s.days) 天 · \(s.date.formatted(date: .abbreviated, time: .omitted))").font(.caption).glassText(.white.opacity(0.65))
+                                        Text("\(s.won ? "胜利" : "失败") · 第 \(s.days) 天 · \(s.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))").font(.caption).glassText(.white.opacity(0.65))
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 2) {
