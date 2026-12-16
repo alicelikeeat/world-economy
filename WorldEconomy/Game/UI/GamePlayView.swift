@@ -7,6 +7,8 @@ enum GameSheet: Identifiable, Equatable {
     case editRoute(Int), autoManage
     /// 1.10：城市详情（城市名、国家）
     case city(String, String)
+    /// 1.11：货物流动
+    case flow(FlowTab)
 
     var id: String {
         switch self {
@@ -26,6 +28,7 @@ enum GameSheet: Identifiable, Equatable {
         case .editRoute(let id): return "edit-route-\(id)"
         case .autoManage: return "auto-manage"
         case .city(let c, let n): return "city-\(n)-\(c)"
+        case .flow(let t): return "flow-\(t.rawValue)"
         }
     }
 }

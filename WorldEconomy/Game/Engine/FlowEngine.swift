@@ -117,6 +117,14 @@ extension GameEngine {
         return v >= 6 ? 3 : v >= 3 ? 2 : v >= 1.2 ? 1 : 0
     }
 
+    /// 地图要不要重画流量相关的东西：线的粗细档位、海关排队点
+    var flowMapSig: String {
+        guard let f = state.flow, let d = flowDef else { return "" }
+        let tiers = state.routes.map { "\($0.id):\(flowTier($0.id))" }.joined(separator: ",")
+        let q = f.queue.filter { $0.value >= 1 }.map { "\($0.key)\($0.value > d.queueCapacity ? "!" : "")" }.sorted().joined(separator: ",")
+        return tiers + "|" + q
+    }
+
     func hasOwnWarehouse(_ country: String) -> Bool {
         facilities.contains { $0.country == country && ($0.kind == "warehouse" || $0.kind == "dock" || $0.kind == "depot") }
     }
@@ -199,10 +207,11 @@ extension GameEngine {
         let day = state.dayInt
         let shelf = f.shelfDays[r.goodID].map { Int(Double($0) * (hasOwnWarehouse(r.dest) ? f.warehouseShelfMult : 1)) }
         let where_ = city.map { "\(name(r.dest))\($0)" } ?? name(r.dest)
+        let startNote = "\(r.mode.name)从\(name(r.origin))出发"
         withFlow { fl in
             fl.glut[key, default: 0] += f.glutPerBatch / max(0.2, market)
             fl.volume[r.id, default: 0] += 1
-            var trail = ["\(r.mode.name)从\(name(r.origin))出发", "到达\(where_)"]
+            var trail = [startNote, "到达\(where_)"]
             if unsold > 0.0001 {
                 trail.append("当场卖掉 \(Int((share * 100).rounded()))%，\(Money.format(unsold)) 的货进了库存")
                 fl.stock.append(StockLot(id: fl.nextID + 1, batch: fl.nextID, good: r.goodID, country: r.dest, city: city, value: unsold,
@@ -312,7 +321,8 @@ extension GameEngine {
         state.cash += cash
         state.totalRevenue += cash
         state.flow?.recovered += cash
-        state.flow?.glut[lot.country + "|" + lot.good, default: 0] += f.glutPerBatch * 0.4 / max(0.2, marketSize(lot.country, lot.good))
+        let market = marketSize(lot.country, lot.good)
+        state.flow?.glut[lot.country + "|" + lot.good, default: 0] += f.glutPerBatch * 0.4 / max(0.2, market)
         if lot.smuggling, let i = idx(lot.country) { state.countries[i].alert = min(100, state.countries[i].alert + 1.5) }
         noteBatch(lot.batch, "第 \(state.dayInt) 天：折价甩卖，拿回 \(Money.format(cash))", earned: cash, status: "dumped")
         return .success("甩卖掉了，拿回 \(Money.format(cash))")

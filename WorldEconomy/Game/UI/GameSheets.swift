@@ -11,6 +11,7 @@ struct GameSheetHost: View {
         Group {
             switch sheet {
             case .routes: RoutesSheet(game: game, open: open)
+            case .flow(let t): FlowSheet(game: game, tab: t)
             case .upgrades: UpgradesSheet(game: game)
             case .world: WorldSheet(game: game)
             case .intel: IntelSheet(game: game, open: open)
@@ -84,6 +85,7 @@ struct RoutesSheet: View {
                 GlassGroup(spacing: 10) {
                     VStack(spacing: 10) {
                         SheetTitle(title: "航线", subtitle: "\(e.state.routes.count) 条航线 · 被动收入每天 \(Money.format(e.dailyPassive))")
+                        flowButton(e)
                         if e.state.routes.isEmpty {
                             Text("还没有航线。点「新航线」，把第一批货运出去。").font(.subheadline).glassText(.white.opacity(0.8)).sheetCard()
                         }
@@ -107,6 +109,27 @@ struct RoutesSheet: View {
         } message: {
             Text("会收回开通费的 30%。")
         }
+    }
+
+    /// 1.11：货物流动入口，有库存时显示金额
+    private func flowButton(_ e: GameEngine) -> some View {
+        let stock = e.stockValue()
+        return Button { open(.flow(stock > 0 ? .stock : .batches)) } label: {
+            HStack(spacing: 10) {
+                Image(systemName: "shippingbox.and.arrow.backward.fill").font(.system(size: 17, weight: .semibold)).glassText(GameColor.amber)
+                    .frame(width: 34, height: 34).gameGlass(Circle(), tint: GameColor.amber)
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("货物流动").font(.subheadline.weight(.semibold)).glassText()
+                    Text(stock > 0 ? "库存 \(Money.format(stock)) · 仓储费每天 \(Money.format(e.dailyStorageFees))" : "看每一批货的去向、市场饱和和海关排队")
+                        .font(.caption).lineLimit(1).minimumScaleFactor(0.8).glassText(.white.opacity(0.7))
+                }
+                Spacer()
+                Image(systemName: "chevron.right").font(.caption.weight(.bold)).glassText(.white.opacity(0.6))
+            }
+            .padding(12).contentShape(RoundedRectangle(cornerRadius: 20))
+        }
+        .buttonStyle(.plain)
+        .gamePanel(20, tint: stock > 0 ? GameColor.amber : nil, interactive: true)
     }
 
     private func routeCard(_ e: GameEngine, _ r: RouteState) -> some View {
@@ -145,6 +168,7 @@ struct RoutesSheet: View {
             if let last = r.lastResult {
                 Text(r.needsReroute ? "正在改道…" : last).font(.caption).glassText(.white.opacity(0.75))
             }
+            routeFlowLine(e, r)
             escortMenu(e, r, est)
             if e.smugglingAllowed || r.smuggling {
                 Toggle(isOn: Binding(get: { r.smuggling }, set: { v in game.act { $0.setSmuggling(r.id, v) } })) {
@@ -158,6 +182,23 @@ struct RoutesSheet: View {
             }
         }
         .sheetCard(tint: r.smuggling ? GameColor.purple : nil)
+    }
+
+    /// 1.11：这条线的流量和目的地市场饱和
+    @ViewBuilder
+    private func routeFlowLine(_ e: GameEngine, _ r: RouteState) -> some View {
+        let lv = e.glutLevel(r.dest, r.goodID)
+        let tier = e.flowTier(r.id)
+        if lv > 0.05 || tier > 0 {
+            let c: Color = lv >= 1 ? GameColor.coral : lv >= 0.7 ? GameColor.amber : GameColor.mint
+            HStack(spacing: 6) {
+                Image(systemName: "chart.bar.fill").font(.caption2).glassText(c)
+                Text(lv >= 1 ? "\(e.name(r.dest))的这种货饱和了，下批只能卖 \(Int((e.sellShare(r.dest, r.goodID) * 100).rounded()))%" : "\(e.name(r.dest))的市场 \(Int((min(1, lv) * 100).rounded()))% 满")
+                    .font(.caption).lineLimit(1).minimumScaleFactor(0.8).glassText(c)
+                Spacer()
+                Text(["流量小", "流量中", "流量大", "主干线"][tier]).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.7))
+            }
+        }
     }
 
     private func escortMenu(_ e: GameEngine, _ r: RouteState, _ est: GameEngine.Estimate?) -> some View {

@@ -597,6 +597,10 @@ final class GameController: ObservableObject {
             // 截图时别让事件卡挡住城市标签
             if mode == "city" { speed = 0 }
         }
+        if let m = mode, m.hasPrefix("flow") {
+            demoFlow(mode: m)
+            speed = 0
+        }
         bumpStructure()
         start()
     }
@@ -618,6 +622,50 @@ final class GameController: ObservableObject {
         selectedPlace = PlaceRef(name: city, country: id, kindName: e.city(city, in: id)?.capital == true ? "首都" : nil)
         if let p = e.city(city, in: id)?.point { pendingFocus = (p, 90_000) }
         if mode == "citysheet" { requestedSheet = .city(city, id) }
+    }
+
+    /// 截图用：几批货、积压的库存、饱和的市场、堵住的海关、国内分销线
+    func demoFlow(mode: String) {
+        demoCity(mode: "city")
+        guard var e = engine else { return }
+        let id = "IND"
+        // 再在第二座城市开一处掩护公司，画出国内分销线
+        let cities = e.safehouseCities(id).map(\.name)
+        if cities.count > 1 {
+            e.state.cash = max(e.state.cash, 600)
+            _ = e.buildFacility("front", country: id, city: cities[1])
+        }
+        if cities.count > 2 { _ = e.buildFacility("warehouse", country: id, city: cities[2]) }
+        // 同一个国家多送几批，市场饱和，卖不掉的进库存
+        for r in e.state.routes.prefix(8) {
+            let rev = e.estimate(for: r)?.revenue ?? 20
+            let n = r.id % 3 == 0 ? 5 : 2
+            for _ in 0..<n { e.flowArrive(r.dest); _ = e.flowDeliver(route: r, revenue: max(8, rev)) }
+        }
+        if let r = e.state.routes.first(where: { $0.smuggling }) ?? e.state.routes.first {
+            e.flowLost(route: r, value: 26, status: "seized", note: "\(r.mode.name)从\(e.name(r.origin))出发，被\(e.name(r.dest))海关查扣")
+        }
+        // 几批有代表性的库存：快过期的、能拆解的、走私的
+        let d = e.state.dayInt
+        var f = e.state.flow ?? FlowState()
+        let city = cities.first
+        f.stock.append(StockLot(id: 9001, batch: 0, good: "electronics", country: id, city: city, value: 18.4, arrivedDay: d - 40, expiresDay: d + 6, smuggling: false))
+        f.stock.append(StockLot(id: 9002, batch: 0, good: "wine", country: "NGA", city: "拉各斯", value: 9.6, arrivedDay: d - 12, expiresDay: nil, smuggling: true))
+        f.stock.append(StockLot(id: 9003, batch: 0, good: "coffee", country: "BRA", city: nil, value: 6.2, arrivedDay: d - 3, expiresDay: d + 38, smuggling: false, transitUntil: d + 4))
+        f.queue[id] = 5.6
+        f.queue["NLD"] = 1.8
+        for r in e.state.routes { f.volume[r.id] = Double(r.id % 4) * 2.2 }
+        e.state.flow = f
+        e.state.pending = nil
+        engine = e
+        selectedPlace = nil
+        if mode == "flowmap" {
+            selectedCountry = nil
+            if let p = e.def(id)?.labelPoint { pendingFocus = (p, 2_600_000) }
+        } else {
+            pendingFocus = nil
+            requestedSheet = .flow(mode == "flowbatch" ? .batches : mode == "flowmarket" ? .markets : .stock)
+        }
     }
 }
 

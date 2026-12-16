@@ -250,6 +250,17 @@ struct CitySheet: View {
             goodsRow("特产", p.supply, e, GameColor.sky)
             Text("你在这里有建筑时，送来这里想要的货，收入多 \(Int(((e.citiesDef?.demandBonus ?? 0) * 100).rounded()))%。")
                 .font(.caption2).glassText(.white.opacity(0.6))
+            // 1.11：这座城市仓库里的库存、这个国家饱和的货
+            let lots = e.flow.stock.filter { $0.country == country && $0.city == city }
+            if !lots.isEmpty {
+                Label("仓库里压着 \(lots.count) 批货，价值 \(Money.format(lots.reduce(0) { $0 + $1.value }))。在「航线 › 货物流动」里处理。", systemImage: "archivebox.fill")
+                    .font(.caption).glassText(GameColor.amber)
+            }
+            let hot = e.cfg.playableGoods.filter { e.glutLevel(country, $0.id) >= 0.7 }
+            if !hot.isEmpty {
+                Label("\(e.name(country))快饱和的货：\(hot.map(\.name).joined(separator: "、"))", systemImage: "chart.bar.fill")
+                    .font(.caption).glassText(GameColor.coral)
+            }
         }
         .sheetCard(tint: GameColor.mint.opacity(0.15))
     }

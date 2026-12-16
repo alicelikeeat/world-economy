@@ -86,6 +86,8 @@ final class GameAnnotation: NSObject, MKAnnotation {
         /// 1.10：每样建筑各有一个标记
         case facility(Int)
         case house(Int)
+        /// 1.11：港口海关排队点（国家）
+        case customs(String)
         case beacon
         case hq
         case station
@@ -126,7 +128,12 @@ final class RouteOverlay: MKPolyline {
     var color: UIColor = .white
     var dashed = false
     var glow = false
+    /// 1.11：线的粗细跟流量走
+    var width: CGFloat = 2.2
 }
+
+/// 1.11：国内分销线（落地城市到你在这个国家的其他城市）
+final class DistributionOverlay: MKPolyline {}
 
 final class HuntRingOverlay: MKCircle {}
 
@@ -243,7 +250,7 @@ final class GlassMarkerView: MKAnnotationView {
     private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
         switch k {
         case .beacon, .hq, .vehicle, .bubble, .station: return .required
-        case .safehouse, .facility, .house: return .defaultHigh
+        case .safehouse, .facility, .house, .customs: return .defaultHigh
         case .country: return MKFeatureDisplayPriority(rawValue: 700)
         }
     }
@@ -256,6 +263,7 @@ final class GlassMarkerView: MKAnnotationView {
         case .hq, .station: return 700
         case .safehouse, .house: return 600
         case .facility: return 580
+        case .customs: return 560
         case .country: return 100
         }
     }
@@ -362,6 +370,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var bubbles: [Int: GameAnnotation] = [:]
     private var agentMarks: [GameAnnotation] = []
     private var routeOverlays: [Int: (sig: String, overlays: [RouteOverlay])] = [:]
+    private var distOverlays: [DistributionOverlay] = []
+    private var lastFlowSig = ""
     private var routeGeo: [Int: (points: [GeoPoint], cumulative: [Double])] = [:]
     private var ring: HuntRingOverlay?
     private var territories: [TerritoryOverlay] = []
@@ -523,6 +533,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             c.selectedCountry = e.state.hq
         case .beacon:
             c.selectedCountry = e.state.agent.location
+        case .customs(let id):
+            c.selectedCountry = id
+            c.requestedSheet = .flow(.customs)
         case .station:
             c.showToast("\(e.exDef.alien.stationName)：在「帝国 · 江湖」里和它做生意")
         case .vehicle(let rid):
@@ -567,6 +580,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             c.pendingFocus = nil
             v.setCamera(MKMapCamera(lookingAtCenter: f.point.coordinate, fromDistance: f.distance, pitch: 0, heading: 0), animated: false)
         }
+        let fsig = e.flowMapSig
+        if fsig != lastFlowSig { lastFlowSig = fsig; rebuild(e, selected: c.selectedCountry) }
         if c.structureVersion != lastStructure || c.selectedCountry != lastSelected {
             // 点的是城市或建筑时，镜头留在原地，不跳去国家中心
             if c.selectedCountry != lastSelected, let sel = c.selectedCountry, c.selectedPlace?.country != sel, let d = c.world.country(sel) {
@@ -590,7 +605,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             if let a = vehicles[id] { v.removeAnnotation(a); vehicles[id] = nil }
         }
         for r in e.state.routes {
-            let sig = "\(r.path.count)-\(r.path.first?.lat ?? 0)-\(r.path.last?.lon ?? 0)-\(r.lengthKm)-\(r.smuggling)"
+            let tier = e.flowTier(r.id)
+            let sig = "\(r.path.count)-\(r.path.first?.lat ?? 0)-\(r.path.last?.lon ?? 0)-\(r.lengthKm)-\(r.smuggling)-\(tier)"
             if routeOverlays[r.id]?.sig == sig { continue }
             if let old = routeOverlays[r.id] { v.removeOverlays(old.overlays) }
             let color = GamePalette.color(for: r)
@@ -602,6 +618,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
                     o.color = color
                     o.dashed = r.smuggling && !glow
                     o.glow = glow
+                    o.width = 2.2 + CGFloat(tier) * 1.3
                     ovs.append(o)
                 }
             }
@@ -671,6 +688,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         agentKey += "|"
         agentKey += rivalKeys.joined(separator: ",")
         agentKey += "|" + e.ex.wars.map(\.country).joined(separator: ",") + "|\(e.ex.alienContact)"
+        agentKey += "|" + e.flowMapSig
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
@@ -724,6 +742,22 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             agentMarks.append(GameAnnotation(kind: .facility(f.id), coordinate: p.coordinate, symbol: d?.symbol ?? "shippingbox.fill",
                                              tint: Self.buildingTint(d?.symbol ?? ""), size: 22))
         }
+        // 1.11：海关排队点，堵了变红
+        for p in e.customsPoints.prefix(12) {
+            agentMarks.append(GameAnnotation(kind: .customs(p.country), coordinate: p.point.coordinate, symbol: p.jammed ? "exclamationmark.triangle.fill" : "building.columns.fill",
+                                             tint: p.jammed ? GamePalette.coral : GamePalette.purple,
+                                             label: p.jammed ? "海关堵了" : (selected == p.country ? "海关排队" : nil), size: 24))
+        }
+        // 1.11：国内分销线
+        v.removeOverlays(distOverlays)
+        distOverlays.removeAll()
+        for c in Set(e.facilities.map(\.country)).union(e.state.safehouses.map(\.country)) {
+            for l in e.distributionLines(c) {
+                var pts = [l.from.coordinate, l.to.coordinate]
+                distOverlays.append(DistributionOverlay(coordinates: &pts, count: 2))
+            }
+        }
+        v.addOverlays(distOverlays, level: .aboveRoads)
         // 安全屋画在所在城市的街区上
         for h in e.state.safehouses where h.id != e.state.agent.houseID {
             let p: GeoPoint
@@ -830,12 +864,20 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             r.lineJoin = .round
             if o.glow {
                 r.strokeColor = o.color.withAlphaComponent(0.22)
-                r.lineWidth = 7
+                r.lineWidth = o.width * 3.2
             } else {
                 r.strokeColor = o.color.withAlphaComponent(0.9)
-                r.lineWidth = 2.2
+                r.lineWidth = o.width
                 if o.dashed { r.lineDashPattern = [6, 5] }
             }
+            return r
+        }
+        if let d = overlay as? DistributionOverlay {
+            let r = MKPolylineRenderer(polyline: d)
+            r.strokeColor = GamePalette.amber.withAlphaComponent(0.85)
+            r.lineWidth = 1.6
+            r.lineCap = .round
+            r.lineDashPattern = [2, 5]
             return r
         }
         if let t = overlay as? TerritoryOverlay {

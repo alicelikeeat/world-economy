@@ -42,7 +42,7 @@ enum DarkShot: String {
     case gameempire, gamecities, gamespectate, gameunderworld, gamemedals, gamemeddle, gamespectatemarket
     case gameops, gamefaith, gamesaves, gamegoods
     case gamenation, gamenationmap, gameaistrength, gameroutepanel, gamerouteedit, gameautomanage
-    case gamecity, gamecitysheet
+    case gamecity, gamecitysheet, gameflow, gameflowbatch, gameflowmarket, gameflowmap
 }
 
 struct DarkShotHost: View {
@@ -87,6 +87,10 @@ struct DarkShotHost: View {
         case .gameautomanage: DarkCurrentTab(autoDemo: true, demoSheet: .autoManage, demoMode: "auto")
         case .gamecity: DarkCurrentTab(autoDemo: true, demoMode: "city")
         case .gamecitysheet: DarkCurrentTab(autoDemo: true, demoMode: "citysheet")
+        case .gameflow: DarkCurrentTab(autoDemo: true, demoMode: "flow")
+        case .gameflowbatch: DarkCurrentTab(autoDemo: true, demoMode: "flowbatch")
+        case .gameflowmarket: DarkCurrentTab(autoDemo: true, demoMode: "flowmarket")
+        case .gameflowmap: DarkCurrentTab(autoDemo: true, demoMode: "flowmap")
         case .gamegoods: DarkCurrentTab(autoDemo: true, demoSheet: .newRoute(origin: "CHN", dest: "BRA"))
         case .gamemedals:
             ZStack {

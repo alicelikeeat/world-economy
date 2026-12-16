@@ -68,6 +68,8 @@ for diff in difficulties {
         print("  nation \(diff) #\(r): founded=\(foundedDay) \(e.myNation.map { "\($0.name)/\($0.method) rec=\($0.recognized.count) san=\($0.sanctions.count) sup=\(Int($0.support)) treas=\(Int($0.treasury)) units=\(e.totalUnits) conf=\($0.conflicts)/\($0.conflictsWon)" } ?? "-") rivalNations=\(e.rivalNations.count) fallen=\(e.nationWorld.fallen.count)")
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
+        let fl = e.flow
+        print(String(format: "  flow %@ #%02d: batches=%d stock=%d/%.0f unsold=%.0f fees=%.0f recovered=%.0f expired=%.0f revenue=%.0f jammed=%d", diff, r, fl.batches.count, fl.stock.count, e.stockValue(), fl.unsoldValue, fl.feesPaid, fl.recovered, fl.expiredValue, e.state.totalRevenue, e.customsPoints.filter { $0.jammed }.count))
         print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d ach=%@ wanted=%d/%d war=%d deals=%d bribes=%d lost=%d taxSaved=%.0f alien=%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
                      e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count, e.state.routes.filter { $0.mode == .land }.count, e.oversightHotspots.first?.total ?? 0,

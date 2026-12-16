@@ -99,7 +99,7 @@ jobs:
           xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/DarkCurrent.app
           mkdir -p shots
           SHOTS="$SHOTS_IN"
-          [ -z "$SHOTS" ] && SHOTS="home gameplay gamechase gamechaseoffline offlinemaps settings gamecities gameroutes gamemedals gamespectate gamemeddle gamespectatemarket gamesaves gameops gamefaith gameupgrades gamegoods gamenation gamenationmap gameaistrength gameroutepanel gamerouteedit gameautomanage gamecity gamecitysheet"
+          [ -z "$SHOTS" ] && SHOTS="home gameplay gamechase gamechaseoffline offlinemaps settings gamecities gameroutes gamemedals gamespectate gamemeddle gamespectatemarket gamesaves gameops gamefaith gameupgrades gamegoods gamenation gamenationmap gameaistrength gameroutepanel gamerouteedit gameautomanage gamecity gamecitysheet gameflow gameflowbatch gameflowmarket gameflowmap"
           BID=com.alicelikeeat.darkcurrent
           i=1
           for s in $SHOTS; do
