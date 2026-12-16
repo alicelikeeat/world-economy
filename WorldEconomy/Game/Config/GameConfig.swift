@@ -267,6 +267,8 @@ struct GameConfig: Codable {
     let business: BusinessConfig
     /// 1.6：分层关税、腐败、护航、战区、地方势力、政府合作、违禁品、外星贸易、成就
     let expansion: ExpansionConfig
+    /// 1.9：建国、军队、外交、AI 商会建国
+    var nation: NationDef? = nil
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

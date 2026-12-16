@@ -1,5 +1,5 @@
 {
- "version": 7,
+ "version": 8,
  "goods": [
   {
    "id": "electronics",
@@ -3216,5 +3216,304 @@
     "reward": "title"
    }
   ]
+ },
+ "nation": {
+  "minPenetration": 0.8,
+  "minSafehouses": 3,
+  "netWorthShare": 0.5,
+  "recognizeWin": 12,
+  "names": [
+   "澜岸联邦",
+   "白礁共和国",
+   "雾港自治领",
+   "潮汐自由邦",
+   "琥珀湾公国",
+   "北辰海国",
+   "青灯合众国",
+   "长汀自由市"
+  ],
+  "methods": [
+   {
+    "id": "zone",
+    "name": "买下一块自治区",
+    "symbol": "building.columns.fill",
+    "desc": "花大钱从当地政府手里买一座港口城市做特区。最稳，但最贵，那个国家的政府以后一直能拿这件事要挟你。",
+    "costShare": 0.22,
+    "minCost": 300,
+    "enforcement": 3,
+    "support": 60,
+    "legitimacy": 10,
+    "leverage": 40,
+    "radiusKm": 120
+   },
+   {
+    "id": "proxy",
+    "name": "扶持代理人上台",
+    "symbol": "person.crop.rectangle.stack.fill",
+    "desc": "让你在当地的大人物（省长、部长或总统级代理人）上台执政，整个国家归你。便宜一些，但全球警觉会一下子升高；失败的话代理人被抓，你的身份可能暴露。",
+    "costShare": 0.08,
+    "minCost": 120,
+    "enforcement": 12,
+    "support": 50,
+    "legitimacy": 25,
+    "leverage": 0,
+    "radiusKm": 420,
+    "chance": 0.55
+   },
+   {
+    "id": "seastead",
+    "name": "公海城邦",
+    "symbol": "water.waves",
+    "desc": "在公海上建一座人工岛，谁的地盘都不是。不用和任何政府打交道，但要先有海军，补给全靠航线。",
+    "costShare": 0.28,
+    "minCost": 380,
+    "enforcement": 4,
+    "support": 70,
+    "legitimacy": 5,
+    "leverage": 0,
+    "radiusKm": 60
+   }
+  ],
+  "seasteads": [
+   {
+    "name": "灰鲸礁",
+    "lat": 38.5,
+    "lon": -38.0
+   },
+   {
+    "name": "信风台",
+    "lat": -18.0,
+    "lon": -22.0
+   },
+   {
+    "name": "珊瑚环",
+    "lat": -8.0,
+    "lon": 74.0
+   },
+   {
+    "name": "季风台",
+    "lat": 14.0,
+    "lon": 62.0
+   },
+   {
+    "name": "黑潮台",
+    "lat": 24.0,
+    "lon": 148.0
+   },
+   {
+    "name": "静滩",
+    "lat": 4.0,
+    "lon": -118.0
+   },
+   {
+    "name": "白帆台",
+    "lat": -30.0,
+    "lon": -140.0
+   },
+   {
+    "name": "南风台",
+    "lat": -40.0,
+    "lon": 20.0
+   }
+  ],
+  "laws": [
+   {
+    "id": "freePort",
+    "name": "自由港",
+    "symbol": "shippingbox.fill",
+    "cost": 30,
+    "desc": "过境的货不收重税，原来的走私货在这里可以洗白。过路的船更多，国库收入更高，但大国会盯着你。",
+    "effects": {
+     "income": 0.6,
+     "seizure": -0.03,
+     "sanction": 0.4
+    }
+   },
+   {
+    "id": "secrecy",
+    "name": "金融保密",
+    "symbol": "lock.shield.fill",
+    "cost": 25,
+    "desc": "不向任何外国透露账户信息。别的集团愿意把钱存到你这里，国库每天多一笔；被制裁的可能也更大。",
+    "effects": {
+     "deposit": 0.5,
+     "sanction": 0.6
+    }
+   },
+   {
+    "id": "lowTax",
+    "name": "低税",
+    "symbol": "percent",
+    "cost": 0,
+    "desc": "国民的税很低。民心更高，国库收入少两成。",
+    "effects": {
+     "support": 10,
+     "income": -0.2
+    }
+   },
+   {
+    "id": "offshore",
+    "name": "离岸注册",
+    "symbol": "building.2.fill",
+    "cost": 40,
+    "desc": "让外国公司来你这里注册空壳。国库每天多一笔，全球执法压力也降得快一点。",
+    "effects": {
+     "flat": 1.2,
+     "enforcementDecay": 0.02
+    }
+   }
+  ],
+  "units": [
+   {
+    "id": "coastGuard",
+    "name": "海岸警卫队",
+    "symbol": "ferry.fill",
+    "cost": 20,
+    "upkeep": 0.4,
+    "power": 1,
+    "desc": "管自己的海域，抓别人的走私船，护着你的船进出港。",
+    "effects": {
+     "seizure": -0.015
+    }
+   },
+   {
+    "id": "navy",
+    "name": "海军舰队",
+    "symbol": "sailboat.fill",
+    "cost": 80,
+    "upkeep": 1.2,
+    "power": 4,
+    "desc": "护航远洋航线、在海峡口亮旗。养着很贵。",
+    "effects": {
+     "seizure": -0.025,
+     "tripCost": -0.01
+    }
+   },
+   {
+    "id": "airForce",
+    "name": "空军和无人机",
+    "symbol": "airplane",
+    "cost": 60,
+    "upkeep": 0.9,
+    "power": 3,
+    "desc": "护送空运、侦察边境，早一步发现封锁。",
+    "effects": {
+     "alertGain": -0.02
+    }
+   },
+   {
+    "id": "army",
+    "name": "陆军和边防",
+    "symbol": "shield.lefthalf.filled",
+    "cost": 30,
+    "upkeep": 0.5,
+    "power": 2,
+    "desc": "守边境和陆路口岸，内乱时稳住首都，政变更难成功。",
+    "effects": {
+     "landSeizure": -0.02
+    }
+   },
+   {
+    "id": "special",
+    "name": "特种部队",
+    "symbol": "scope",
+    "cost": 60,
+    "upkeep": 0.8,
+    "power": 2,
+    "desc": "去别国执行秘密行动：救出被抓的代理人、端掉对手的仓库。用一次全球警觉涨一截。",
+    "effects": {}
+   },
+   {
+    "id": "intel",
+    "name": "情报局",
+    "symbol": "antenna.radiowaves.left.and.right",
+    "cost": 40,
+    "upkeep": 0.6,
+    "power": 1,
+    "desc": "反间谍、查内鬼，提前知道政变和对手商会的建国计划。",
+    "effects": {
+     "opLoyalty": -0.05
+    }
+   }
+  ],
+  "maxUnits": 8,
+  "conscriptMult": 0.6,
+  "conscriptSupport": 3,
+  "mercMult": 1.5,
+  "passportFee": 2.5,
+  "passportCooldown": 20,
+  "passportBlacklist": 6,
+  "lobbyCost": 25,
+  "lobbyCooldown": 15,
+  "conflictEvery": [
+   45,
+   80
+  ],
+  "conflicts": [
+   {
+    "id": "border",
+    "name": "边境摩擦",
+    "symbol": "exclamationmark.shield.fill",
+    "stake": 30,
+    "foePower": 4,
+    "text": "{foe}的巡逻队越过了你的边界，在口岸前对峙。附近的陆路航线已经停了。"
+   },
+   {
+    "id": "blockade",
+    "name": "港口封锁",
+    "symbol": "xmark.octagon.fill",
+    "stake": 45,
+    "foePower": 6,
+    "text": "{foe}的船堵在{capital}港外，进出的货船全部掉头，保险费一天涨一截。"
+   },
+   {
+    "id": "seizure",
+    "name": "扣船",
+    "symbol": "lock.fill",
+    "stake": 25,
+    "foePower": 3,
+    "text": "{foe}扣下了一艘挂你国旗的货船，说船上有违禁品，要你给个说法。"
+   },
+   {
+    "id": "raid",
+    "name": "仓库被突袭",
+    "symbol": "flame.fill",
+    "stake": 35,
+    "foePower": 3,
+    "text": "有人趁夜突袭了{capital}港区的一座货仓，现场留下的线索指向{foe}。"
+   },
+   {
+    "id": "mercs",
+    "name": "雇佣兵行动",
+    "symbol": "figure.run",
+    "stake": 30,
+    "foePower": 5,
+    "text": "{foe}雇来的一支雇佣兵在你的边境集结，扬言要拿下一座港口。"
+   },
+   {
+    "id": "strait",
+    "name": "海峡口对峙",
+    "symbol": "arrow.left.arrow.right.circle.fill",
+    "stake": 50,
+    "foePower": 7,
+    "text": "{foe}的军舰在附近的海峡口拦船收费，你的航线被卡住了。"
+   }
+  ],
+  "rival": {
+   "minShare": 0.5,
+   "minCash": 200,
+   "maxHeat": 60,
+   "chance": 0.003,
+   "plotDays": 20,
+   "blockCost": 40
+  },
+  "stateFaith": {
+   "support": 5,
+   "loyalty": 0.12,
+   "favor": 0.15,
+   "opposeFavor": -0.12,
+   "changeSupport": -15,
+   "changeFavor": -25
+  }
  }
 }

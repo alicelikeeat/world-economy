@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 6
+    static let currentVersion = 7
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -222,6 +222,10 @@ struct GameState: Codable {
     var mastery: [String: Int]? = nil
     /// 平行世界的教团：好感、圣所、诉求
     var faith: FaithWorld? = nil
+
+    // 1.9
+    /// 建国：你的国家、AI 商会的国家、正在筹备的建国
+    var nations: NationWorld? = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）

@@ -447,6 +447,7 @@ extension GameEngine {
             if inSchism(f) { dl -= 0.05 }
         }
         if o.doubleAgent == true { dl -= 0.02 }
+        dl += stateFaithLoyalty(o)
         return dl
     }
 

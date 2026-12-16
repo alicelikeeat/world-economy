@@ -59,7 +59,7 @@ struct GameEngine {
             guard let u = cfg.upgrade(id), let v = u.effects[key] else { return sum }
             return sum + v * upgradeScale(u, key)
         }
-        let total = ups + identityEffect(key) + expansionEffect(key)
+        let total = ups + identityEffect(key) + expansionEffect(key) + nationEffect(key)
         // 降成本、降查扣一类的效果叠到再高也留一点
         return GameEngine.cappedKeys.contains(key) ? max(-0.85, total) : total
     }
@@ -104,7 +104,7 @@ struct GameEngine {
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -688,6 +688,7 @@ struct GameEngine {
         faithDaily()
         marketDaily()
         rivalsDaily()
+        nationDaily()
         meddleDaily()
         if state.outcome.isOver { return }
 
@@ -945,6 +946,7 @@ struct GameEngine {
     /// 处理事件卡上的选择（没有选项的事件传 nil）
     mutating func resolvePending(choice: Int?) {
         guard let p = state.pending else { return }
+        if resolveConflictIfNeeded(p, choice: choice) { return }
         state.pending = nil
         guard let choice, choice >= 0, choice < p.choices.count else { return }
         // 条件不够的选项不能选；万一传进来了，就当没选

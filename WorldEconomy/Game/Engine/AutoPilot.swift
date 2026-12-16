@@ -43,6 +43,9 @@ struct AutoPilot {
         var sea: SeaRequest? = nil
 
         for b in e.state.bubbles { _ = e.collectBubble(b.id) }
+        // 1.9：条件够了就建国，之后隔一阵管一下
+        if e.myNation == nil { if e.state.dayInt % 15 == 0 { e.autoFoundNation() } }
+        else { e.autoManageNation(Int(rng.next() % 1000)) }
         let ups = e.cfg.upgrades.filter { e.upgradeStatus($0).available && ($0.effects["noSmuggling"] ?? 0) == 0 }.sorted { $0.cost < $1.cost }
         if let u = ups.first { _ = e.buy(u.id) }
 

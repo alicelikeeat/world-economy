@@ -27,6 +27,7 @@ extension SeededRNG: RandomNumberGenerator {}
 print("daysPerSecond(app) = see GameController; max days 4000")
 for diff in difficulties {
     var days: [Int] = [], outcomes: [String: Int] = [:]
+    var nationRuns = 0, nationDays: [Int] = [], recognized: [Int] = [], rivalNationsSeen = 0, conflicts = 0, fallen = 0
     for r in 0..<runs {
         let seed = UInt64(1000 + r * 7919)
         let endless = diff == "endless"
@@ -34,7 +35,7 @@ for diff in difficulties {
         e.state.seenTutorial = true
         var bot = AutoPilot(seed: seed ^ 0xABCDEF)
         bot.contraband = diff == "contraband"
-        var firstBranch = -1, level2 = -1, maxAlert = 0.0
+        var firstBranch = -1, level2 = -1, maxAlert = 0.0, foundedDay = -1
         while !e.state.outcome.isOver && e.state.day < 4000 {
             if let p = e.state.pending, p.government == true {
                 let ok = p.choices.indices.filter { e.choiceBlockReason(p.choices[$0], in: p) == nil }
@@ -54,8 +55,14 @@ for diff in difficulties {
             if firstBranch < 0 && e.countriesAtTarget >= 2 { firstBranch = e.state.dayInt }
             if level2 < 0 && e.agent.huntLevel >= 2 { level2 = e.state.dayInt }
             maxAlert = max(maxAlert, e.state.countries.map(\.alert).max() ?? 0)
+            if foundedDay < 0, let n = e.myNation { foundedDay = n.foundedDay }
         }
         let o = e.state.outcome.isOver ? "\(e.state.outcome)" : "timeout"
+        if foundedDay >= 0 { nationRuns += 1; nationDays.append(foundedDay) }
+        if let n = e.myNation { recognized.append(n.recognized.count); conflicts += n.conflicts }
+        rivalNationsSeen += e.rivalNations.count
+        fallen += e.nationWorld.fallen.count
+        print("  nation \(diff) #\(r): founded=\(foundedDay) \(e.myNation.map { "\($0.name)/\($0.method) rec=\($0.recognized.count) san=\($0.sanctions.count) sup=\(Int($0.support)) treas=\(Int($0.treasury)) units=\(e.totalUnits) conf=\($0.conflicts)/\($0.conflictsWon)" } ?? "-") rivalNations=\(e.rivalNations.count) fallen=\(e.nationWorld.fallen.count)")
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
         print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d ach=%@ wanted=%d/%d war=%d deals=%d bribes=%d lost=%d taxSaved=%.0f alien=%d",
@@ -67,5 +74,6 @@ for diff in difficulties {
     let s = days.sorted()
     print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen), chases \(chaseEscaped)/\(chasesSeen) escaped")
     govSeen = 0; blockedSeen = 0; choicesSeen = 0; chasesSeen = 0; chaseEscaped = 0
+    print("== \(diff): nations \(nationRuns)/\(runs) founded (days \(nationDays.sorted())), recognized \(recognized.sorted()), conflicts \(conflicts), rival nations \(rivalNationsSeen), fallen \(fallen)")
     print("== \(diff): median day \(s[s.count / 2]), min \(s.first!), max \(s.last!), outcomes \(outcomes)")
 }
