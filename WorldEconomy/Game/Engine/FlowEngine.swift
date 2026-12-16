@@ -214,8 +214,14 @@ extension GameEngine {
             var trail = [startNote, "到达\(where_)"]
             if unsold > 0.0001 {
                 trail.append("当场卖掉 \(Int((share * 100).rounded()))%，\(Money.format(unsold)) 的货进了库存")
-                fl.stock.append(StockLot(id: fl.nextID + 1, batch: fl.nextID, good: r.goodID, country: r.dest, city: city, value: unsold,
-                                         arrivedDay: day, expiresDay: shelf.map { day + $0 }, smuggling: r.smuggling))
+                // 同一个国家、同一种货、半个月内进的库存并成一批，免得库存列表太长
+                if let j = fl.stock.lastIndex(where: { $0.country == r.dest && $0.good == r.goodID && $0.smuggling == r.smuggling && $0.transitUntil == nil && day - $0.arrivedDay <= 15 }) {
+                    fl.stock[j].value += unsold
+                    fl.stock[j].batch = fl.nextID
+                } else {
+                    fl.stock.append(StockLot(id: fl.nextID + 1, batch: fl.nextID, good: r.goodID, country: r.dest, city: city, value: unsold,
+                                             arrivedDay: day, expiresDay: shelf.map { day + $0 }, smuggling: r.smuggling))
+                }
                 fl.unsoldValue += unsold
             } else {
                 trail.append("全部卖掉")
@@ -402,7 +408,7 @@ extension GameEngine {
         for lot in flow.stock where lot.transitUntil == nil {
             if lot.good == "contraband" { destroyStock(lot.id); continue }
             let near = lot.expiresDay.map { $0 - day <= 8 } ?? false
-            if near || day - lot.arrivedDay > 50 {
+            if near || day - lot.arrivedDay > 30 {
                 if let t = transferTargets(lot.id).first, t.room > 1.2, !near, state.cash > t.fee * 3 {
                     transferStock(lot.id, to: t.country)
                 } else {

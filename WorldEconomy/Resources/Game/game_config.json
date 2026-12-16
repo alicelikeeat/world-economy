@@ -3860,9 +3860,9 @@
   "estateAssetShare": 0.6
  },
  "flow": {
-  "glutPerBatch": 0.35,
-  "glutDecay": 0.06,
-  "glutFree": 0.6,
+  "glutPerBatch": 0.2,
+  "glutDecay": 0.1,
+  "glutFree": 0.8,
   "glutSlope": 0.7,
   "minSellShare": 0.3,
   "marketBase": 0.6,
@@ -3870,8 +3870,8 @@
   "marketCityDemand": 0.4,
   "marketPerOutlet": 0.3,
   "stockSellRate": 0.07,
-  "feeOwnWarehouse": 0.002,
-  "feeRented": 0.008,
+  "feeOwnWarehouse": 0.0015,
+  "feeRented": 0.005,
   "warehouseShelfMult": 1.6,
   "shelfDays": {
    "coffee": 45,
