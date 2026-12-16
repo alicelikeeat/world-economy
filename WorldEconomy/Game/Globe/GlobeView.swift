@@ -228,6 +228,12 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
             c.collect(bubble: id)
             return
         }
+        // 1.9：点在航线附近就弹出航线面板
+        if let rid = routeNear(p, in: v) {
+            c.selectedRoute = c.selectedRoute == rid ? nil : rid
+            return
+        }
+        c.selectedRoute = nil
         guard let h = hits.first(where: { $0.node.name == "globe" }) else {
             c.selectedCountry = nil
             return
@@ -422,6 +428,38 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         if e.state.agent.huntLevel >= 2, let c = e.state.agent.huntCenter {
             markersNode.addChildNode(RouteBuilder.ring(center: c, radiusKm: max(80, e.state.agent.huntRadius), color: GamePalette.coral))
         }
+    }
+
+    /// 离点击位置 22 点以内、朝向镜头那一面的航线
+    private func routeNear(_ p: CGPoint, in v: SCNView) -> Int? {
+        let cam = simd_normalize(v.pointOfView?.simdWorldPosition ?? SIMD3<Float>(0, 0, 3))
+        var best: (id: Int, d: CGFloat)? = nil
+        for (id, g) in routeCache {
+            let step = max(1, g.points.count / 160)
+            var prev: CGPoint? = nil
+            var i = 0
+            while i < g.points.count {
+                let w = g.points[i]
+                i += step
+                guard simd_dot(simd_normalize(w), cam) > 0.15 else { prev = nil; continue }
+                let q = v.projectPoint(SCNVector3(w.x, w.y, w.z))
+                let pt = CGPoint(x: CGFloat(q.x), y: CGFloat(q.y))
+                if let a = prev {
+                    let d = Self.segmentDistance(p, a, pt)
+                    if d < 22 && d < (best?.d ?? .infinity) { best = (id, d) }
+                }
+                prev = pt
+            }
+        }
+        return best?.id
+    }
+
+    static func segmentDistance(_ p: CGPoint, _ a: CGPoint, _ b: CGPoint) -> CGFloat {
+        let dx = b.x - a.x, dy = b.y - a.y
+        let len2 = dx * dx + dy * dy
+        guard len2 > 0.01 else { return hypot(p.x - a.x, p.y - a.y) }
+        let t = max(0, min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len2))
+        return hypot(p.x - (a.x + t * dx), p.y - (a.y + t * dy))
     }
 
     private func moveVehicles(_ e: GameEngine) {

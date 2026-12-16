@@ -4,6 +4,7 @@ import SwiftUI
 
 enum GameSheet: Identifiable, Equatable {
     case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps, meddle, saves
+    case editRoute(Int), autoManage
 
     var id: String {
         switch self {
@@ -20,6 +21,8 @@ enum GameSheet: Identifiable, Equatable {
         case .offlineMaps: return "offline-maps"
         case .meddle: return "meddle"
         case .saves: return "saves"
+        case .editRoute(let id): return "edit-route-\(id)"
+        case .autoManage: return "auto-manage"
         }
     }
 }
@@ -43,7 +46,7 @@ struct GamePlayView: View {
                 hud(e)
             }
             // 街头追击：全屏街景（旁观模式里由 AI 自己选路）
-            if let e = game.engine, let ch = e.state.chase, !game.isSpectating {
+            if let e = game.engine, let ch = e.state.chase, !game.isSpectating, !e.autoHandles("chase") {
                 ChaseView(game: game, chase: ch, engine: e)
                     .id(ch.startedDay * 1000 + (e.state.agent.chases ?? 0))
                     .transition(.opacity.combined(with: .scale(scale: 1.04)))
@@ -64,6 +67,7 @@ struct GamePlayView: View {
             Button("保存并回到主菜单") { game.quitToMenu() }
             Button("另存一份") { _ = game.saveCopy() }
             Button("存档管理") { sheet = .saves }
+            if !game.isSpectating { Button(game.engine?.isAutoManaged == true ? "AI 代管（进行中）" : "AI 代管") { sheet = .autoManage } }
             Button("怎么玩") { sheet = .howTo }
             Button(mapMode == "apple" ? "地图：切换到离线地球" : "地图：切换到苹果 3D 卫星图") {
                 mapMode = mapMode == "apple" ? "globe" : "apple"
@@ -119,7 +123,11 @@ struct GamePlayView: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
                 Spacer(minLength: 0)
-                if let sel = game.selectedCountry, let d = e.world.country(sel) {
+                if let rid = game.selectedRoute, let r = e.state.routes.first(where: { $0.id == rid }) {
+                    RoutePanel(game: game, engine: e, route: r, open: { sheet = $0 })
+                        .gameGlassID("panel", in: glassNS)
+                        .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                } else if let sel = game.selectedCountry, let d = e.world.country(sel) {
                     CountryPanel(game: game, engine: e, country: d, open: { sheet = $0 })
                         .gameGlassID("panel", in: glassNS)
                         .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
@@ -130,8 +138,9 @@ struct GamePlayView: View {
             .padding(.vertical, 8)
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedCountry)
+        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedRoute)
 
-        if let p = e.state.pending {
+        if let p = e.state.pending, !e.autoHandles("events") {
             Color.black.opacity(0.35).ignoresSafeArea()
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
@@ -176,6 +185,7 @@ struct GamePlayView: View {
             }
             enforcementBar(e)
             agentChip(e)
+            if e.isAutoManaged { AutoManageBanner(game: game, engine: e, open: { sheet = $0 }).gameGlassID("auto", in: glassNS) }
             if e.ex.wanted { wantedBanner(e) }
         }
     }
@@ -382,6 +392,14 @@ struct GamePlayView: View {
                 .buttonStyle(.plain)
                 .gameCapsule(tint: GameColor.mint, interactive: true)
                 .gameGlassID("new", in: glassNS)
+                Button { sheet = .autoManage } label: {
+                    Image(systemName: e.isAutoManaged ? "cpu.fill" : "cpu").font(.subheadline.weight(.bold))
+                        .glassText(e.isAutoManaged ? GameColor.mint : .white.opacity(0.85))
+                        .frame(width: 50, height: 50).contentShape(Circle())
+                }
+                .buttonStyle(.plain)
+                .gameGlass(Circle(), tint: e.isAutoManaged ? GameColor.mint : nil, interactive: true)
+                .gameGlassID("autoBtn", in: glassNS)
             }
         }
         .frame(maxWidth: 560)
@@ -901,6 +919,9 @@ struct EndCard: View {
                 .padding(.horizontal, 18).padding(.vertical, 8).gameCapsule(tint: GameColor.mint)
             if let w = s.weekly { Text("每周挑战 \(w)").font(.caption).glassText(.white.opacity(0.7)) }
             if s.isSpectator { StandingsCard(e: engine) }
+            if let a = s.autoManage, a.days > 0, !s.isSpectator {
+                Label("AI 代管了 \(a.days) 天，那些天达成的成就不算", systemImage: "cpu").font(.caption).glassText(GameColor.mint)
+            }
             if s.cheated == true {
                 Label("这局开过作弊，不进排行榜，也不拿勋章", systemImage: "wand.and.stars").font(.caption).glassText(GameColor.amber)
             }

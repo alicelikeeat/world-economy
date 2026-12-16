@@ -23,6 +23,8 @@ struct GameSheetHost: View {
             case .offlineMaps: OfflineMapsView(engine: game.engine, game: game)
             case .meddle: MeddleSheet(game: game)
             case .saves: SavesView(game: game)
+            case .editRoute(let id): NewRouteSheet(game: game, editing: id, open: open)
+            case .autoManage: AutoManageSheet(game: game)
             }
         }
         .presentationDetents(detents)
@@ -33,7 +35,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle, .saves: return [.large]
+        case .newRoute, .editRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle, .saves: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
@@ -119,6 +121,14 @@ struct RoutesSheet: View {
                     Text("\(g?.emoji ?? "") \(g?.name ?? r.goodID) · \(r.mode.name) · \(Int(r.lengthKm)) 公里").font(.caption).glassText(.white.opacity(0.7))
                 }
                 Spacer()
+                Button { open(.editRoute(r.id)) } label: {
+                    Label("调整", systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).glassText(GameColor.mint)
+                        .padding(.horizontal, 10).frame(height: 28).contentShape(Capsule())
+                }
+                .buttonStyle(.plain)
+                .gameCapsule(tint: GameColor.mint, interactive: true)
+                .disabled(e.state.isSpectator)
+                .opacity(e.state.isSpectator ? 0.4 : 1)
                 Button { closing = r } label: {
                     Image(systemName: "trash").font(.caption).glassText(.white.opacity(0.7)).frame(width: 28, height: 28).contentShape(Circle())
                 }
@@ -198,6 +208,31 @@ struct NewRouteSheet: View {
     @State private var search = ""
     @State private var working = false
     @State private var error: String?
+    /// 1.9：在改哪条航线（nil = 新开）
+    var editing: Int? = nil
+
+    init(game: GameController, editing id: Int, open: @escaping (GameSheet) -> Void) {
+        self.game = game
+        self.open = open
+        self.editing = id
+        let r = game.engine?.state.routes.first { $0.id == id }
+        _origin = State(initialValue: r?.origin ?? game.engine?.state.hq ?? "CHN")
+        _dest = State(initialValue: r?.dest)
+        _mode = State(initialValue: r?.mode ?? .sea)
+        _goodID = State(initialValue: r?.goodID ?? "electronics")
+        _smuggling = State(initialValue: r?.smuggling ?? false)
+        _escort = State(initialValue: r?.escort)
+    }
+
+    private var editingRoute: RouteState? { editing.flatMap { id in game.engine?.state.routes.first { $0.id == id } } }
+
+    private func editSubtitle(_ e: GameEngine, _ r: RouteState) -> String {
+        guard let d = dest else { return "先选一个目的地" }
+        let cost = e.editCost(r, origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling)
+        if e.editNeedsReroute(r, origin: origin, dest: d, mode: mode) { return "改起点、终点或运输方式要重新规划，改线费 \(Money.format(cost))；送达和利润记录都保留" }
+        if r.goodID != goodID { return "换货要重新装箱，费用 \(Money.format(cost))" }
+        return "改报关方式和护航不花钱"
+    }
 
     init(game: GameController, origin: String?, dest: String?, open: @escaping (GameSheet) -> Void) {
         self.game = game
@@ -217,7 +252,22 @@ struct NewRouteSheet: View {
             if let e = game.engine {
                 GlassGroup(spacing: 10) {
                     VStack(spacing: 12) {
-                        SheetTitle(title: "新航线", subtitle: "开通费 \(Money.format(e.openCost(mode)))，航线越多越贵")
+                        if let r = editingRoute {
+                            SheetTitle(title: "调整航线", subtitle: editSubtitle(e, r))
+                            if editing != nil && e.canReverseRoute(r.id) == nil {
+                                Button {
+                                    origin = r.dest; dest = r.origin
+                                } label: {
+                                    Label("掉个头：从\(e.name(r.dest))发往\(e.name(r.origin))", systemImage: "arrow.left.arrow.right")
+                                        .font(.subheadline.weight(.semibold)).glassText(GameColor.sky)
+                                        .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
+                                }
+                                .buttonStyle(.plain)
+                                .gameCapsule(tint: GameColor.sky, interactive: true)
+                            }
+                        } else {
+                            SheetTitle(title: "新航线", subtitle: "开通费 \(Money.format(e.openCost(mode)))，航线越多越贵")
+                        }
                         originCard(e)
                         destCard(e)
                         modeGoodCard(e)
@@ -228,7 +278,7 @@ struct NewRouteSheet: View {
                         Button { Task { await submit() } } label: {
                             HStack {
                                 if working || game.computingRoute { ProgressView().tint(.white) }
-                                Text(working ? "正在规划航线…" : "开通航线").font(.headline)
+                                Text(working ? "正在规划航线…" : editing != nil ? "保存修改" : "开通航线").font(.headline)
                             }
                             .glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
@@ -290,6 +340,15 @@ struct NewRouteSheet: View {
         guard let d = dest else { return }
         working = true
         error = nil
+        if let id = editing {
+            let err = await game.editRoute(id, origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling, escort: escort)
+            working = false
+            if let err { error = err } else {
+                game.showToast("航线已调整")
+                dismiss()
+            }
+            return
+        }
         let err = await game.openRoute(origin: origin, dest: d, mode: mode, goodID: goodID, smuggling: smuggling, escort: escort)
         working = false
         if let err { error = err } else {
@@ -302,12 +361,18 @@ struct NewRouteSheet: View {
         Text(s).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
     }
 
+    private func originChoices(_ e: GameEngine) -> [String] {
+        var list = e.origins
+        if let r = editingRoute, !list.contains(r.origin) { list.insert(r.origin, at: 0) }
+        return list
+    }
+
     private func originCard(_ e: GameEngine) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             label("出发地（总部和分部）")
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
-                    ForEach(e.origins, id: \.self) { o in
+                    ForEach(originChoices(e), id: \.self) { o in
                         chip(e.name(o) + (o == e.state.hq ? " · 总部" : ""), selected: origin == o, tint: GameColor.mint) { origin = o }
                     }
                 }

@@ -415,10 +415,40 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         let pt = g.location(in: v)
         // 点在标记上的交给 didSelect
         if let hit = v.hitTest(pt, with: nil), hit is GlassMarkerView || hit is PlaceMarkerView || hit.superview is PlaceMarkerView || hit.superview is GlassMarkerView { return }
+        // 1.9：点在航线附近就弹出航线面板
+        if let e = c.engine, let rid = routeNear(pt, in: v, e) {
+            c.selectedRoute = c.selectedRoute == rid ? nil : rid
+            return
+        }
+        c.selectedRoute = nil
         let coord = v.convert(pt, toCoordinateFrom: v)
         let geo = GeoPoint(lat: coord.latitude, lon: coord.longitude)
         let country = c.world.countryAt(geo)?.id
         c.selectedCountry = (country == c.selectedCountry) ? nil : country
+    }
+
+    /// 离点击位置 22 点以内的航线（跨日期变更线的长跳段不算）
+    private func routeNear(_ p: CGPoint, in v: MKMapView, _ e: GameEngine) -> Int? {
+        let r = v.region
+        var best: (id: Int, d: CGFloat)? = nil
+        for route in e.state.routes {
+            let step = max(1, route.path.count / 160)
+            var prev: CGPoint? = nil
+            var i = 0
+            while i < route.path.count {
+                let g = route.path[i]
+                i += step
+                // 视野外很远的点不投影
+                guard abs(g.lat - r.center.latitude) < r.span.latitudeDelta * 1.5 + 5 else { prev = nil; continue }
+                let q = v.convert(g.coordinate, toPointTo: v)
+                if let a = prev, hypot(q.x - a.x, q.y - a.y) < 400 {
+                    let d = GlobeCoordinator.segmentDistance(p, a, q)
+                    if d < 22 && d < (best?.d ?? .infinity) { best = (route.id, d) }
+                }
+                prev = q
+            }
+        }
+        return best?.id
     }
 
     func mapView(_ mapView: MKMapView, regionDidChangeAnimated animated: Bool) {
@@ -480,7 +510,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         case .station:
             c.showToast("\(e.exDef.alien.stationName)：在「帝国 · 江湖」里和它做生意")
         case .vehicle(let rid):
-            if let r = e.state.routes.first(where: { $0.id == rid }) { c.selectedCountry = r.dest }
+            if e.state.routes.contains(where: { $0.id == rid }) { c.selectedRoute = rid }
         }
     }
 

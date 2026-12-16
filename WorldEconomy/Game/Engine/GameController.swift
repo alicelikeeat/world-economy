@@ -11,7 +11,9 @@ final class GameController: ObservableObject {
     private(set) var engine: GameEngine? { willSet { if publishNow { objectWillChange.send() } } }
     private var publishNow = true
     @Published var speed: Double = 1           // 0 = 暂停
-    @Published var selectedCountry: String?
+    @Published var selectedCountry: String? { didSet { if selectedCountry != nil && selectedRoute != nil { selectedRoute = nil } } }
+    /// 1.9：地图上点中的航线（弹出航线面板）
+    @Published var selectedRoute: Int? { didSet { if selectedRoute != nil && selectedCountry != nil { selectedCountry = nil } } }
     @Published var modalPause = false          // 打开面板时暂停
     /// 切到别的标签、或者 app 到后台时，暂停时间和地图渲染
     @Published var suspended = false { didSet { link?.isPaused = suspended } }
@@ -117,7 +119,8 @@ final class GameController: ObservableObject {
         ended = false
         speed = 1
         selectedCountry = nil
-        pilot = engine!.state.isSpectator ? AutoPilot(seed: seed ^ 0x5EED) : nil
+        pilot = (engine!.state.isSpectator || engine!.isAutoManaged) ? AutoPilot(seed: seed ^ 0x5EED) : nil
+        selectedRoute = nil
         lastSaveDay = 0
         lastBranches = -1
         lastHunt = -1
@@ -137,7 +140,8 @@ final class GameController: ObservableObject {
         var e = GameEngine(state: s, world: world, cfg: cfg)
         e.upgradeToV4()
         engine = e
-        pilot = e.state.isSpectator ? AutoPilot(seed: UInt64(e.state.dayInt + 7)) : nil
+        pilot = (e.state.isSpectator || e.isAutoManaged) ? AutoPilot(seed: UInt64(e.state.dayInt + 7)) : nil
+        selectedRoute = nil
         ended = false
         speed = 1
         lastBranches = -1
@@ -155,6 +159,7 @@ final class GameController: ObservableObject {
         engine = nil
         pilot = nil
         selectedCountry = nil
+        selectedRoute = nil
     }
 
     func save() {
@@ -237,8 +242,8 @@ final class GameController: ObservableObject {
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }
             if e.state.outcome.isOver && !ended { gameEnded() }
-            if e.state.pending != nil && pilot == nil { objectWillChange.send(); tap.impactOccurred() }
-            if e.state.chase != nil && pilot == nil { objectWillChange.send(); notify.notificationOccurred(.error) }
+            if e.state.pending != nil && !e.autoHandles("events") { objectWillChange.send(); tap.impactOccurred() }
+            if e.state.chase != nil && !e.autoHandles("chase") { objectWillChange.send(); notify.notificationOccurred(.error) }
             haptics(e)
         }
         onFrame?(e)
@@ -307,6 +312,8 @@ final class GameController: ObservableObject {
         guard var e = engine else { return }
         let ids = e.takeFreshAchievements()
         engine = e
+        // AI 代管期间达成的成就不算
+        if e.isAutoManaged { return }
         let new = AchievementStore.shared.record(ids, hq: e.state.hq, day: e.state.dayInt, difficulty: e.state.difficultyID)
         let defs = new.compactMap { cfg.expansion.achievement($0) }
         guard !defs.isEmpty else { return }
@@ -345,9 +352,9 @@ final class GameController: ObservableObject {
         }.value
     }
 
-    func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String? = nil) async -> String? {
+    func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String? = nil, byPilot: Bool = false) async -> String? {
         guard let e = engine else { return "游戏还没开始" }
-        if e.state.isSpectator { return "旁观模式里航线由 AI 来开" }
+        if e.state.isSpectator && !byPilot { return "旁观模式里航线由 AI 来开" }
         if let err = e.canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
         var path: [GeoPoint]? = nil
         var cps = Set<String>(), closed = Set<String>()
@@ -370,9 +377,57 @@ final class GameController: ObservableObject {
     private func pilotOpenSea(_ r: SeaRequest) {
         pilotSea = true
         Task {
-            _ = await openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling)
+            _ = await openRoute(origin: r.origin, dest: r.dest, mode: .sea, goodID: r.goodID, smuggling: r.smuggling, byPilot: true)
             self.pilotSea = false
         }
+    }
+
+    // MARK: 1.9 调整航线
+
+    /// 改一条航线：起点、终点、运输方式、货物、报关方式、护航
+    func editRoute(_ id: Int, origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String?) async -> String? {
+        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
+        if e.state.isSpectator { return "旁观模式里航线由 AI 来管" }
+        let changed = !(r.origin == origin && r.dest == dest && r.mode == mode && r.goodID == goodID && r.smuggling == smuggling)
+        if changed, let err = e.canEditRoute(id, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
+        var path: [GeoPoint]? = nil
+        var cps = Set<String>(), closed = Set<String>()
+        if changed && mode == .sea && e.editNeedsReroute(r, origin: origin, dest: dest, mode: mode) {
+            guard let res = await seaPath(from: origin, to: dest) else { return "这两个港口之间暂时找不到能走的航道" }
+            path = res.path; cps = res.chokepoints; closed = res.closed
+        }
+        var err: String?
+        mutate { eng in
+            if changed {
+                err = eng.editRoute(id, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling,
+                                    seaPath: path, closed: closed, chokepoints: cps)
+            }
+            if err == nil, eng.state.routes.first(where: { $0.id == id })?.escort != escort { _ = eng.setEscort(id, escort) }
+        }
+        return err
+    }
+
+    /// 掉个头
+    func reverseRoute(_ id: Int) async -> String? {
+        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
+        if let err = e.canReverseRoute(id) { return err }
+        return await editRoute(id, origin: r.dest, dest: r.origin, mode: r.mode, goodID: r.goodID, smuggling: r.smuggling, escort: r.escort)
+    }
+
+    // MARK: 1.9 AI 代管
+
+    func autoHandles(_ area: String) -> Bool { engine?.autoHandles(area) ?? false }
+
+    func setAutoManage(_ on: Bool) {
+        guard let e = engine, !e.state.isSpectator else { return }
+        mutate { $0.setAutoManage(on) }
+        pilot = on ? (pilot ?? AutoPilot(seed: UInt64(e.state.dayInt * 31 + 11))) : nil
+        notify.notificationOccurred(on ? .success : .warning)
+        showToast(on ? "AI 接手了。随时点「接管」拿回来" : "你接回了集团")
+    }
+
+    func setAutoScope(_ area: String, _ on: Bool) {
+        mutate { $0.setAutoScope(area, on) }
     }
 
     // MARK: 街头追击
@@ -505,7 +560,18 @@ final class GameController: ObservableObject {
         engine = e
         selectedCountry = (sheet == nil && mode == nil) ? "IND" : nil
         if mode == "nation" && sheet == nil { selectedCountry = nil }
-        requestedSheet = sheet
+        if mode == "route" || mode == "routeedit" {
+            selectedCountry = nil
+            selectedRoute = e.state.routes.first { $0.dest == "BRA" }?.id ?? e.state.routes.first?.id
+            if mode == "routeedit", let id = selectedRoute { requestedSheet = .editRoute(id) }
+        }
+        if mode == "auto" {
+            selectedCountry = nil
+            e.state.autoManage = AutoManage(on: true, scope: AutoManage.defaultScope, days: 64, since: e.state.dayInt - 64)
+            engine = e
+            pilot = AutoPilot(seed: 77)
+        }
+        if mode != "routeedit" { requestedSheet = sheet }
         speed = 1
         bumpStructure()
         start()

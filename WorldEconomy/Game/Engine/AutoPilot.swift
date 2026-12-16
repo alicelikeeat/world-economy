@@ -25,13 +25,13 @@ struct AutoPilot {
     /// 做一天的决定。返回一个要开的海运航线（可选）
     mutating func act(_ e: inout GameEngine) -> SeaRequest? {
         // 事件：随机挑一个能选的
-        if let p = e.state.pending {
+        if e.autoHandles("events"), let p = e.state.pending {
             let ok = p.choices.indices.filter { e.choiceBlockReason(p.choices[$0], in: p) == nil }
             e.resolvePending(choice: ok.isEmpty ? nil : ok[rng.int(ok.count)])
             if e.state.pending != nil { e.state.pending = nil }
         }
         // 街头追击：挑风险最低的路线
-        if e.state.chase != nil {
+        if e.state.chase != nil && e.autoHandles("chase") {
             if e.state.chase?.result == nil {
                 let c = e.safestChaseChoice()
                 e.resolveChase(exitID: c.exitID, detour: c.detour)
@@ -40,22 +40,28 @@ struct AutoPilot {
         }
         guard e.state.dayInt != lastDay else { return nil }
         lastDay = e.state.dayInt
+        // 1.9：玩家模式的 AI 代管，记下代管了几天
+        if e.isAutoManaged, var a = e.state.autoManage { a.days += 1; e.state.autoManage = a }
+        let routesOn = e.autoHandles("routes"), growth = e.autoHandles("growth"), agentOn = e.autoHandles("agent")
+        let opsOn = e.autoHandles("operatives"), marketOn = e.autoHandles("market"), nationOn = e.autoHandles("nation")
         // 1.9：旁观时暗流 AI 的强度——档位低的常常发呆
         if e.state.isSpectator, let lv = e.pilotLevelDef, rng.double() < lv.pilotSkip { return nil }
         var sea: SeaRequest? = nil
 
-        for b in e.state.bubbles { _ = e.collectBubble(b.id) }
+        if growth { for b in e.state.bubbles { _ = e.collectBubble(b.id) } }
         // 1.9：条件够了就建国，之后隔一阵管一下
-        if e.myNation == nil { if e.state.dayInt % 15 == 0 { e.autoFoundNation() } }
-        else { e.autoManageNation(Int(rng.next() % 1000)) }
+        if nationOn {
+            if e.myNation == nil { if e.state.dayInt % 15 == 0 { e.autoFoundNation() } }
+            else { e.autoManageNation(Int(rng.next() % 1000)) }
+        }
         let ups = e.cfg.upgrades.filter { e.upgradeStatus($0).available && ($0.effects["noSmuggling"] ?? 0) == 0 }.sorted { $0.cost < $1.cost }
-        if let u = ups.first { _ = e.buy(u.id) }
+        if growth, let u = ups.first { _ = e.buy(u.id) }
 
         // 开航线：每天最多一条
         let origins = e.origins
         let served = Set(e.state.routes.map(\.dest))
         let targets = e.world.countries.filter { !served.contains($0.id) && !origins.contains($0.id) }.sorted { $0.gdp > $1.gdp }.prefix(25)
-        if e.state.routes.count < 40, e.state.cash > e.openCost(.sea) + 6, let d = pick(Array(targets)) {
+        if routesOn, e.state.routes.count < 40, e.state.cash > e.openCost(.sea) + 6, let d = pick(Array(targets)) {
             let o = pick(origins) ?? e.state.hq
             let g = pick(Array(e.state.unlockedGoods).sorted()) ?? "electronics"
             let smuggle = g == e.exDef.contraband.goodID || rng.next() % 2 == 0
@@ -69,26 +75,26 @@ struct AutoPilot {
             }
         }
         // 监管
-        for (c, _) in e.oversightHotspots.prefix(3) {
+        for (c, _) in e.oversightHotspots.prefix(3) where growth {
             for a in Agency.allCases where e.oversightLevel(c, a) >= 3 && e.canEase(c, a) == nil { _ = e.ease(c, a); break }
         }
         // 主角
-        if let d = e.daysUntilCaptured, d < 25 {
+        if agentOn, let d = e.daysUntilCaptured, d < 25 {
             let spots = e.state.safehouses.filter { $0.country != e.state.agent.location }
             if let t = spots.first(where: { e.canMove(toHouse: $0.id) == nil }) { _ = e.moveAgent(toHouse: t.id) }
             else if e.canFakeDeath == nil { _ = e.fakeDeath() }
         }
-        if e.state.cash > e.safehouseCost * 4, let c = origins.first(where: { e.canBuildSafehouse($0) == nil }) { e.buildSafehouse(c) }
-        if e.state.cash > 80, rng.next() % 20 == 0, let c = pick(e.world.countries), e.canHelp(c.id) == nil { _ = e.help(c.id) }
+        if growth, e.state.cash > e.safehouseCost * 4, let c = origins.first(where: { e.canBuildSafehouse($0) == nil }) { e.buildSafehouse(c) }
+        if growth, e.state.cash > 80, rng.next() % 20 == 0, let c = pick(e.world.countries), e.canHelp(c.id) == nil { _ = e.help(c.id) }
 
         // 城市设施：有钱时在分部开货仓或码头
-        if e.state.cash > 60, rng.next() % 6 == 0, let c = pick(origins), let city = e.safehouseCities(c).first?.name {
+        if growth, e.state.cash > 60, rng.next() % 6 == 0, let c = pick(origins), let city = e.safehouseCities(c).first?.name {
             let kind = pick(["warehouse", "front", "dock", "depot"]) ?? "warehouse"
             if e.canBuildFacility(kind, country: c, city: city) == nil { e.buildFacility(kind, country: c, city: city) }
         }
         // 代理人：雇人、派活
-        if e.state.cash > 40, e.activeOperatives.count < 4, let r = e.recruits.first, e.canHire(r) == nil { e.hire(r.id) }
-        for o in e.operatives where o.status == .idle {
+        if opsOn, e.state.cash > 40, e.activeOperatives.count < 4, let r = e.recruits.first, e.canHire(r) == nil { e.hire(r.id) }
+        for o in e.operatives where opsOn && o.status == .idle {
             if o.loyalty < 35, e.state.cash > e.raiseCost(o) * 2 { e.raise(o.id); continue }
             guard rng.next() % 4 == 0 else { continue }
             let kind: String
@@ -106,14 +112,14 @@ struct AutoPilot {
             if e.canSend(o.id, kind, target: target) == nil { e.send(o.id, kind, target: target) }
         }
         // 股市：执法压力高就洗钱，闲钱买增长快的指数，做空落后的对手
-        if e.state.enforcement > 55, e.canLaunder(min(40, e.state.cash * 0.3)) == nil { e.launder(min(40, e.state.cash * 0.3)) }
-        if e.state.cash > 120, rng.next() % 10 == 0 {
+        if marketOn, e.state.enforcement > 55, e.canLaunder(min(40, e.state.cash * 0.3)) == nil { e.launder(min(40, e.state.cash * 0.3)) }
+        if marketOn, e.state.cash > 120, rng.next() % 10 == 0 {
             if let s = e.market.stocks.filter({ !$0.rival && !$0.delisted }).max(by: { $0.drift < $1.drift }) {
                 e.buyStock(s.id, amount: (e.state.cash * 0.1).rounded())
             }
         }
         // 商战：被打了就还手；富了就收购；被盯紧时结盟
-        for r in e.rivalsAlive where r.relation == .rival {
+        for r in e.rivalsAlive where marketOn && r.relation == .rival {
             if e.state.dayInt > 300, rng.next() % 40 == 0, e.canAcquire(r.id) == nil, e.state.cash > e.acquireCost(r) * 3 { e.acquire(r.id); break }
             if r.grudge > 30, e.canCounter(r.id) == nil, rng.next() % 3 == 0 { e.counter(r.id) }
             else if e.state.enforcement > 60, e.canAlly(r.id) == nil, rng.next() % 5 == 0 { e.ally(r.id) }
@@ -123,28 +129,28 @@ struct AutoPilot {
             }
         }
         // 1.6：护航、打点、地方势力、政府合作、外星贸易
-        for r in e.state.routes where r.escort == nil {
+        for r in e.state.routes where routesOn && r.escort == nil {
             guard let est = e.estimate(for: r), est.loss > 0.03 else { continue }
             let opts = e.escortOptions(r.mode)
             if let best = opts.max(by: { $0.lossCut - $0.costShare * 4 < $1.lossCut - $1.costShare * 4 }) { e.setEscort(r.id, best.id) }
         }
-        if rng.next() % 5 == 0 {
+        if growth, rng.next() % 5 == 0 {
             let smugDests = Set(e.state.routes.filter(\.smuggling).map(\.dest))
             if let c = smugDests.filter({ e.corruption($0) >= 0.5 && e.canBribe($0) == nil }).sorted().first, e.state.cash > e.bribeCost(c) * 4 { e.bribe(c) }
         }
-        if rng.next() % 9 == 0, e.state.cash > 50 {
+        if growth, rng.next() % 9 == 0, e.state.cash > 50 {
             let dests = Set(e.state.routes.map(\.dest))
             if let c = dests.filter({ e.isWarZone($0) || (e.cstate($0)?.alert ?? 0) > 45 }).sorted().first, e.canHirePower(c) == nil { e.hirePower(c) }
         }
-        if rng.next() % 12 == 0, e.state.cash > 40 {
+        if growth, rng.next() % 12 == 0, e.state.cash > 40 {
             let legal = Set(e.state.routes.filter { !$0.smuggling }.map(\.dest))
             if let c = legal.sorted().first(where: { e.canSignDeal($0) == nil }) { e.signDeal(c) }
         }
-        if e.state.cash > 60, e.canShipAlien() == nil { e.shipAlien() }
+        if marketOn, e.state.cash > 60, e.canShipAlien() == nil { e.shipAlien() }
         if contraband, !e.contrabandUnlocked, e.state.dayInt > 120, e.canUnlockContraband() == nil { e.unlockContraband() }
 
         // 平掉赚够的空头
-        for p in e.market.positions where p.shares < 0 && e.positionProfit(p) > 4 { e.closePosition(p.id) }
+        for p in e.market.positions where marketOn && p.shares < 0 && e.positionProfit(p) > 4 { e.closePosition(p.id) }
         return sea
     }
 }

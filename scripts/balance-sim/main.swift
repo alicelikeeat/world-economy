@@ -34,6 +34,8 @@ for diff in difficulties {
         var e = GameEngine.newGame(world: world, cfg: cfg, hq: hqs[r % hqs.count], difficultyID: (endless || diff.hasPrefix("spectator") || diff == "contraband") ? "normal" : diff, seed: seed, weekly: nil, endless: endless, spectator: diff.hasPrefix("spectator"),
                                    startOptions: diff == "spectator-ai1" ? ["ai1", "pilot3"] : diff == "spectator-ai5" ? ["ai5", "pilot3"] : diff == "spectator-rubber" ? ["rubber"] : [])
         e.state.seenTutorial = true
+        // 玩家模式的局：让 AI 代管全部事务
+        if !e.state.isSpectator { e.state.autoManage = AutoManage(on: true, scope: AutoManage.areas.map(\.id)) }
         var bot = AutoPilot(seed: seed ^ 0xABCDEF)
         bot.contraband = diff == "contraband"
         var firstBranch = -1, level2 = -1, maxAlert = 0.0, foundedDay = -1

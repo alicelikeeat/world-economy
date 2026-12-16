@@ -233,7 +233,8 @@ struct GameState: Codable {
     var pilotTrend: Double? = nil
     var pilotTrendFrom: Double? = nil
     var aiLowered: Bool? = nil
-    var rubber: [String: Double]? = nil
+    var rubber: [String: Double]?
+    var autoManage: AutoManage? = nil = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）
