@@ -601,6 +601,10 @@ final class GameController: ObservableObject {
             demoFlow(mode: m)
             speed = 0
         }
+        if let m = mode, m.hasPrefix("base") {
+            demoBases(mode: m)
+            speed = 0
+        }
         bumpStructure()
         start()
     }
@@ -670,6 +674,87 @@ final class GameController: ObservableObject {
 }
 
 extension GameController {
+    /// 1.12 截图用：三个基地（一个扩张中、一个忠诚低热度高、一个还没头目），对手的基地
+    func demoBases(mode: String) {
+        demoCity(mode: "city")
+        guard var e = engine else { return }
+        e.state.cash = max(e.state.cash, 900)
+        let d = e.state.dayInt
+        let hs = e.state.safehouses
+        guard let h1 = hs.first(where: { $0.country == "IND" }) else { return }
+        let h2 = hs.first { $0.country == "BRA" }
+        let h3 = hs.first { $0.country == "NGA" }
+        for h in [h1, h2, h3].compactMap({ $0 }) { _ = e.makeBase(house: h.id) }
+        let kinds = ["official", "customs", "banker", "fixer", "police", "trader"]
+        if let b = e.base(house: h1.id) {
+            let nb = e.def("IND")?.neighbors ?? []
+            let f0 = e.faiths.first?.id
+            let cnames = kinds.map { e.basesDef?.contact($0)?.name ?? $0 }
+            let nbName = nb.first.map { e.name($0) } ?? "邻国"
+            e.withBase(b.id) {
+                $0.level = 3
+                $0.boss = BaseBoss(name: "老秤", origin: "promoted", business: 0.78, stealth: 0.52, network: 0.66, ambition: 0.42, loyalty: 72, faith: f0, since: d - 70)
+                $0.stance = "expand"
+                $0.treasury = 118
+                $0.heat = 41
+                $0.earned = 312; $0.paid = 109
+                $0.founded = d - 90
+                $0.expanded = ["IND": 0.14]
+                for (i, c) in nb.prefix(2).enumerated() { $0.expanded[c] = 0.05 + 0.03 * Double(i) }
+                $0.contacts = kinds.prefix(4).enumerated().map { i, k in
+                    BaseContact(id: 9100 + i, kind: k, name: cnames[i], country: i == 3 && !nb.isEmpty ? nb[0] : "IND", strength: 0.55 + 0.1 * Double(i), since: d - 60 + i * 9)
+                }
+                $0.log = ["第 \(d - 90) 天：安全屋改建成基地", "第 \(d - 70) 天：代理人「老秤」升为头目", "第 \(d - 61) 天：在印度结交了一位地方官员",
+                          "第 \(d - 40) 天：升到 3 级", "第 \(d - 22) 天：「老秤」在印度铺开了生意", "第 \(d - 9) 天：在\(nbName)和对手抢地盘，赢了",
+                          "第 \(d - 3) 天：「老秤」在印度铺开了生意"]
+                $0.candidates = nil
+            }
+        }
+        if let h = h2, let b = e.base(house: h.id) {
+            e.withBase(b.id) {
+                $0.level = 2
+                $0.boss = BaseBoss(name: "白鹭", origin: "local", business: 0.61, stealth: 0.3, network: 0.48, ambition: 0.81, loyalty: 31, since: d - 40, warned: true)
+                $0.stance = "steady"; $0.cut = "high"
+                $0.treasury = 64; $0.heat = 66; $0.earned = 140; $0.paid = 70
+                $0.founded = d - 50
+                $0.contacts = [BaseContact(id: 9201, kind: "trader", name: "批发商", country: "BRA", strength: 0.5, since: d - 30)]
+                $0.log = ["第 \(d - 50) 天：安全屋改建成基地", "第 \(d - 40) 天：请来当地的「白鹭」当头目", "第 \(d - 20) 天：分成改成「多拿」"]
+                $0.candidates = nil
+            }
+        }
+        // 对手的基地
+        var w = e.baseWorld
+        w.turfWon = 3; w.turfLost = 1; w.arrested = 1
+        let rs = e.rivalsAlive
+        for (i, r) in rs.prefix(3).enumerated() {
+            let top = r.presence.sorted { $0.value > $1.value }.prefix(2).map(\.key)
+            for (j, c) in top.enumerated() {
+                guard let dc = e.def(c) else { continue }
+                let pl = e.landingCities(c).first
+                w.rivalBases.append(RivalBase(id: 9300 + i * 10 + j, rival: r.id, country: c, city: pl?.name ?? dc.name, point: pl?.point ?? dc.labelPoint,
+                                              level: 1 + (i + j) % 3, boss: e.basesDef?.bossNames[(i * 3 + j) % 20] ?? "对手", stance: "steady", founded: d - 30))
+            }
+        }
+        if let r = rs.first, let pl = e.landingCities("PAK").first {
+            w.rivalBases.append(RivalBase(id: 9399, rival: r.id, country: "PAK", city: pl.name, point: pl.point, level: 2, boss: "铁扇", stance: "expand", founded: d - 20))
+            if var all = e.state.rivals, let k = all.firstIndex(where: { $0.id == r.id }) { all[k].presence["PAK"] = max(all[k].presence["PAK"] ?? 0, 0.22); e.state.rivals = all }
+        }
+        w.bases = e.baseWorld.bases
+        e.state.baseWorld = w
+        e.state.pending = nil
+        engine = e
+        selectedPlace = nil
+        let b1 = e.base(house: h1.id)?.id ?? 0
+        switch mode {
+        case "basemap":
+            selectedCountry = "IND"
+            if let p = e.def("IND")?.labelPoint { pendingFocus = (p, 3_200_000) }
+        case "basesheet": pendingFocus = nil; requestedSheet = .base(b1)
+        case "basehire": pendingFocus = nil; requestedSheet = .base(h3.flatMap { e.base(house: $0.id)?.id } ?? b1)
+        default: pendingFocus = nil; requestedSheet = .empire(.bases)
+        }
+    }
+
     /// 截图用：代理人分层、忠诚度征兆、教团和升级等级
     func demoLoyalty(_ e: inout GameEngine) {
         let d = e.state.dayInt

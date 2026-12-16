@@ -88,6 +88,9 @@ final class GameAnnotation: NSObject, MKAnnotation {
         case house(Int)
         /// 1.11：港口海关排队点（国家）
         case customs(String)
+        /// 1.12：你的基地、AI 商会的基地
+        case base(Int)
+        case rivalBase(Int)
         case beacon
         case hq
         case station
@@ -250,7 +253,7 @@ final class GlassMarkerView: MKAnnotationView {
     private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
         switch k {
         case .beacon, .hq, .vehicle, .bubble, .station: return .required
-        case .safehouse, .facility, .house, .customs: return .defaultHigh
+        case .safehouse, .facility, .house, .customs, .base, .rivalBase: return .defaultHigh
         case .country: return MKFeatureDisplayPriority(rawValue: 700)
         }
     }
@@ -261,6 +264,8 @@ final class GlassMarkerView: MKAnnotationView {
         case .bubble: return 900
         case .vehicle: return 800
         case .hq, .station: return 700
+        case .base: return 640
+        case .rivalBase: return 620
         case .safehouse, .house: return 600
         case .facility: return 580
         case .customs: return 560
@@ -536,6 +541,13 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         case .customs(let id):
             c.selectedCountry = id
             c.requestedSheet = .flow(.customs)
+        case .base(let id):
+            if let b = e.base(id) { c.selectedCountry = b.country }
+            c.requestedSheet = .base(id)
+        case .rivalBase(let id):
+            if let rb = e.rivalBases.first(where: { $0.id == id }) {
+                c.selectedPlace = PlaceRef(name: rb.city, country: rb.country, kindName: "\(e.rival(rb.rival)?.short ?? "对手")的基地")
+            }
         case .station:
             c.showToast("\(e.exDef.alien.stationName)：在「帝国 · 江湖」里和它做生意")
         case .vehicle(let rid):
@@ -688,7 +700,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         agentKey += "|"
         agentKey += rivalKeys.joined(separator: ",")
         agentKey += "|" + e.ex.wars.map(\.country).joined(separator: ",") + "|\(e.ex.alienContact)"
-        agentKey += "|" + e.flowMapSig
+        agentKey += "|" + e.flowMapSig + "|" + e.baseMapSig
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
@@ -759,7 +771,20 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
         v.addOverlays(distOverlays, level: .aboveRoads)
         // 安全屋画在所在城市的街区上
-        for h in e.state.safehouses where h.id != e.state.agent.houseID {
+        // 1.12：基地（金色，带等级），AI 商会的基地用它们自己的颜色
+        let baseHouses = Set(e.bases.map(\.houseID))
+        for b in e.bases {
+            let p = GeoPoint(lat: b.point.lat + 0.012, lon: b.point.lon + 0.016)
+            agentMarks.append(GameAnnotation(kind: .base(b.id), coordinate: p.coordinate, symbol: b.boss == nil ? "house.lodge" : "house.lodge.fill",
+                                             tint: GamePalette.amber, label: selected == b.country ? "\(b.city)基地 \(b.level) 级" : "\(b.level) 级", size: 26 + CGFloat(b.level) * 2))
+        }
+        for rb in e.rivalBases {
+            guard let r = e.rival(rb.rival) else { continue }
+            let p = GeoPoint(lat: rb.point.lat - 0.012, lon: rb.point.lon - 0.016)
+            agentMarks.append(GameAnnotation(kind: .rivalBase(rb.id), coordinate: p.coordinate, symbol: "shield.lefthalf.filled",
+                                             tint: rivalTints[r.color % rivalTints.count], label: selected == rb.country ? "\(r.short) \(rb.level) 级" : nil, size: 24))
+        }
+        for h in e.state.safehouses where h.id != e.state.agent.houseID && !baseHouses.contains(h.id) {
             let p: GeoPoint
             if let hp = h.point { p = hp }
             else if let d = e.world.country(h.country) { p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4) }

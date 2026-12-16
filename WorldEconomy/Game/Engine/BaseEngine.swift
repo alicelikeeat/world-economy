@@ -454,7 +454,8 @@ extension GameEngine {
         let targets = reach.filter { (cstate($0)?.penetration ?? 1) < 0.6 }
         guard !targets.isEmpty else { return }
         // 渗透低、离得近的优先
-        let target = state.rng.weighted(targets.map { ($0, $0 == b.country ? 2.0 : 1.0 - (cstate($0)?.penetration ?? 0)) }) ?? b.country
+        let weights = targets.map { ($0, $0 == b.country ? 2.0 : 1.0 - (cstate($0)?.penetration ?? 0)) }
+        let target = state.rng.weighted(weights) ?? b.country
         // 对手在这里有地盘，可能打起来
         if b.stance == "expand" || state.rng.chance(0.5),
            let r = rivalsAlive.first(where: { $0.relation == .rival && ($0.presence[target] ?? 0) > 0.08 }),

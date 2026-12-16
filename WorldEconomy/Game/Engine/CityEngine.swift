@@ -184,8 +184,10 @@ extension GameEngine {
     /// 城市里每样建筑（地图和城市标签上用）
     func buildings(inCity c: String, country: String) -> [(symbol: String, name: String)] {
         var out: [(String, String)] = []
-        let n = houses(inCity: c, country: country).count
+        let n = houses(inCity: c, country: country).filter { base(house: $0.id) == nil }.count
         if n > 0 { out.append(("house.fill", n > 1 ? "安全屋 ×\(n)" : "安全屋")) }
+        for b in bases where b.country == country && b.city == c { out.append(("house.lodge.fill", "基地 \(b.level) 级")) }
+        for rb in rivalBases where rb.country == country && rb.city == c { out.append(("shield.lefthalf.filled", "\(rival(rb.rival)?.short ?? "对手")的基地")) }
         for f in facilities where f.country == country && f.city == c {
             if let d = cfg.business.facility(f.kind) { out.append((d.symbol, d.name)) }
         }

@@ -287,7 +287,18 @@ struct CitySheet: View {
                 Text("还没有。每样建筑都会在地图上有自己的标记。").font(.caption).glassText(.white.opacity(0.7))
             }
             ForEach(houses) { h in
-                row("house.fill", h.label ?? "安全屋", e.agent.houseID == h.id ? "灯塔在这里" : "第 \(h.builtDay) 天买下")
+                if let b = e.base(house: h.id) {
+                    Button { game.requestedSheet = .base(b.id) } label: {
+                        HStack(spacing: 0) {
+                            row("house.lodge.fill", "基地 \(b.level) 级", b.boss.map { "头目「\($0.name)」" } ?? "还没有头目")
+                            Image(systemName: "chevron.right").font(.caption.weight(.bold)).glassText(.white.opacity(0.4)).padding(.leading, 6)
+                        }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } else {
+                    row("house.fill", h.label ?? "安全屋", e.agent.houseID == h.id ? "灯塔在这里" : "第 \(h.builtDay) 天买下")
+                }
             }
             ForEach(facs) { f in
                 let d = e.cfg.business.facility(f.kind)
@@ -320,6 +331,16 @@ struct CitySheet: View {
                         reason: spectator ? "旁观模式" : e.canBuildSafehouse(country, city: city)) {
                 game.act { _ = $0.buildSafehouse(country, city: city) }
                 game.showToast("在\(city)买下了一间安全屋")
+            }
+            // 1.12：把这座城的安全屋改建成基地
+            if let d = e.basesDef {
+                ForEach(e.houses(inCity: city, country: country).filter { e.base(house: $0.id) == nil }.prefix(1)) { h in
+                    buildButton("改建成基地", "house.lodge.fill", d.cost(toLevel: 1),
+                                reason: spectator ? "旁观模式" : e.canMakeBase(house: h.id)) {
+                        game.act { _ = $0.makeBase(house: h.id) }
+                        if let b = game.engine?.base(house: h.id) { game.requestedSheet = .base(b.id) }
+                    }
+                }
             }
             ForEach(e.cfg.business.facilities) { f in
                 buildButton(f.name, f.symbol, e.facilityCost(f.id, city: city, country: country),

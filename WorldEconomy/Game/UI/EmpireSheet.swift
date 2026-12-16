@@ -4,7 +4,7 @@ import SwiftUI
 // 1.5 新玩法都在这里。四个分页用一条玻璃分段条切换。
 
 enum EmpireTab: String, CaseIterable, Identifiable {
-    case operatives, faith, market, rivals, cities, underworld, nation
+    case operatives, faith, market, rivals, cities, bases, underworld, nation
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,7 +12,8 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .faith: return "教团"
         case .market: return "股市"
         case .rivals: return "商战"
-        case .cities: return "城市据点"
+        case .cities: return "据点"
+        case .bases: return "基地"
         case .underworld: return "江湖"
         case .nation: return "国家"
         }
@@ -24,6 +25,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .market: return "chart.line.uptrend.xyaxis"
         case .rivals: return "flag.2.crossed.fill"
         case .cities: return "building.2.fill"
+        case .bases: return "house.lodge.fill"
         case .underworld: return "globe.asia.australia.fill"
         case .nation: return "flag.fill"
         }
@@ -35,6 +37,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
         case .market: return GameColor.mint
         case .rivals: return GameColor.coral
         case .cities: return GameColor.amber
+        case .bases: return GameColor.amber
         case .underworld: return GameColor.sky
         case .nation: return GameColor.mint
         }
@@ -59,6 +62,7 @@ struct EmpireSheet: View {
                         case .market: MarketPane(game: game, e: e)
                         case .rivals: RivalsPane(game: game, e: e)
                         case .cities: CitiesPane(game: game, e: e)
+                        case .bases: BasesPane(game: game, e: e)
                         case .underworld: UnderworldPane(game: game, e: e)
                         case .nation: NationPane(game: game, e: e)
                         }

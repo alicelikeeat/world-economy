@@ -12,6 +12,7 @@ struct GameSheetHost: View {
             switch sheet {
             case .routes: RoutesSheet(game: game, open: open)
             case .flow(let t): FlowSheet(game: game, tab: t)
+            case .base(let id): BaseSheet(game: game, id: id)
             case .upgrades: UpgradesSheet(game: game)
             case .world: WorldSheet(game: game)
             case .intel: IntelSheet(game: game, open: open)
@@ -1146,6 +1147,7 @@ struct HowToPlayView: View {
                 section("伪造死亡", "在被情报机构或军队追捕时，可以伪造一场沉船、爆炸或坠机。追捕立刻结束，执法压力大降，但这个地区的安全屋要全部放弃，还会损失一部分现金，而且很久不能再用。", "theatermasks.fill", GameColor.coral)
                 section("多重身份", "商人、船东、慈善家、收藏家、芯片工程师，每个身份都有自己的通关优势。被查扣和被追捕会让身份暴露度上升，到 100% 就必须到安全屋换一个。", "person.text.rectangle", .cyan)
                 section("暗中行善", "暗中资助一个国家，或者在地震、洪水、不公平的禁运发生时出手相救，能提升民间声望。声望越高，海关越手下留情；受助的国家会暗中给灯塔通风报信。", "heart.circle.fill", GameColor.mint)
+                section("基地和头目", "安全屋可以改建成基地，最高 5 级。每个基地要一个头目，从代理人里提拔或者在当地找人。头目用基地的金库在本国和邻国铺生意、结交人脉，按分成把钱交给你。做法分稳健、扩张、潜伏三种。拿得太多头目会不满，忠诚太低可能带着基地投奔对手；热度太高头目会被抓，人脉跟着暴露；扩张到对手旁边会抢地盘。AI 商会也有自己的基地。", "house.lodge.fill", GameColor.amber)
                 section("事件", "运河受阻、边境关闭、货币暴跌、贸易战、经济衰退……每个事件都附了一张经济学小卡，能直接跳到学堂里的概念解释。", "newspaper", GameColor.amber)
                 section("无限模式", "开局时选「无限模式」就没有终点，压力会越来越大，看你能撑多少天。赢下一局后也可以选择接着玩下去。", "infinity", GameColor.purple)
                 section("说明", "游戏里的走私主要是普通商品的关税和出口管制，用来体验贸易政策怎样影响商业决策。违禁品只是一个抽象的高风险选项，游戏不描述任何使用或制作细节，并且用最严厉的惩罚来体现它对社会的伤害。灯塔和所有角色都是原创虚构的。国家的经济数据来自世界银行，关税和海关数值是近似值。", "info.circle", .white)
