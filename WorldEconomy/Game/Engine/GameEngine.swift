@@ -33,7 +33,7 @@ struct GameEngine {
         let first = eng.makeHouse(hq, city: eng.defaultSafehouseCity(hq))
         eng.state.safehouses = [first]
         eng.state.agent.houseID = first.id
-        if spectator { eng.state.spectator = true }
+        if spectator { eng.state.spectator = true; eng.setupMeddle(MeddleLevel.from(options: startOptions)) }
         eng.setupRivals(count: spectator ? 4 : cfg.business.rivals.count[difficultyID] ?? 3)
         eng.setupMarket()
         eng.refreshRecruits()
@@ -682,6 +682,7 @@ struct GameEngine {
         operativesDaily()
         marketDaily()
         rivalsDaily()
+        meddleDaily()
         if state.outcome.isOver { return }
 
         // 1.6：战区、地方势力、政府合作、通缉、外星信号、成就

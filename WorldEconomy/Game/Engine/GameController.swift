@@ -240,6 +240,25 @@ final class GameController: ObservableObject {
 
     // MARK: 玩家操作
 
+    /// 玩家亲手做的操作。AI 旁观时不让动手（界面都能看），只提示用干预点
+    func act(_ f: (inout GameEngine) -> Void) {
+        if isSpectating {
+            showToast(engine?.canMeddleAtAll == true ? "旁观模式只能看，想插手请用「干预」" : "旁观模式只能看，这局选的是纯旁观")
+            return
+        }
+        mutate(f)
+    }
+
+    /// AI 旁观时花干预点
+    @discardableResult
+    func meddle(_ k: MeddleKind, group: String?, country: String?) -> String? {
+        guard let e = engine else { return "游戏还没开始" }
+        if let err = e.canMeddle(k, group: group, country: country) { return err }
+        mutate { $0.applyMeddle(k, group: group, country: country) }
+        notify.notificationOccurred(.success)
+        return nil
+    }
+
     func mutate(_ f: (inout GameEngine) -> Void) {
         guard var e = engine else { return }
         f(&e)
@@ -293,6 +312,7 @@ final class GameController: ObservableObject {
 
     func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String? = nil) async -> String? {
         guard let e = engine else { return "游戏还没开始" }
+        if e.state.isSpectator { return "旁观模式里航线由 AI 来开" }
         if let err = e.canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
         var path: [GeoPoint]? = nil
         var cps = Set<String>(), closed = Set<String>()
@@ -361,6 +381,7 @@ final class GameController: ObservableObject {
     }
 
     func collect(bubble id: Int) {
+        if isSpectating { return }
         var reward: Int?
         mutate { reward = $0.collectBubble(id) }
         if let reward { showToast("影响力 +\(reward)") }
@@ -373,7 +394,7 @@ final class GameController: ObservableObject {
     @Published var requestedSheet: GameSheet?
 
     func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
-        if mode == "spectate" { demoSpectate(); return }
+        if mode == "spectate" { demoSpectate(sheet: sheet); return }
         newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: nil)
         stop()
         guard var e = engine else { return }
@@ -454,7 +475,7 @@ final class GameController: ObservableObject {
 
 extension GameController {
     /// 截图用：AI 旁观模式跑到中盘
-    func demoSpectate() {
+    func demoSpectate(sheet: GameSheet? = nil) {
         newGame(hq: "DEU", difficultyID: "normal", weekly: nil, store: nil, spectator: true)
         stop()
         guard var e = engine, var p = pilot else { return }
@@ -476,8 +497,16 @@ extension GameController {
         e.state.pending = nil
         e.state.chase = nil
         e.state.seenTutorial = true
+        // 截图用：先替玩家做两次干预，干预面板里有记录可看
+        if e.canMeddleAtAll, let top = e.rivalsAlive.max(by: { e.rivalValuation($0) < e.rivalValuation($1) }),
+           let c = top.presence.max(by: { $0.value < $1.value })?.key {
+            e.applyMeddle(.report, group: top.id, country: c)
+            e.applyMeddle(.taxDown, group: nil, country: e.state.hq)
+            if var m = e.state.meddle { m.points = 2; e.state.meddle = m }
+        }
         engine = e
         pilot = p
+        requestedSheet = sheet
         speed = 2
         bumpStructure()
         start()

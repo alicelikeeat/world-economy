@@ -158,6 +158,7 @@ struct NewGameSheet: View {
     @ObservedObject private var medals = AchievementStore.shared
     @State private var difficulty = "normal"
     @State private var mode: Int
+    @State private var meddleLevel: MeddleLevel = .light
     @State private var search = ""
     private let world = WorldData.shared
     private let cfg = GameConfig.shared
@@ -229,8 +230,13 @@ struct NewGameSheet: View {
                             }
                         }
                         if mode == 2 {
-                            Text("你不用动手：灯塔和四个对手集团都由 AI 操作，谁先称霸谁赢。可以随时加速、暂停、点开帝国面板看战况。")
+                            Text("灯塔和四个对手集团都由 AI 操作，谁先称霸谁赢。所有面板都能点开看。你可以选要不要在背后推一把：")
                                 .font(.caption).glassText(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
+                            HStack(spacing: 8) {
+                                ForEach(MeddleLevel.allCases) { l in
+                                    modeButton(l.name, l.note, on: meddleLevel == l) { meddleLevel = l }
+                                }
+                            }
                         }
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
@@ -257,7 +263,7 @@ struct NewGameSheet: View {
                     }
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
-                    Button { start(hq, difficulty, mode, mode == 2 ? [] : Array(startPicks).sorted()) } label: {
+                    Button { start(hq, difficulty, mode, mode == 2 ? [meddleLevel.option] : Array(startPicks).sorted()) } label: {
                         Text(mode == 2 ? "开始观战" : "在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }

@@ -45,7 +45,7 @@ struct EmpireSheet: View {
             if let e = game.engine {
                 GlassGroup(spacing: 10) {
                     VStack(spacing: 12) {
-                        SheetTitle(title: "帝国", subtitle: e.state.isSpectator ? "旁观模式：这些决定由 AI 替暗流做，你只管看。" : "人手、资本、对手和城市里的据点。")
+                        SheetTitle(title: "帝国", subtitle: e.state.isSpectator ? "旁观模式：每一页都能看，决定由 AI 替各集团做。想插手就用干预点。" : "人手、资本、对手和城市里的据点。")
                         tabBar
                         switch tab {
                         case .operatives: OperativesPane(game: game, e: e)
@@ -56,7 +56,6 @@ struct EmpireSheet: View {
                         }
                     }
                     .padding(.horizontal, 16).padding(.bottom, 30)
-                    .disabled(e.state.isSpectator)
                 }
             }
         }
@@ -194,7 +193,7 @@ private struct OperativesPane: View {
                     let target = missionTarget(o, m.id)
                     let reason = e.canSend(o.id, m.id, target: target)
                     Button("\(m.name) · \(e.name(target)) · 成功率 \(Int(e.missionChance(o, m.id, target: target) * 100))%\(reason.map { "（\($0)）" } ?? "")") {
-                        if let reason { game.showToast(reason) } else { game.mutate { _ = $0.send(o.id, m.id, target: target, rival: rivalFor(o, m.id)) } }
+                        if let reason { game.showToast(reason) } else { game.act { _ = $0.send(o.id, m.id, target: target, rival: rivalFor(o, m.id)) } }
                     }
                 }
                 Button("取消", role: .cancel) {}
@@ -270,13 +269,13 @@ private struct OperativesPane: View {
                 HStack(spacing: 6) {
                     MiniGlassButton(title: "派任务", tint: GameColor.amber) { sending = o }
                     MiniGlassButton(title: "加薪 \(Money.format(e.raiseCost(o)))", enabled: e.state.cash >= e.raiseCost(o), tint: GameColor.mint) {
-                        game.mutate { _ = $0.raise(o.id) }
+                        game.act { _ = $0.raise(o.id) }
                     }
                     Spacer()
-                    MiniGlassButton(title: "解雇") { game.mutate { $0.dismiss(o.id) } }
+                    MiniGlassButton(title: "解雇") { game.act { $0.dismiss(o.id) } }
                 }
             } else if o.status == .arrested || o.status == .defected {
-                MiniGlassButton(title: "从名单划掉") { game.mutate { $0.dismiss(o.id) } }
+                MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
             }
         }
         .padding(10)
@@ -299,7 +298,7 @@ private struct OperativesPane: View {
                     }
                     Spacer(minLength: 4)
                     MiniGlassButton(title: "雇 \(Money.format(e.hireCost(o)))", enabled: reason == nil, tint: GameColor.amber) {
-                        if let reason { game.showToast(reason) } else { game.mutate { _ = $0.hire(o.id) } }
+                        if let reason { game.showToast(reason) } else { game.act { _ = $0.hire(o.id) } }
                     }
                 }
             }
@@ -362,7 +361,7 @@ private struct MarketPane: View {
                 Text(cd > 0 ? "还要等 \(cd) 天" : "这次洗 \(Money.format(amt))").font(.caption.weight(.semibold)).glassText(cd > 0 ? .white.opacity(0.6) : GameColor.sky)
                 Spacer()
                 MiniGlassButton(title: "洗钱", enabled: reason == nil, tint: GameColor.sky) {
-                    if let reason { game.showToast(reason) } else { game.mutate { _ = $0.launder(amt) }; game.showToast("洗白了 \(Money.format(amt * (1 - e.launderFee)))") }
+                    if let reason { game.showToast(reason) } else { game.act { _ = $0.launder(amt) }; game.showToast("洗白了 \(Money.format(amt * (1 - e.launderFee)))") }
                 }
             }
         }
@@ -396,14 +395,14 @@ private struct MarketPane: View {
                 Spacer()
                 let buyR = e.canTrade(s.id, amount: amount)
                 MiniGlassButton(title: "买入", enabled: buyR == nil, tint: GameColor.mint) {
-                    if let buyR { game.showToast(buyR) } else { game.mutate { _ = $0.buyStock(s.id, amount: amount) } }
+                    if let buyR { game.showToast(buyR) } else { game.act { _ = $0.buyStock(s.id, amount: amount) } }
                 }
                 let shortR = e.canShort(s.id, amount: amount)
                 MiniGlassButton(title: "做空", enabled: shortR == nil, tint: GameColor.coral) {
-                    if let shortR { game.showToast(shortR) } else { game.mutate { _ = $0.shortStock(s.id, amount: amount) } }
+                    if let shortR { game.showToast(shortR) } else { game.act { _ = $0.shortStock(s.id, amount: amount) } }
                 }
                 if pos != nil {
-                    MiniGlassButton(title: "平仓") { game.mutate { _ = $0.closePosition(s.id) } }
+                    MiniGlassButton(title: "平仓") { game.act { _ = $0.closePosition(s.id) } }
                 }
             }
         }
@@ -480,7 +479,7 @@ private struct RivalsPane: View {
 
     private func action(_ t: String, _ reason: String?, _ tint: Color, _ f: @escaping (inout GameEngine) -> Void) -> some View {
         MiniGlassButton(title: t, enabled: reason == nil, tint: tint) {
-            if let reason { game.showToast(reason) } else { game.mutate(f) }
+            if let reason { game.showToast(reason) } else { game.act(f) }
         }
     }
 
@@ -584,13 +583,13 @@ private struct CitiesPane: View {
                     }
                     Spacer()
                     MiniGlassButton(title: "藏钱", enabled: e.state.cash > 1) {
-                        game.mutate { $0.stash(house: h.id, amount: max(1, ($0.state.cash * 0.25).rounded())) }
+                        game.act { $0.stash(house: h.id, amount: max(1, ($0.state.cash * 0.25).rounded())) }
                     }
-                    if h.stash > 0 { MiniGlassButton(title: "取出") { game.mutate { $0.stash(house: h.id, amount: -h.stash) } } }
+                    if h.stash > 0 { MiniGlassButton(title: "取出") { game.act { $0.stash(house: h.id, amount: -h.stash) } } }
                     if !here {
                         let reason = e.canMove(toHouse: h.id)
                         MiniGlassButton(title: "转移", enabled: reason == nil, tint: GameColor.purple) {
-                            if let reason { game.showToast(reason) } else { game.mutate { _ = $0.moveAgent(toHouse: h.id) } }
+                            if let reason { game.showToast(reason) } else { game.act { _ = $0.moveAgent(toHouse: h.id) } }
                         }
                     }
                 }
@@ -626,7 +625,7 @@ private struct UnderworldPane: View {
         }
         .confirmationDialog("碰违禁品？", isPresented: $askContraband, titleVisibility: .visible) {
             Button("我想清楚了（影响力 \(Int(e.exDef.contraband.unlockInfluence))）", role: .destructive) {
-                game.mutate { _ = $0.unlockContraband() }
+                game.act { _ = $0.unlockContraband() }
             }
             Button("算了", role: .cancel) {}
         } message: {
@@ -724,7 +723,7 @@ private struct UnderworldPane: View {
                 } else {
                     let reason = e.canShipAlien()
                     MiniGlassButton(title: reason ?? "发一船货 · \(Money.format(a.shipCost))", enabled: reason == nil, tint: GameColor.mint) {
-                        if let reason { game.showToast(reason) } else { game.mutate { _ = $0.shipAlien() } }
+                        if let reason { game.showToast(reason) } else { game.act { _ = $0.shipAlien() } }
                     }
                 }
                 ForEach(e.ex.boons, id: \.self) { id in

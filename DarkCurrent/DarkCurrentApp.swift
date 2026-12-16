@@ -39,7 +39,7 @@ struct DarkCurrentRoot: View {
 
 enum DarkShot: String {
     case home, settings, offlinemaps, gameplay, agent, gameroutes, gameupgrades, gamechase, gamechaseoffline
-    case gameempire, gamecities, gamespectate, gameunderworld, gamemedals
+    case gameempire, gamecities, gamespectate, gameunderworld, gamemedals, gamemeddle, gamespectatemarket
 }
 
 struct DarkShotHost: View {
@@ -69,6 +69,8 @@ struct DarkShotHost: View {
         case .gameempire: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.rivals))
         case .gamecities: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.cities))
         case .gamespectate: DarkCurrentTab(autoDemo: true, demoMode: "spectate")
+        case .gamemeddle: DarkCurrentTab(autoDemo: true, demoSheet: .meddle, demoMode: "spectate")
+        case .gamespectatemarket: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.market), demoMode: "spectate")
         case .gameunderworld: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.underworld))
         case .gamemedals:
             ZStack {

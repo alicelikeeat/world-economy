@@ -21,6 +21,7 @@ struct GameSheetHost: View {
             case .cheats: CheatSheet(game: game)
             case .empire(let t): EmpireSheet(game: game, tab: t)
             case .offlineMaps: OfflineMapsView(engine: game.engine, game: game)
+            case .meddle: MeddleSheet(game: game)
             }
         }
         .presentationDetents(detents)
@@ -31,7 +32,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps: return [.large]
+        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
@@ -96,7 +97,7 @@ struct RoutesSheet: View {
         }
         .confirmationDialog("关闭这条航线？", isPresented: Binding(get: { closing != nil }, set: { if !$0 { closing = nil } }), titleVisibility: .visible) {
             Button("关闭航线", role: .destructive) {
-                if let r = closing { game.mutate { $0.closeRoute(r.id) } }
+                if let r = closing { game.act { $0.closeRoute(r.id) } }
                 closing = nil
             }
         } message: {
@@ -134,7 +135,7 @@ struct RoutesSheet: View {
             }
             escortMenu(e, r, est)
             if e.smugglingAllowed || r.smuggling {
-                Toggle(isOn: Binding(get: { r.smuggling }, set: { v in game.mutate { $0.setSmuggling(r.id, v) } })) {
+                Toggle(isOn: Binding(get: { r.smuggling }, set: { v in game.act { $0.setSmuggling(r.id, v) } })) {
                     VStack(alignment: .leading, spacing: 1) {
                         Text("走私").font(.subheadline.weight(.semibold)).glassText(r.smuggling ? GameColor.purple : .white)
                         Text(r.smuggling ? "不交关税，被查扣概率约 \(Int((est?.seizure ?? 0) * 100))%" : "现在合规报关，关税约 \(Int((est?.tariffRate ?? 0) * 100))%")
@@ -151,9 +152,9 @@ struct RoutesSheet: View {
         let cur = e.exDef.escort(r.escort)
         let loss = est?.loss ?? 0
         return Menu {
-            Button { game.mutate { _ = $0.setEscort(r.id, nil) } } label: { Label("不护航", systemImage: r.escort == nil ? "checkmark" : "xmark.shield") }
+            Button { game.act { _ = $0.setEscort(r.id, nil) } } label: { Label("不护航", systemImage: r.escort == nil ? "checkmark" : "xmark.shield") }
             ForEach(e.escortOptions(r.mode)) { x in
-                Button { game.mutate { _ = $0.setEscort(r.id, x.id) } } label: {
+                Button { game.act { _ = $0.setEscort(r.id, x.id) } } label: {
                     Label("\(x.name) · 货值 \(Int(x.costShare * 100))%", systemImage: r.escort == x.id ? "checkmark" : x.symbol)
                 }
             }
@@ -248,7 +249,7 @@ struct NewRouteSheet: View {
         .confirmationDialog("碰违禁品？", isPresented: $askContraband, titleVisibility: .visible) {
             if let e = game.engine {
                 Button("我想清楚了（影响力 \(Int(e.exDef.contraband.unlockInfluence))）", role: .destructive) {
-                    game.mutate { _ = $0.unlockContraband() }
+                    game.act { _ = $0.unlockContraband() }
                     goodID = e.exDef.contraband.goodID
                     smuggling = true
                 }
@@ -543,7 +544,7 @@ struct UpgradesSheet: View {
             if st.owned {
                 Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
             } else {
-                Button { game.mutate { _ = $0.buy(u.id) } } label: {
+                Button { game.act { _ = $0.buy(u.id) } } label: {
                     Text("\(u.cost)").font(.subheadline.weight(.bold)).monospacedDigit().glassText(st.available ? GameColor.amber : .white.opacity(0.5))
                         .padding(.horizontal, 14).padding(.vertical, 7).contentShape(Capsule())
                 }
@@ -581,7 +582,7 @@ struct AgentSheet: View {
             }
         }
         .confirmationDialog("伪造死亡现场？", isPresented: $confirmDeath, titleVisibility: .visible) {
-            Button("伪造死亡", role: .destructive) { game.mutate { _ = $0.fakeDeath() } }
+            Button("伪造死亡", role: .destructive) { game.act { _ = $0.fakeDeath() } }
             Button("再想想", role: .cancel) {}
         } message: {
             if let e = game.engine {
@@ -675,7 +676,7 @@ struct AgentSheet: View {
                         Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
                     } else {
                         Button {
-                            if let reason { game.showToast(reason) } else { game.mutate { _ = $0.switchIdentity(to: idf.id) } }
+                            if let reason { game.showToast(reason) } else { game.act { _ = $0.switchIdentity(to: idf.id) } }
                         } label: {
                             Text(Money.format(idf.switchCost)).font(.caption.weight(.bold)).monospacedDigit()
                                 .glassText(reason == nil ? GameColor.amber : .white.opacity(0.5))
@@ -708,15 +709,15 @@ struct AgentSheet: View {
                     }
                     Spacer(minLength: 4)
                     miniButton("藏钱", enabled: e.state.cash > 1) {
-                        game.mutate { $0.stash(h.country, amount: max(1, ($0.state.cash * 0.25).rounded())) }
+                        game.act { $0.stash(h.country, amount: max(1, ($0.state.cash * 0.25).rounded())) }
                     }
                     if h.stash > 0 {
-                        miniButton("取出", enabled: true) { game.mutate { $0.stash(h.country, amount: -h.stash) } }
+                        miniButton("取出", enabled: true) { game.act { $0.stash(h.country, amount: -h.stash) } }
                     }
                     if !here {
                         let reason = e.canMove(to: h.country)
                         miniButton("转移", enabled: reason == nil, tint: GameColor.purple) {
-                            if let reason { game.showToast(reason) } else { game.mutate { _ = $0.moveAgent(to: h.country) } }
+                            if let reason { game.showToast(reason) } else { game.act { _ = $0.moveAgent(to: h.country) } }
                         }
                     }
                 }
@@ -957,6 +958,7 @@ struct HowToPlayView: View {
                 section("目标", "经营一家跨国贸易公司。让身家达到目标，同时在足够多的国家把渗透率做到 30% 以上。", "flag.checkered", GameColor.mint)
                 section("开航线", "从总部或分部出发，选目的地、运输方式、货物，以及合规还是走私。海运慢但量大；空运快但运费高，适合贵重的货；陆运沿陆地边境走，最便宜，但每过一个国家都有一道关卡。", "point.topleft.down.to.point.bottomright.curvepath", GameColor.mint)
                 section("离线地图", "苹果不让别的 app 下载它的离线地图，所以《暗流》有两招：联网时自动拍下你据点所在街区和常走航线的苹果地图；也可以在「离线地图」里按城市下载开源的 OpenStreetMap 街道图，每次一个城市、不超过 50 MB。断网时，追击画面会先用离线街道图，其次用街区快照，都没有就画示意图。", "map.fill", GameColor.mint)
+                section("AI 旁观和干预", "AI 旁观模式里，灯塔和对手集团都由 AI 经营，所有面板都能点开看，动手的按钮不起作用。开局可以选纯旁观、适度或较多：有干预点的话，就能举报某个集团、给它送钱或情报、让某国海关突袭，或者让某国临时加税、减税。干预点用完会慢慢恢复。", "hand.point.up.left.fill", GameColor.amber)
                 section("时间和画面", "顶部可以暂停，或者在 ×1、×2、×4、×8 之间切换速度。打开面板和菜单时时间会停。菜单里能切换「画面」：流畅、均衡、省电，手机变热时会自动省电；也能在苹果 3D 卫星图和离线地球之间切换。", "timer", .cyan)
                 section("渗透和扩散", "货送到一个国家，你在那里的渗透率就会上升，并且像传染一样自己慢慢长大，还会越过陆地边境、借航空枢纽跳到远方。渗透率到 30% 的国家成为分部，可以从那里开新航线。", "circle.hexagongrid", .cyan)
                 section("走私和警觉", "走私不交关税，赚得更多，但海关可能查扣你的货，目的国警觉会上升。太多国家警觉太高，全球联合执法进度就会上涨，到 100% 游戏失败。", "eye", GameColor.purple)

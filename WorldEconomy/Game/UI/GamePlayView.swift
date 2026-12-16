@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 游戏主界面：地球 + 玻璃 HUD
 
 enum GameSheet: Identifiable, Equatable {
-    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps, meddle
 
     var id: String {
         switch self {
@@ -18,6 +18,7 @@ enum GameSheet: Identifiable, Equatable {
         case .cheats: return "cheats"
         case .empire(let t): return "empire-\(t.rawValue)"
         case .offlineMaps: return "offline-maps"
+        case .meddle: return "meddle"
         }
     }
 }
@@ -350,10 +351,25 @@ struct GamePlayView: View {
             .gameGlassID("nav", in: glassNS)
 
             if e.state.isSpectator {
-                Label("旁观", systemImage: "eye.fill").font(.subheadline.weight(.bold)).glassText(GameColor.amber)
-                    .padding(.horizontal, 14).frame(height: 50)
-                    .gameCapsule(tint: GameColor.amber)
+                if e.canMeddleAtAll, let m = e.meddle {
+                    Button { sheet = .meddle } label: {
+                        VStack(spacing: 1) {
+                            Label("干预", systemImage: "hand.point.up.left.fill").font(.subheadline.weight(.bold))
+                            Text("\(Int(m.points)) / \(Int(m.level.maxPoints)) 点").font(.caption2.weight(.semibold)).monospacedDigit()
+                        }
+                        .glassText(GameColor.amber)
+                        .padding(.horizontal, 14).frame(height: 50)
+                        .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .gameCapsule(tint: GameColor.amber, interactive: true)
                     .gameGlassID("new", in: glassNS)
+                } else {
+                    Label("旁观", systemImage: "eye.fill").font(.subheadline.weight(.bold)).glassText(GameColor.amber)
+                        .padding(.horizontal, 14).frame(height: 50)
+                        .gameCapsule(tint: GameColor.amber)
+                        .gameGlassID("new", in: glassNS)
+                }
             } else {
                 Button { sheet = .newRoute(origin: nil, dest: nil) } label: {
                     Label("新航线", systemImage: "plus").font(.subheadline.weight(.bold)).glassText()
@@ -502,7 +518,7 @@ struct CountryPanel: View {
             if let a = easing {
                 Button("\(a.easeLabel)（影响力 \(engine.easeCost(country.id, a))\(a == .tax ? "，资金 \(Money.format(Double(engine.easeCost(country.id, a)) * 2))" : "")）") {
                     let id = country.id
-                    game.mutate { _ = $0.ease(id, a) }
+                    game.act { _ = $0.ease(id, a) }
                 }
             }
         } message: {
@@ -584,9 +600,9 @@ struct CountryPanel: View {
         }
         .confirmationDialog(confirmTitle, isPresented: Binding(get: { confirm != nil }, set: { if !$0 { confirm = nil } }), titleVisibility: .visible) {
             switch confirm ?? "" {
-            case "bribe": Button("塞 \(Money.format(engine.bribeCost(id)))") { game.mutate { _ = $0.bribe(id) } }
-            case "power": Button("付 \(Money.format(engine.powerCost(id))) 保护费") { game.mutate { _ = $0.hirePower(id) } }
-            case "deal": Button("签约（\(Money.format(engine.exDef.govDeal.cost))，影响力 \(Int(engine.exDef.govDeal.influence))）") { game.mutate { _ = $0.signDeal(id) } }
+            case "bribe": Button("塞 \(Money.format(engine.bribeCost(id)))") { game.act { _ = $0.bribe(id) } }
+            case "power": Button("付 \(Money.format(engine.powerCost(id))) 保护费") { game.act { _ = $0.hirePower(id) } }
+            case "deal": Button("签约（\(Money.format(engine.exDef.govDeal.cost))，影响力 \(Int(engine.exDef.govDeal.influence))）") { game.act { _ = $0.signDeal(id) } }
             default: EmptyView()
             }
             Button("取消", role: .cancel) {}
@@ -633,16 +649,16 @@ struct CountryPanel: View {
                 if !houses.isEmpty {
                     smallAction(here ? "灯塔在这里" : "转移到这里", "figure.walk.motion", tint: GameColor.purple,
                                 reason: here ? "灯塔已经在这里" : engine.canMove(to: id)) {
-                        game.mutate { _ = $0.moveAgent(to: id) }
+                        game.act { _ = $0.moveAgent(to: id) }
                     }
                 }
             }
             HStack(spacing: 8) {
                 smallAction("城市设施", "building.2.crop.circle", tint: GameColor.amber,
-                            reason: engine.state.isSpectator ? "旁观模式" : nil) { pickFacility = true }
+                            reason: nil) { pickFacility = true }
                 smallAction("暗中资助 \(Money.format(engine.heroCost))", "heart.circle", tint: GameColor.mint,
                             reason: engine.canHelp(id)) {
-                    game.mutate { _ = $0.help(id) }
+                    game.act { _ = $0.help(id) }
                 }
             }
         }
@@ -653,12 +669,12 @@ struct CountryPanel: View {
                         let n = engine.houses(inCity: c.name, country: id).count
                         Button("\(c.name)\(c.capital ? "（首都）" : "")\(n > 0 ? " · 已有 \(n) 间" : "")") {
                             if let r = engine.canBuildSafehouse(id, city: c.name) { game.showToast(r) }
-                            else { game.mutate { _ = $0.buildSafehouse(id, city: c.name) } }
+                            else { game.act { _ = $0.buildSafehouse(id, city: c.name) } }
                         }
                     } else {
                         Button("\(c.name)\(c.capital ? "（首都）" : "")") {
                             if let r = engine.canBuildFacility(kind, country: id, city: c.name) { game.showToast(r) }
-                            else { game.mutate { _ = $0.buildFacility(kind, country: id, city: c.name) } }
+                            else { game.act { _ = $0.buildFacility(kind, country: id, city: c.name) } }
                         }
                     }
                 }
