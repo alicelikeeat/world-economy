@@ -676,7 +676,7 @@ extension GameEngine {
             }
             guard let boss = base(b.id)?.boss else { continue }
             // 热度高就潜伏，低了就扩张
-            let s = b.heat > 50 || state.enforcement > 60 ? "stealth" : b.heat < 25 && boss.loyalty > 45 ? "expand" : "steady"
+            let s = b.heat > 40 || state.enforcement > 45 ? "stealth" : b.heat < 25 && boss.loyalty > 45 && state.enforcement < 30 ? "expand" : "steady"
             setBaseStance(b.id, s)
             setBaseCut(b.id, boss.loyalty < 40 ? "low" : boss.loyalty > 70 ? "high" : "normal")
             if boss.loyalty < 40, canBonus(b.id) == nil { bonusBoss(b.id) }
