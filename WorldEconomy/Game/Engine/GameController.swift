@@ -591,8 +591,12 @@ final class GameController: ObservableObject {
             pilot = AutoPilot(seed: 77)
         }
         if mode != "routeedit" { requestedSheet = sheet }
-        if mode == "city" || mode == "citysheet" { demoCity(mode: mode!) }
         speed = 1
+        if mode == "city" || mode == "citysheet" {
+            demoCity(mode: mode!)
+            // 截图时别让事件卡挡住城市标签
+            if mode == "city" { speed = 0 }
+        }
         bumpStructure()
         start()
     }
@@ -608,6 +612,7 @@ final class GameController: ObservableObject {
             _ = e.buildFacility(k, country: id, city: city)
         }
         e.state.cash = max(e.state.cash, 180)
+        e.state.pending = nil
         engine = e
         selectedRoute = nil
         selectedPlace = PlaceRef(name: city, country: id, kindName: e.city(city, in: id)?.capital == true ? "首都" : nil)

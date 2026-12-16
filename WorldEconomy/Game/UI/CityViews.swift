@@ -255,14 +255,15 @@ struct CitySheet: View {
     }
 
     private func goodsRow(_ title: String, _ ids: [String], _ e: GameEngine, _ c: Color) -> some View {
-        HStack(spacing: 8) {
-            Text(title).font(.caption.weight(.bold)).glassText(c).frame(width: 34, alignment: .leading)
-            ForEach(ids, id: \.self) { id in
-                let g = e.cfg.good(id)
-                Text("\(g?.emoji ?? "") \(g?.name ?? id)").font(.caption.weight(.semibold)).lineLimit(1).glassText()
-                    .padding(.horizontal, 9).padding(.vertical, 5).gameCapsule(tint: c)
+        HStack(alignment: .top, spacing: 8) {
+            Text(title).font(.caption.weight(.bold)).glassText(c).frame(width: 34, alignment: .leading).padding(.top, 6)
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
+                ForEach(ids, id: \.self) { id in
+                    let g = e.cfg.good(id)
+                    Text("\(g?.emoji ?? "") \(g?.name ?? id)").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).glassText()
+                        .padding(.horizontal, 9).padding(.vertical, 5).gameCapsule(tint: c)
+                }
             }
-            Spacer(minLength: 0)
         }
     }
 
