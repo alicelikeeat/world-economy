@@ -115,7 +115,7 @@ struct MeddleSheet: View {
                         Button { withAnimation { group = g } } label: {
                             VStack(spacing: 1) {
                                 Text(g == meddleSelfID ? "暗流" : (e.rival(g)?.short ?? g)).font(.subheadline.weight(.heavy))
-                                Text(g == meddleSelfID ? "灯塔的集团" : (e.rival(g)?.personality ?? "")).font(.caption2).lineLimit(1)
+                                Text(g == meddleSelfID ? "灯塔的集团" : meddlePersonality(e.rival(g)?.personality ?? "")).font(.caption2).lineLimit(1)
                             }
                             .glassText(group == g ? c : .white)
                             .padding(.horizontal, 14).padding(.vertical, 8).contentShape(Capsule())
@@ -226,5 +226,15 @@ struct MeddleSheet: View {
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
+    }
+}
+
+/// 对手集团的性格，显示成中文
+private func meddlePersonality(_ p: String) -> String {
+    switch p {
+    case "aggressive": return "好斗"
+    case "cautious": return "谨慎"
+    case "expansion": return "爱扩张"
+    default: return p
     }
 }
