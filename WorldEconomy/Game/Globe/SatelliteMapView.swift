@@ -83,6 +83,9 @@ final class GameAnnotation: NSObject, MKAnnotation {
         case vehicle(routeID: Int)
         case bubble(Int)
         case safehouse(String)
+        /// 1.10：每样建筑各有一个标记
+        case facility(Int)
+        case house(Int)
         case beacon
         case hq
         case station
@@ -240,7 +243,7 @@ final class GlassMarkerView: MKAnnotationView {
     private func priority(_ k: GameAnnotation.Kind) -> MKFeatureDisplayPriority {
         switch k {
         case .beacon, .hq, .vehicle, .bubble, .station: return .required
-        case .safehouse: return .defaultHigh
+        case .safehouse, .facility, .house: return .defaultHigh
         case .country: return MKFeatureDisplayPriority(rawValue: 700)
         }
     }
@@ -251,7 +254,8 @@ final class GlassMarkerView: MKAnnotationView {
         case .bubble: return 900
         case .vehicle: return 800
         case .hq, .station: return 700
-        case .safehouse: return 600
+        case .safehouse, .house: return 600
+        case .facility: return 580
         case .country: return 100
         }
     }
@@ -421,6 +425,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             return
         }
         c.selectedRoute = nil
+        c.selectedPlace = nil
         let coord = v.convert(pt, toCoordinateFrom: v)
         let geo = GeoPoint(lat: coord.latitude, lon: coord.longitude)
         let country = c.world.countryAt(geo)?.id
@@ -491,10 +496,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     func mapView(_ mapView: MKMapView, didSelect annotation: MKAnnotation) {
         mapView.deselectAnnotation(annotation, animated: false)
         if let pa = annotation as? PlaceAnnotation, let c = controller {
+            // 1.10：左上角显示城市名和国旗
             let p = pa.place
-            c.selectedCountry = p.country
-            let cn = c.world.country(p.country)?.name ?? p.country
-            c.showToast("\(p.kindName) · \(p.name)（\(cn)）")
+            let ref = PlaceRef.from(p)
+            c.selectedPlace = (c.selectedPlace == ref) ? nil : ref
             return
         }
         guard let a = annotation as? GameAnnotation, let c = controller, let e = c.engine else { return }
@@ -502,7 +507,18 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         case .bubble(let id):
             c.collect(bubble: id)
         case .country(let id), .safehouse(let id):
+            c.selectedPlace = nil
             c.selectedCountry = (c.selectedCountry == id) ? nil : id
+        case .facility(let id):
+            if let f = e.facilities.first(where: { $0.id == id }) {
+                let name = e.cfg.business.facility(f.kind)?.name
+                c.selectedPlace = PlaceRef(name: f.city, country: f.country, kindName: name)
+            }
+        case .house(let id):
+            if let h = e.state.safehouses.first(where: { $0.id == id }) {
+                if let city = h.city { c.selectedPlace = PlaceRef(name: city, country: h.country, kindName: "安全屋") }
+                else { c.selectedCountry = h.country }
+            }
         case .hq:
             c.selectedCountry = e.state.hq
         case .beacon:
@@ -546,8 +562,14 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
         guard let e = c.engine else { return }
         placeCamera(e)
+        // 1.10：演示或别处要求把镜头拉到某座城市
+        if let f = c.pendingFocus, let v = map {
+            c.pendingFocus = nil
+            v.setCamera(MKMapCamera(lookingAtCenter: f.point.coordinate, fromDistance: f.distance, pitch: 0, heading: 0), animated: false)
+        }
         if c.structureVersion != lastStructure || c.selectedCountry != lastSelected {
-            if c.selectedCountry != lastSelected, let sel = c.selectedCountry, let d = c.world.country(sel) {
+            // 点的是城市或建筑时，镜头留在原地，不跳去国家中心
+            if c.selectedCountry != lastSelected, let sel = c.selectedCountry, c.selectedPlace?.country != sel, let d = c.world.country(sel) {
                 focus(on: d.labelPoint)
             }
             lastStructure = c.structureVersion
@@ -658,6 +680,17 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         rebuildRing(e)
     }
 
+    /// 建筑标记的颜色（和城市标签一致）
+    static func buildingTint(_ symbol: String) -> UIColor {
+        switch symbol {
+        case "house.fill": return GamePalette.purple
+        case "building.fill": return GamePalette.coral
+        case "ferry.fill": return GamePalette.sky
+        case "building.2.fill": return GamePalette.mint
+        default: return GamePalette.amber
+        }
+    }
+
     private func rebuildAgentMarks(_ e: GameEngine, selected: String?) {
         guard let v = map else { return }
         v.removeAnnotations(agentMarks)
@@ -676,10 +709,20 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             agentMarks.append(GameAnnotation(kind: .safehouse(r.hq), coordinate: p.coordinate, symbol: "flag.2.crossed.fill",
                                              tint: rivalTints[r.color % rivalTints.count], label: selected == r.hq ? r.short : nil, size: 26))
         }
-        // 城市设施：在城市位置上画个小货箱（同城多个只画一个）
-        var facSeen = Set<String>()
-        for f in e.facilities where facSeen.insert("\(f.country)|\(f.city)").inserted {
-            agentMarks.append(GameAnnotation(kind: .safehouse(f.country), coordinate: f.point.coordinate, symbol: "shippingbox.fill", tint: GamePalette.amber, size: 20))
+        // 1.10：每样设施各画一个标记，用它自己的图标和颜色；老存档里叠在一起的错开一点
+        var spots: [String: Int] = [:]
+        for f in e.facilities {
+            let d = e.cfg.business.facility(f.kind)
+            let key = "\(Int(f.point.lat * 200))|\(Int(f.point.lon * 200))"
+            let k = spots[key, default: 0]
+            spots[key] = k + 1
+            var p = f.point
+            if k > 0 {
+                let ang = Double(k) * 1.9, km = 2.5 + Double(k) * 1.2
+                p = GeoPoint(lat: p.lat + km / 111 * sin(ang), lon: p.lon + km / (111 * max(0.2, cos(p.lat * .pi / 180))) * cos(ang))
+            }
+            agentMarks.append(GameAnnotation(kind: .facility(f.id), coordinate: p.coordinate, symbol: d?.symbol ?? "shippingbox.fill",
+                                             tint: Self.buildingTint(d?.symbol ?? ""), size: 22))
         }
         // 安全屋画在所在城市的街区上
         for h in e.state.safehouses where h.id != e.state.agent.houseID {
@@ -687,7 +730,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             if let hp = h.point { p = hp }
             else if let d = e.world.country(h.country) { p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4) }
             else { continue }
-            agentMarks.append(GameAnnotation(kind: .safehouse(h.country), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
+            agentMarks.append(GameAnnotation(kind: .house(h.id), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
         }
         // 战区：在国家中心画一团火
         for z in e.ex.wars {

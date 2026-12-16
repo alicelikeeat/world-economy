@@ -11,9 +11,25 @@ final class GameController: ObservableObject {
     private(set) var engine: GameEngine? { willSet { if publishNow { objectWillChange.send() } } }
     private var publishNow = true
     @Published var speed: Double = 1           // 0 = 暂停
-    @Published var selectedCountry: String? { didSet { if selectedCountry != nil && selectedRoute != nil { selectedRoute = nil } } }
+    @Published var selectedCountry: String? {
+        didSet {
+            if selectedCountry != nil && selectedRoute != nil { selectedRoute = nil }
+            if let p = selectedPlace, p.country != selectedCountry { selectedPlace = nil }
+        }
+    }
     /// 1.9：地图上点中的航线（弹出航线面板）
-    @Published var selectedRoute: Int? { didSet { if selectedRoute != nil && selectedCountry != nil { selectedCountry = nil } } }
+    @Published var selectedRoute: Int? {
+        didSet {
+            if selectedRoute != nil && selectedCountry != nil { selectedCountry = nil }
+            if selectedRoute != nil && selectedPlace != nil { selectedPlace = nil }
+        }
+    }
+    /// 1.10：下次刷新地图时把镜头拉到这里（米）
+    var pendingFocus: (point: GeoPoint, distance: Double)?
+    /// 1.10：地图上点中的城市、港口、机场或自己的建筑（左上角城市标签）
+    @Published var selectedPlace: PlaceRef? {
+        didSet { if let p = selectedPlace, selectedCountry != p.country { selectedCountry = p.country } }
+    }
     @Published var modalPause = false          // 打开面板时暂停
     /// 切到别的标签、或者 app 到后台时，暂停时间和地图渲染
     @Published var suspended = false { didSet { link?.isPaused = suspended } }
@@ -121,6 +137,7 @@ final class GameController: ObservableObject {
         selectedCountry = nil
         pilot = (engine!.state.isSpectator || engine!.isAutoManaged) ? AutoPilot(seed: seed ^ 0x5EED) : nil
         selectedRoute = nil
+        selectedPlace = nil
         lastSaveDay = 0
         lastBranches = -1
         lastHunt = -1
@@ -142,6 +159,7 @@ final class GameController: ObservableObject {
         engine = e
         pilot = (e.state.isSpectator || e.isAutoManaged) ? AutoPilot(seed: UInt64(e.state.dayInt + 7)) : nil
         selectedRoute = nil
+        selectedPlace = nil
         ended = false
         speed = 1
         lastBranches = -1
@@ -160,6 +178,7 @@ final class GameController: ObservableObject {
         pilot = nil
         selectedCountry = nil
         selectedRoute = nil
+        selectedPlace = nil
     }
 
     func save() {
@@ -572,9 +591,28 @@ final class GameController: ObservableObject {
             pilot = AutoPilot(seed: 77)
         }
         if mode != "routeedit" { requestedSheet = sheet }
+        if mode == "city" || mode == "citysheet" { demoCity(mode: mode!) }
         speed = 1
         bumpStructure()
         start()
+    }
+
+    /// 1.10 截图用：一座城里摆满各样建筑，左上角显示城市标签
+    func demoCity(mode: String) {
+        guard var e = engine else { return }
+        let id = "IND"
+        let city = e.safehouseCities(id).first?.name ?? "孟买"
+        e.state.cash = max(e.state.cash, 600)
+        if let i = e.idx(id), e.state.countries[i].penetration < 0.6 { e.state.countries[i].penetration = 0.6 }
+        for k in ["warehouse", "front", "estate", "depot"] where e.canBuildFacility(k, country: id, city: city) == nil {
+            _ = e.buildFacility(k, country: id, city: city)
+        }
+        e.state.cash = max(e.state.cash, 180)
+        engine = e
+        selectedRoute = nil
+        selectedPlace = PlaceRef(name: city, country: id, kindName: e.city(city, in: id)?.capital == true ? "首都" : nil)
+        if let p = e.city(city, in: id)?.point { pendingFocus = (p, 90_000) }
+        if mode == "citysheet" { requestedSheet = .city(city, id) }
     }
 }
 

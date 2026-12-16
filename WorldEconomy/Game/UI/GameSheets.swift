@@ -25,6 +25,7 @@ struct GameSheetHost: View {
             case .saves: SavesView(game: game)
             case .editRoute(let id): NewRouteSheet(game: game, editing: id, open: open)
             case .autoManage: AutoManageSheet(game: game)
+            case .city(let c, let n): CitySheet(game: game, city: c, country: n)
             }
         }
         .presentationDetents(detents)

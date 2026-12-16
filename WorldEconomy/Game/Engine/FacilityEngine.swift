@@ -62,7 +62,9 @@ extension GameEngine {
     mutating func buildFacility(_ kind: String, country: String, city: String) -> Bool {
         guard canBuildFacility(kind, country: country, city: city) == nil, let f = cfg.business.facility(kind) else { return false }
         state.cash -= facilityCost(kind, city: city, country: country)
-        let base = safehouseCities(country).first { $0.name == city }?.point ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
+        let base = safehouseCities(country).first { $0.name == city }?.point
+            ?? (PlacesData.shared.byCountry[country] ?? []).first { $0.kind == .city && $0.name == city }?.point
+            ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
         // 1.10：同城的建筑分开摆，每样都有自己的标记
         let sameCity = facilities.filter { $0.country == country && $0.city == city }.count + houses(inCity: city, country: country).count
         let ang = Double(sameCity) * 1.257 + state.rng.double() * 0.5, km = 3 + Double(sameCity % 3) * 2.2 + state.rng.double() * 1.5

@@ -258,7 +258,9 @@ extension GameEngine {
     /// 在城市里挑一个不重样的位置（同城几间分散在不同街区）
     mutating func makeHouse(_ country: String, city: String?) -> Safehouse {
         let cities = safehouseCities(country)
-        let c = cities.first { $0.name == city } ?? cities.first
+        // 1.10：任何一座城市都能落脚，不只是名单上的几座
+        let any = city.flatMap { n in (PlacesData.shared.byCountry[country] ?? []).first { $0.kind == .city && $0.name == n } }
+        let c = cities.first { $0.name == city } ?? any ?? cities.first
         let base = c?.point ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
         let k = houses(inCity: c?.name ?? "", country: country).count
         var p = base

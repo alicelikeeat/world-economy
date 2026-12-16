@@ -5,6 +5,8 @@ import SwiftUI
 enum GameSheet: Identifiable, Equatable {
     case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps, meddle, saves
     case editRoute(Int), autoManage
+    /// 1.10：城市详情（城市名、国家）
+    case city(String, String)
 
     var id: String {
         switch self {
@@ -23,6 +25,7 @@ enum GameSheet: Identifiable, Equatable {
         case .saves: return "saves"
         case .editRoute(let id): return "edit-route-\(id)"
         case .autoManage: return "auto-manage"
+        case .city(let c, let n): return "city-\(n)-\(c)"
         }
     }
 }
@@ -114,6 +117,13 @@ struct GamePlayView: View {
                 if let n = e.state.news.last {
                     newsTicker(n)
                 }
+                // 1.10：点了城市、港口、机场或自己的建筑，左上角显示城市名和国旗
+                if let pl = game.selectedPlace {
+                    CityTag(game: game, engine: e, place: pl, open: { sheet = $0 })
+                        .gameGlassID("citytag", in: glassNS)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .transition(.move(edge: .leading).combined(with: .opacity))
+                }
                 if e.state.isSpectator {
                     Button { sheet = .empire(.rivals) } label: {
                         StandingsCard(e: e, compact: true).frame(maxWidth: 380)
@@ -139,6 +149,7 @@ struct GamePlayView: View {
         }
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedCountry)
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedRoute)
+        .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedPlace)
 
         if let p = e.state.pending, !e.autoHandles("events") {
             Color.black.opacity(0.35).ignoresSafeArea()
@@ -665,7 +676,7 @@ struct CountryPanel: View {
                 }
             }
             HStack(spacing: 8) {
-                smallAction("建安全屋 \(Money.format(engine.safehouseCost))", "house.badge.plus", tint: GameColor.purple,
+                smallAction("建安全屋 \(Money.format(minHouseCost))起", "house.badge.plus", tint: GameColor.purple,
                             reason: engine.canBuildSafehouse(id)) { picking = "house" }
                 if !houses.isEmpty {
                     smallAction(here ? "灯塔在这里" : "转移到这里", "figure.walk.motion", tint: GameColor.purple,
@@ -688,12 +699,12 @@ struct CountryPanel: View {
                 ForEach(engine.safehouseCities(id), id: \.name) { c in
                     if kind == "house" {
                         let n = engine.houses(inCity: c.name, country: id).count
-                        Button("\(c.name)\(c.capital ? "（首都）" : "")\(n > 0 ? " · 已有 \(n) 间" : "")") {
+                        Button("\(c.name)\(c.capital ? "（首都）" : "") · \(Money.format(engine.safehouseCost(city: c.name, country: id)))\(cityNote(c.name))\(n > 0 ? " · 已有 \(n) 间" : "")") {
                             if let r = engine.canBuildSafehouse(id, city: c.name) { game.showToast(r) }
                             else { game.act { _ = $0.buildSafehouse(id, city: c.name) } }
                         }
                     } else {
-                        Button("\(c.name)\(c.capital ? "（首都）" : "")") {
+                        Button("\(c.name)\(c.capital ? "（首都）" : "") · \(Money.format(engine.facilityCost(kind, city: c.name, country: id)))\(cityNote(c.name))") {
                             if let r = engine.canBuildFacility(kind, country: id, city: c.name) { game.showToast(r) }
                             else { game.act { _ = $0.buildFacility(kind, country: id, city: c.name) } }
                         }
@@ -702,12 +713,12 @@ struct CountryPanel: View {
                 Button("取消", role: .cancel) {}
             }
         } message: {
-            if picking == "house" { Text("同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。") }
-            else if let k = picking, let f = engine.cfg.business.facility(k) { Text("\(f.name) \(Money.format(engine.facilityCost(k)))，每天维护 \(Money.format(f.upkeep))。\(f.text)") }
+            if picking == "house" { Text("价格跟着城市房价走。同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。点地图上的城市还能看到更多城市。") }
+            else if let k = picking, let f = engine.cfg.business.facility(k) { Text("\(f.name)的价格跟着城市房价走，每天维护 \(Money.format(f.upkeep))。\(f.text)") }
         }
         .confirmationDialog("开哪种设施？", isPresented: $pickFacility, titleVisibility: .visible) {
             ForEach(engine.cfg.business.facilities) { f in
-                Button("\(f.name) · \(Money.format(engine.facilityCost(f.id)))\(f.needsPort == true && country.port == nil ? "（需要港口）" : "")") {
+                Button("\(f.name) · \(Money.format(minFacilityCost(f.id)))起\(f.needsPort == true && country.port == nil ? "（需要港口）" : "")") {
                     DispatchQueue.main.async { picking = f.id }
                 }
             }
@@ -716,6 +727,27 @@ struct CountryPanel: View {
             Text(engine.facilities(in: id).isEmpty ? "这个国家还没有设施。每座城市每种设施只能开一处。"
                  : "已有：" + engine.facilities(in: id).map { "\($0.city)\(engine.cfg.business.facility($0.kind)?.name ?? "")" }.joined(separator: "、"))
         }
+    }
+
+    /// 这个国家里最便宜的那座城市的价格
+    private var minHouseCost: Double {
+        let costs: [Double] = engine.safehouseCities(country.id).map { engine.safehouseCost(city: $0.name, country: country.id) }
+        return costs.min() ?? engine.safehouseCost
+    }
+
+    private func minFacilityCost(_ kind: String) -> Double {
+        let costs: [Double] = engine.safehouseCities(country.id).map { engine.facilityCost(kind, city: $0.name, country: country.id) }
+        return costs.min() ?? engine.facilityCost(kind)
+    }
+
+    /// 城市挑选列表里的一句话：特色、港口、房价
+    private func cityNote(_ name: String) -> String {
+        guard let p = engine.city(name, in: country.id) else { return "" }
+        var parts: [String] = []
+        if let t = p.tags.first.flatMap({ engine.citiesDef?.tag($0) }) { parts.append(t.name) }
+        if p.port { parts.append("港口") }
+        parts.append("房价\(p.rentName)")
+        return " · " + parts.joined(separator: "，")
     }
 
     private func smallAction(_ title: String, _ symbol: String, tint: Color, reason: String?, action: @escaping () -> Void) -> some View {
