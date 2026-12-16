@@ -74,6 +74,8 @@ struct UpgradeDef: Codable, Identifiable, Hashable {
     let effects: [String: Double]
     let text: String
     var unlocks: String? = nil
+    /// 1.8：最多升到几级（买下来是 1 级）
+    var maxLevel: Int? = nil
 
     static func treeName(_ tree: String) -> String {
         switch tree {

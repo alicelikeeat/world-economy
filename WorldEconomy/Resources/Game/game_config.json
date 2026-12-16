@@ -1,5 +1,5 @@
 {
- "version": 6,
+ "version": 7,
  "goods": [
   {
    "id": "electronics",
@@ -50,9 +50,8 @@
    "risk": 0.4,
    "richBias": 0.4,
    "spread": 1.1,
-   "startUnlocked": false,
-   "hidden": true,
-   "blurb": "预留给以后的版本。"
+   "startUnlocked": true,
+   "blurb": "咖啡豆、可可和茶叶。产地便宜、富国爱喝，量大利薄，适合铺网。"
   },
   {
    "id": "medicine",
@@ -65,8 +64,111 @@
    "richBias": -0.3,
    "spread": 0.9,
    "startUnlocked": false,
-   "hidden": true,
-   "blurb": "预留给以后的版本。"
+   "blurb": "平价仿制药。穷一些的国家最需要，关税高，正规渠道要批文，走私也有人愿意冒险。"
+  },
+  {
+   "id": "fashion",
+   "name": "快时尚服装",
+   "emoji": "👕",
+   "category": "consumer",
+   "value": 0.7,
+   "tariffMult": 1.3,
+   "risk": 0.5,
+   "richBias": 0.2,
+   "spread": 1.2,
+   "startUnlocked": true,
+   "blurb": "T 恤、外套和运动鞋。单价低，但谁都要穿，铺得最快。"
+  },
+  {
+   "id": "wine",
+   "name": "葡萄酒与烈酒",
+   "emoji": "🍷",
+   "category": "highTariff",
+   "value": 1.9,
+   "tariffMult": 2.4,
+   "risk": 0.8,
+   "richBias": 0.5,
+   "spread": 0.9,
+   "startUnlocked": false,
+   "blurb": "名庄红酒和陈年烈酒。不少国家对酒收重税，走私差价可观。"
+  },
+  {
+   "id": "batteries",
+   "name": "动力电池",
+   "emoji": "🔋",
+   "category": "consumer",
+   "value": 2.2,
+   "tariffMult": 1.4,
+   "risk": 0.7,
+   "richBias": 0.3,
+   "spread": 0.9,
+   "startUnlocked": false,
+   "blurb": "电动车和储能用的电池。需求涨得快，体积大，走陆路和海运最划算。"
+  },
+  {
+   "id": "solar",
+   "name": "光伏组件",
+   "emoji": "☀️",
+   "category": "highTariff",
+   "value": 1.6,
+   "tariffMult": 2.2,
+   "risk": 0.7,
+   "richBias": 0.1,
+   "spread": 1.0,
+   "startUnlocked": false,
+   "blurb": "太阳能板。很多国家加了反倾销税，绕道转口就是生意。"
+  },
+  {
+   "id": "art",
+   "name": "艺术品与古董",
+   "emoji": "🖼️",
+   "category": "highTariff",
+   "value": 6.0,
+   "tariffMult": 2.0,
+   "risk": 1.2,
+   "richBias": 0.8,
+   "spread": 0.5,
+   "startUnlocked": false,
+   "blurb": "画作、雕塑和古董。一件抵一船货，只卖给最有钱的地方，来历经不起细查。"
+  },
+  {
+   "id": "gold",
+   "name": "黄金",
+   "emoji": "🪙",
+   "category": "highTariff",
+   "value": 5.0,
+   "tariffMult": 1.6,
+   "risk": 1.1,
+   "richBias": 0.4,
+   "spread": 0.6,
+   "startUnlocked": false,
+   "blurb": "金条和金饰。很多国家管控进出，绕开管制就有差价，也是洗钱的好掩护。"
+  },
+  {
+   "id": "timber",
+   "name": "名贵木材",
+   "emoji": "🪵",
+   "category": "controlled",
+   "value": 2.8,
+   "tariffMult": 1.5,
+   "risk": 1.3,
+   "richBias": 0.5,
+   "spread": 0.8,
+   "startUnlocked": false,
+   "blurb": "稀有硬木。出口受限，合规要办许可，不办就是走私。"
+  },
+  {
+   "id": "rareEarth",
+   "name": "稀土",
+   "emoji": "🧲",
+   "category": "controlled",
+   "value": 3.6,
+   "tariffMult": 1.5,
+   "risk": 1.5,
+   "richBias": 0.3,
+   "spread": 0.6,
+   "startUnlocked": false,
+   "blurb": "做芯片、电机都离不开的矿。受出口管制，查得严，利润也厚。"
   },
   {
    "id": "contraband",
@@ -387,6 +489,158 @@
     "legalMargin": -0.1
    },
    "text": "走私被查扣概率再 −40%，警觉上涨 −20%。代价是合规生意利润 −10%。"
+  },
+  {
+   "id": "wineCellar",
+   "tree": "network",
+   "name": "酒窖网络",
+   "symbol": "wineglass",
+   "cost": 3,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁葡萄酒与烈酒。",
+   "unlocks": "wine"
+  },
+  {
+   "id": "pharmaLicense",
+   "tree": "network",
+   "name": "仿制药批文",
+   "symbol": "cross.case",
+   "cost": 4,
+   "requires": [
+    "localAgents"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁平价仿制药。",
+   "unlocks": "medicine"
+  },
+  {
+   "id": "batteryLine",
+   "tree": "network",
+   "name": "电池代工厂",
+   "symbol": "bolt.batteryblock",
+   "cost": 4,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁动力电池。",
+   "unlocks": "batteries"
+  },
+  {
+   "id": "greenTrade",
+   "tree": "network",
+   "name": "绿色转口通道",
+   "symbol": "sun.max",
+   "cost": 4,
+   "requires": [
+    "batteryLine"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁光伏组件。",
+   "unlocks": "solar"
+  },
+  {
+   "id": "artMarket",
+   "tree": "network",
+   "name": "私人拍卖行",
+   "symbol": "photo.artframe",
+   "cost": 5,
+   "requires": [
+    "luxury"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁艺术品与古董。",
+   "unlocks": "art"
+  },
+  {
+   "id": "goldVault",
+   "tree": "stealth",
+   "name": "离岸金库",
+   "symbol": "building.columns",
+   "cost": 5,
+   "requires": [
+    "shellCo"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁黄金。",
+   "unlocks": "gold"
+  },
+  {
+   "id": "timberYard",
+   "tree": "network",
+   "name": "林场许可",
+   "symbol": "tree",
+   "cost": 4,
+   "requires": [
+    "localAgents"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁名贵木材。",
+   "unlocks": "timber"
+  },
+  {
+   "id": "rareEarthDeal",
+   "tree": "network",
+   "name": "稀土包销",
+   "symbol": "atom",
+   "cost": 6,
+   "requires": [
+    "chips"
+   ],
+   "excludes": [],
+   "effects": {
+    "unlockGood": 1
+   },
+   "text": "解锁稀土。",
+   "unlocks": "rareEarth"
+  },
+  {
+   "id": "headhunters",
+   "tree": "network",
+   "name": "猎头网络",
+   "symbol": "person.crop.rectangle.stack",
+   "cost": 4,
+   "requires": [],
+   "excludes": [],
+   "effects": {
+    "opSlots": 2
+   },
+   "text": "能多雇 2 个代理人（每升一级再多一些）。"
+  },
+  {
+   "id": "houseRules",
+   "tree": "stealth",
+   "name": "家规",
+   "symbol": "hand.raised",
+   "cost": 4,
+   "requires": [
+    "shellCo"
+   ],
+   "excludes": [],
+   "effects": {
+    "opLoyalty": -0.2
+   },
+   "text": "代理人的忠诚掉得慢 20%。"
   }
  ],
  "events": [
@@ -1918,7 +2172,7 @@
    "sameCountryCooldown": 5
   },
   "operatives": {
-   "maxCount": 10,
+   "maxCount": 12,
    "recruitCount": 3,
    "refreshDays": 30,
    "hireBase": 4,
@@ -1949,7 +2203,23 @@
     "獾",
     "水獭",
     "刺猬",
-    "麋鹿"
+    "麋鹿",
+    "鲸鲨",
+    "苍鹭",
+    "赤狐",
+    "雨燕",
+    "白鲸",
+    "黑鹳",
+    "岩羊",
+    "沙狐",
+    "雪雁",
+    "灰鹦",
+    "金雕",
+    "海獭",
+    "夜鹭",
+    "青蛇",
+    "白鹤",
+    "斑马"
    ],
    "specialties": [
     {
@@ -1987,6 +2257,83 @@
      "name": "间谍",
      "symbol": "binoculars.fill",
      "text": "待命时提前听到风声，所在国的安全屋更难被突袭"
+    },
+    {
+     "id": "cityOfficial",
+     "name": "市政官员",
+     "symbol": "building.2.fill",
+     "text": "待命时，所在国的警觉每天多降一点，安全屋周边也松一些",
+     "tier": 2,
+     "title": "市里的官员",
+     "minPenetration": 0.15,
+     "hireMult": 2,
+     "salaryMult": 1.6,
+     "ambition": 0.3
+    },
+    {
+     "id": "governor",
+     "name": "省长",
+     "symbol": "map.fill",
+     "text": "待命时，所在国的警察和税务慢慢放松",
+     "tier": 3,
+     "title": "一省之长",
+     "minPenetration": 0.3,
+     "minReputation": 15,
+     "hireMult": 3.5,
+     "salaryMult": 2.5,
+     "ambition": 0.45
+    },
+    {
+     "id": "techMogul",
+     "name": "科技大亨",
+     "symbol": "network",
+     "text": "待命时，灯塔的身份暴露度降得更快",
+     "tier": 3,
+     "title": "科技公司创始人",
+     "minPenetration": 0.25,
+     "hireMult": 4,
+     "salaryMult": 3,
+     "ambition": 0.55,
+     "movable": true
+    },
+    {
+     "id": "ceo",
+     "name": "企业 CEO",
+     "symbol": "briefcase.fill",
+     "text": "待命时每天给你带来一笔顾问收入",
+     "tier": 3,
+     "title": "大企业的首席执行官",
+     "minPenetration": 0.25,
+     "hireMult": 4,
+     "salaryMult": 3,
+     "ambition": 0.6,
+     "movable": true
+    },
+    {
+     "id": "minister",
+     "name": "部长",
+     "symbol": "building.columns.circle.fill",
+     "text": "待命时，所在国查扣率降低 30%",
+     "tier": 4,
+     "title": "内阁部长",
+     "minPenetration": 0.45,
+     "minReputation": 30,
+     "hireMult": 6,
+     "salaryMult": 4,
+     "ambition": 0.6
+    },
+    {
+     "id": "president",
+     "name": "总统",
+     "symbol": "star.circle.fill",
+     "text": "待命时，所在国的警觉很快消退，四个部门慢慢放松，全球执法压力也会降",
+     "tier": 5,
+     "title": "一国元首",
+     "minPenetration": 0.6,
+     "minReputation": 50,
+     "hireMult": 12,
+     "salaryMult": 8,
+     "ambition": 0.8
     }
    ],
    "missions": [
@@ -2059,8 +2406,68 @@
      "cost": 4,
      "specialty": "spy",
      "baseChance": 0.55
+    },
+    {
+     "id": "policy",
+     "name": "政策松绑",
+     "symbol": "doc.text.fill",
+     "text": "推动当地放宽规定，四个部门各松一级",
+     "days": 20,
+     "cost": 8,
+     "specialty": "minister",
+     "baseChance": 0.55,
+     "only": [
+      "governor",
+      "minister",
+      "president"
+     ]
+    },
+    {
+     "id": "merger",
+     "name": "恶意并购",
+     "symbol": "arrow.triangle.merge",
+     "text": "吃下对手在当地的一大块生意",
+     "days": 25,
+     "cost": 12,
+     "specialty": "ceo",
+     "baseChance": 0.5,
+     "only": [
+      "ceo"
+     ]
+    },
+    {
+     "id": "dataShield",
+     "name": "数据掩护",
+     "symbol": "lock.shield.fill",
+     "text": "用自家平台抹掉灯塔的数字痕迹",
+     "days": 12,
+     "cost": 6,
+     "specialty": "techMogul",
+     "baseChance": 0.6,
+     "only": [
+      "techMogul"
+     ]
+    },
+    {
+     "id": "stateVisit",
+     "name": "国事访问",
+     "symbol": "flag.2.crossed.fill",
+     "text": "让目标国成为暗中帮你的盟友，全球执法压力下降",
+     "days": 30,
+     "cost": 20,
+     "specialty": "president",
+     "baseChance": 0.5,
+     "only": [
+      "president"
+     ]
     }
-   ]
+   ],
+   "highTierRecruits": 2,
+   "bonusDays": 15,
+   "bonusCooldown": 20,
+   "watchDays": 45,
+   "watchCost": 1.5,
+   "reassignCost": 2
   },
   "market": {
    "listCount": 16,
@@ -2187,6 +2594,52 @@
      "landTrip": -0.2,
      "landSeizure": -0.08
     }
+   }
+  ],
+  "faiths": [
+   {
+    "id": "tide",
+    "name": "潮汐盟",
+    "symbol": "water.waves",
+    "color": "sky",
+    "creed": "财富像潮水，停下来就会发臭。只有一直流动的东西才算活着。",
+    "festival": "大潮日：一年里第一次满潮，信众各拿出一点积蓄，投进一条新开的商路。",
+    "holyPlace": "回声湾：传说第一支商队出发的海湾，只在这个世界的海图上。",
+    "perk": "信众出任务的成功率高一点；喜欢你多开新线路",
+    "opposes": "hush"
+   },
+   {
+    "id": "ledger",
+    "name": "账簿会",
+    "symbol": "book.closed.fill",
+    "color": "amber",
+    "creed": "每一笔账都会被记住。守约的人，账簿会替他记一笔光。",
+    "festival": "清账日：年底这一天，信众把欠的、借的全部算清，再一起烧掉旧账本。",
+    "holyPlace": "千页塔：一座据说收着所有人账本的高塔，没人见过塔顶。",
+    "perk": "信众的忠诚掉得慢 40%；讨厌违禁品",
+    "opposes": "orbit"
+   },
+   {
+    "id": "hush",
+    "name": "静默庭",
+    "symbol": "eye.slash.circle.fill",
+    "color": "purple",
+    "creed": "说出口的话收不回来，没说的话永远是你的。",
+    "festival": "无声夜：整整一夜不开口，第二天天亮前把最想守住的秘密写在纸上沉进井里。",
+    "holyPlace": "镜井：一口照不出人影的深井，在一座无名山谷里。",
+    "perk": "被捕后扛得住审讯；好感够高时绝不开口",
+    "opposes": "tide"
+   },
+   {
+    "id": "orbit",
+    "name": "星轨社",
+    "symbol": "sparkles",
+    "color": "mint",
+    "creed": "人人都在自己的轨道上，绕得越久走得越远。",
+    "festival": "启航夜：两颗亮星挨得最近的晚上，信众在屋顶拉一根绳子，摆出自己这一年走过的路线，第二天早上把绳子系在门口。",
+    "holyPlace": "观轨台：高原上一座没有屋顶的铜塔，塔身刻满谁也看不懂的轨道线。",
+    "perk": "信众野心小、成长快；希望你多建圣所",
+    "opposes": "ledger"
    }
   ]
  },

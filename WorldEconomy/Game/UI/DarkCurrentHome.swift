@@ -18,7 +18,7 @@ struct DarkCurrentHome: View {
     private let cfg = GameConfig.shared
 
     enum HomeSheet: Identifiable {
-        case newGame(Int), board, how, medals, maps, settings
+        case newGame(Int), board, how, medals, maps, settings, saves
         var id: String {
             switch self {
             case .newGame(let m): return "new-\(m)"
@@ -27,6 +27,7 @@ struct DarkCurrentHome: View {
             case .medals: return "medals"
             case .maps: return "maps"
             case .settings: return "settings"
+            case .saves: return "saves"
             }
         }
     }
@@ -209,6 +210,7 @@ struct DarkCurrentHome: View {
 
     private var dock: some View {
         HStack(spacing: 0) {
+            dockItem("存档", "tray.full.fill", GameColor.purple) { sheet = .saves }
             dockItem("勋章墙", "medal.fill", GameColor.amber) { sheet = .medals }
             dockItem("排行榜", "list.number", GameColor.mint) { sheet = .board }
             dockItem("离线地图", "map.fill", GameColor.sky) { sheet = .maps }
@@ -247,6 +249,11 @@ struct DarkCurrentHome: View {
         case .medals: AchievementsSheet()
         case .maps: OfflineMapsView().legacySheetGlass()
         case .settings: DarkCurrentSettings().legacySheetGlass()
+        case .saves:
+            SavesView(game: game) { sheet = nil }
+                .presentationDetents([.large])
+                .legacySheetGlass()
+                .onDisappear { save = Self.currentSave() }
         }
     }
 }

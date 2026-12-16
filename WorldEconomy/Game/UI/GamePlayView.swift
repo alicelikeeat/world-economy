@@ -3,7 +3,7 @@ import SwiftUI
 // MARK: - 游戏主界面：地球 + 玻璃 HUD
 
 enum GameSheet: Identifiable, Equatable {
-    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps, meddle
+    case routes, upgrades, world, intel, agent, newRoute(origin: String?, dest: String?), concept(String), howTo, cheats, empire(EmpireTab), offlineMaps, meddle, saves
 
     var id: String {
         switch self {
@@ -19,6 +19,7 @@ enum GameSheet: Identifiable, Equatable {
         case .empire(let t): return "empire-\(t.rawValue)"
         case .offlineMaps: return "offline-maps"
         case .meddle: return "meddle"
+        case .saves: return "saves"
         }
     }
 }
@@ -61,6 +62,8 @@ struct GamePlayView: View {
         .onChange(of: showMenu) { _, m in game.modalPause = m || sheet != nil }
         .confirmationDialog("游戏菜单", isPresented: $showMenu, titleVisibility: .visible) {
             Button("保存并回到主菜单") { game.quitToMenu() }
+            Button("另存一份") { _ = game.saveCopy() }
+            Button("存档管理") { sheet = .saves }
             Button("怎么玩") { sheet = .howTo }
             Button(mapMode == "apple" ? "地图：切换到离线地球" : "地图：切换到苹果 3D 卫星图") {
                 mapMode = mapMode == "apple" ? "globe" : "apple"

@@ -27,6 +27,29 @@ struct Operative: Codable, Hashable, Identifiable {
     var mission: OpMission? = nil
     var successes = 0
     var releaseDay: Int? = nil
+
+    // 1.8：忠诚度和信仰
+    /// 野心：越大越容易被收买，高层人物天生野心大
+    var ambition: Double? = nil
+    /// 信仰的教团（nil 是不信）
+    var faith: String? = nil
+    /// 和灯塔一起办过的见不得光的事：越多越不容易走，但一旦背叛伤害更大
+    var secrets: Int? = nil
+    /// 正在被哪个对手集团收买，从哪天开始
+    var courtedBy: String? = nil
+    var courtedDay: Int? = nil
+    /// 监视到哪一天
+    var watchedUntil: Int? = nil
+    /// 监视发现他准备背叛：这一天之前不处理就会走
+    var turningDay: Int? = nil
+    var lastBonusDay: Int? = nil
+    var rescueTried: Bool? = nil
+    var talked: Bool? = nil
+    /// 叛变去了哪里、哪天；策反回来以后是双面人
+    var defectedTo: String? = nil
+    var defectedDay: Int? = nil
+    var winBackDay: Int? = nil
+    var doubleAgent: Bool? = nil
 }
 
 extension GameEngine {
@@ -36,7 +59,9 @@ extension GameEngine {
     var activeOperatives: [Operative] { operatives.filter { $0.status == .idle || $0.status == .mission } }
     var recruits: [Operative] { state.recruits ?? [] }
 
-    func hireCost(_ o: Operative) -> Double { (opDef.hireBase + opDef.hireSkill * o.skill).rounded() }
+    func hireCost(_ o: Operative) -> Double {
+        ((opDef.hireBase + opDef.hireSkill * o.skill) * (opDef.specialty(o.specialty).hireMult ?? 1)).rounded()
+    }
 
     func idleOperatives(in country: String, _ specialty: String) -> [Operative] {
         operatives.filter { $0.status == .idle && $0.country == country && $0.specialty == specialty }
@@ -44,7 +69,8 @@ extension GameEngine {
 
     /// 海关内线让所在国查扣率降低
     func operativeSeizureFactor(_ country: String) -> Double {
-        idleOperatives(in: country, "customs").isEmpty ? 1 : 0.8
+        if !idleOperatives(in: country, "minister").isEmpty { return 0.7 }
+        return idleOperatives(in: country, "customs").isEmpty ? 1 : 0.8
     }
 
     /// 追击时，当地有律师或黑客能帮灯塔少一点风险
@@ -68,7 +94,7 @@ extension GameEngine {
     }
 
     func canHire(_ o: Operative) -> String? {
-        if activeOperatives.count >= opDef.maxCount { return "最多 \(opDef.maxCount) 个代理人" }
+        if activeOperatives.count >= opMaxCount { return "最多 \(opMaxCount) 个代理人" }
         if state.cash < hireCost(o) { return "资金不够" }
         return nil
     }
@@ -77,6 +103,7 @@ extension GameEngine {
         guard let o = operatives.first(where: { $0.id == id }) else { return "找不到这个代理人" }
         if o.status != .idle { return "\(o.codename)正在忙" }
         let m = opDef.mission(kind)
+        if let only = m.only, !only.contains(o.specialty) { return "这件事只有\(only.map { opDef.specialty($0).name }.joined(separator: "、"))办得了" }
         if state.cash < m.cost { return "资金不够" }
         let p = cstate(target)?.penetration ?? 0
         switch kind {
@@ -92,6 +119,12 @@ extension GameEngine {
             if p < 0.01 && safehouse(in: target) == nil { return "你在这里还没有落脚点" }
         case "counterintel":
             if state.agent.huntLevel < 1 && state.enforcement < 10 { return "现在没人在追你，不用放假线索" }
+        case "merger":
+            if rivalsIn(target).isEmpty && rivalsAlive.isEmpty { return "没有对手可以并购" }
+        case "dataShield":
+            if state.agent.exposure < 5 && state.agent.huntLevel == 0 { return "现在没有需要抹掉的痕迹" }
+        case "stateVisit":
+            if isAlly(target) { return "\(name(target))已经是你的盟友" }
         default: break
         }
         return nil
@@ -106,18 +139,33 @@ extension GameEngine {
         let used = Set(operatives.map(\.codename))
         var names = opDef.codenames.filter { !used.contains($0) }
         if names.isEmpty { names = opDef.codenames }
-        for _ in 0..<opDef.recruitCount {
-            guard !uniq.isEmpty else { break }
-            let c = uniq[state.rng.int(uniq.count)]
-            let sp = opDef.specialties[state.rng.int(opDef.specialties.count)].id
+        let basic = opDef.specialties.filter { $0.level == 1 }
+        let faithIDs = faiths.map(\.id)
+        func make(_ c: String, _ sd: SpecialtyDef) {
             let skill = 0.25 + state.rng.double() * 0.7
             let ni = state.rng.int(names.count)
             let n = names.remove(at: ni)
             if names.isEmpty { names = opDef.codenames }
-            out.append(Operative(id: state.nextID, codename: n, specialty: sp, country: c, skill: skill,
-                                 loyalty: 45 + state.rng.double() * 35,
-                                 salary: opDef.salaryBase + opDef.salarySkill * skill))
+            var o = Operative(id: state.nextID, codename: n, specialty: sd.id, country: c, skill: skill,
+                              loyalty: 45 + state.rng.double() * 35,
+                              salary: (opDef.salaryBase + opDef.salarySkill * skill) * (sd.salaryMult ?? 1))
+            o.ambition = min(1, max(0, (sd.ambition ?? 0.2) + (state.rng.double() - 0.5) * 0.3))
+            if !faithIDs.isEmpty && state.rng.chance(0.6) { o.faith = faithIDs[state.rng.int(faithIDs.count)] }
+            out.append(o)
             state.nextID += 1
+        }
+        for _ in 0..<opDef.recruitCount {
+            guard !uniq.isEmpty, !basic.isEmpty else { break }
+            make(uniq[state.rng.int(uniq.count)], basic[state.rng.int(basic.count)])
+        }
+        // 大人物：只在你站稳了的国家出现
+        var big: [(String, SpecialtyDef)] = []
+        for c in uniq { for sd in opDef.specialties where sd.level > 1 && specialtyAvailable(sd, in: c) { big.append((c, sd)) } }
+        for _ in 0..<(opDef.highTierRecruits ?? 2) {
+            guard !big.isEmpty else { break }
+            let k = state.rng.int(big.count)
+            make(big[k].0, big[k].1)
+            big.remove(at: k)
         }
         state.recruits = out
         state.recruitsDay = state.dayInt
@@ -169,7 +217,7 @@ extension GameEngine {
     mutating func dismiss(_ id: Int) {
         guard let o = operatives.first(where: { $0.id == id }) else { return }
         state.operatives = operatives.filter { $0.id != id }
-        if o.loyalty < 40 && state.rng.chance(0.35) {
+        if (o.status == .idle || o.status == .mission) && o.loyalty < 40 && state.rng.chance(0.35) {
             betray(o, reason: "被解雇后怀恨在心")
         }
     }
@@ -180,7 +228,6 @@ extension GameEngine {
         let day = state.dayInt
         if state.recruits == nil || day - (state.recruitsDay ?? 0) >= opDef.refreshDays { refreshRecruits() }
         guard var ops = state.operatives, !ops.isEmpty else { return }
-        let hunt = Double(state.agent.huntLevel)
         var betrayals: [Operative] = []
         var finished: [Int] = []
         for i in ops.indices {
@@ -189,8 +236,13 @@ extension GameEngine {
                 if let r = ops[i].releaseDay, day >= r {
                     ops[i].status = .idle
                     ops[i].releaseDay = nil
+                    ops[i].rescueTried = nil
                     ops[i].loyalty = max(0, ops[i].loyalty - 10)
                     news("「\(ops[i].codename)」被保释出来了", .info)
+                } else {
+                    var o = ops[i]
+                    interrogationTick(&o)
+                    ops[i] = o
                 }
                 continue
             case .defected: continue
@@ -198,23 +250,33 @@ extension GameEngine {
             }
             // 工资和忠诚
             state.cash -= ops[i].salary
-            var dl = -opDef.loyaltyDecay - opDef.loyaltyPerHunt * hunt
-            if state.cash < 0 { dl -= 0.5 }
-            if state.agent.reputation > 50 { dl += 0.03 }
-            ops[i].loyalty = min(100, max(0, ops[i].loyalty + dl))
+            var o = ops[i]
+            let leaving = loyaltyTick(&o, ops: ops)
+            ops[i] = o
             // 被动效果
             if ops[i].status == .idle, let ci = idx(ops[i].country) {
                 switch ops[i].specialty {
                 case "lawyer": state.countries[ci].alert = max(0, state.countries[ci].alert - 0.12 * (0.5 + ops[i].skill))
                 case "hacker": if state.agent.identity != nil { state.agent.exposure = max(0, state.agent.exposure - 0.08 * (0.5 + ops[i].skill)) }
                 case "charm": state.countries[ci].alert = max(0, state.countries[ci].alert - 0.08 * (0.5 + ops[i].skill))
+                case "cityOfficial": state.countries[ci].alert = max(0, state.countries[ci].alert - 0.1 * (0.5 + ops[i].skill))
+                case "governor":
+                    if day % 10 == 0 { lowerOversight(ci, .police, 0.05 * (0.5 + ops[i].skill)); lowerOversight(ci, .tax, 0.05 * (0.5 + ops[i].skill)) }
+                case "techMogul": state.agent.exposure = max(0, state.agent.exposure - 0.12 * (0.5 + ops[i].skill))
+                case "ceo": state.cash += 0.05 * (0.5 + ops[i].skill)
+                case "president":
+                    state.countries[ci].alert = max(0, state.countries[ci].alert - 0.4)
+                    state.enforcement = max(0, state.enforcement - 0.02)
+                    if day % 10 == 0 { for a in Agency.allCases { lowerOversight(ci, a, 0.05) } }
                 default: break
                 }
             }
             // 叛变
-            if ops[i].loyalty < opDef.betrayBelow && state.rng.chance((opDef.betrayBelow - ops[i].loyalty) / 2500) {
+            if leaving {
                 betrayals.append(ops[i])
                 ops[i].status = .defected
+                ops[i].defectedDay = day
+                ops[i].turningDay = nil
                 continue
             }
             // 任务到期
@@ -224,7 +286,7 @@ extension GameEngine {
         }
         state.operatives = ops
         for id in finished { completeMission(id) }
-        for o in betrayals { betray(o, reason: "忠诚耗尽") }
+        for o in betrayals { betray(o, reason: o.courtedBy != nil ? "被对手收买" : "忠诚耗尽") }
     }
 
     private mutating func completeMission(_ id: Int) {
@@ -239,6 +301,10 @@ extension GameEngine {
             if m.kind == "turn" || m.kind == "infiltrate" || m.kind == "counterintel" { state.ex.stats.specialOps += 1 }
             ops[i].successes += 1
             ops[i].loyalty = min(100, ops[i].loyalty + 8)
+            if ["launder", "sabotage", "turn", "infiltrate", "counterintel", "policy", "merger", "stateVisit"].contains(m.kind) {
+                ops[i].secrets = (ops[i].secrets ?? 0) + 1
+            }
+            if o.faith == "orbit" { ops[i].skill = min(1, ops[i].skill + 0.015) }
             ops[i].skill = min(1, ops[i].skill + 0.03)
             switch m.kind {
             case "branch":
@@ -289,9 +355,29 @@ extension GameEngine {
                 }
                 addExposure(-10)
                 news("\(who)放出的假线索把追捕者引向了\(name(m.target))", .good)
+            case "policy":
+                if let ci = idx(m.target) {
+                    for a in Agency.allCases { lowerOversight(ci, a, 1) }
+                    state.countries[ci].alert = max(0, state.countries[ci].alert - 20)
+                }
+                news("\(who)推动\(name(m.target))放宽了几条规定，四个部门都松了一级", .good)
+            case "merger":
+                if let r = m.rival ?? rivalsAlive.first?.id {
+                    hitRival(r, in: m.target, by: 0.2, gain: 0.06)
+                    news("\(who)主导了一场并购，吃下了\(rival(r)?.name ?? "对手")在\(name(m.target))的一大块生意", .good)
+                }
+            case "dataShield":
+                addExposure(-20)
+                state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 400)
+                news("\(who)动用自家平台，把灯塔留下的数字痕迹抹得干干净净", .good)
+            case "stateVisit":
+                makeAlly(m.target)
+                state.enforcement = max(0, state.enforcement - 8)
+                news("\(who)的一次国事访问之后，\(name(m.target))开始暗中帮你", .good)
             default: break
             }
-        } else if state.rng.chance(0.65) {
+        } else if state.rng.chance(0.65 - 0.08 * Double(tier(o) - 1)) {
+            ops[i].loyalty = max(0, ops[i].loyalty - 4)
             ops[i].status = .arrested
             ops[i].releaseDay = state.dayInt + 30 + state.rng.int(30)
             state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
@@ -306,20 +392,21 @@ extension GameEngine {
                 return
             }
         } else {
+            ops[i].loyalty = max(0, ops[i].loyalty - 4)
             if m.kind == "launder" { state.cash += m.amount * 0.7 }
             news("\(who)在\(name(m.target))没办成，全身而退", .info)
         }
         state.operatives = ops
     }
 
-    private mutating func lowerOversight(_ ci: Int, _ a: Agency, _ v: Double) {
+    mutating func lowerOversight(_ ci: Int, _ a: Agency, _ v: Double) {
         guard var o = state.countries[ci].oversight, o.count == Agency.allCases.count else { return }
         o[a.rawValue] = max(0, o[a.rawValue] - v)
         state.countries[ci].oversight = o
     }
 
     /// 被捕或叛变的人供出附近的安全屋
-    private mutating func leakSafehouse(near country: String, who: String) {
+    mutating func leakSafehouse(near country: String, who: String) {
         let near = state.safehouses.filter { $0.country == country || (def(country)?.neighbors.contains($0.country) ?? false) }
         if let h = near.first, state.safehouses.count > 1 {
             news("\(who)供出了一处安全屋", .bad)
@@ -332,9 +419,21 @@ extension GameEngine {
 
     private mutating func betray(_ o: Operative, reason: String) {
         let who = "「\(o.codename)」"
-        let alive = rivalsAlive
-        if !alive.isEmpty, state.rng.chance(0.5) {
-            let r = alive[state.rng.int(alive.count)]
+        let alive = rivals.filter { $0.relation == .rival }
+        let courted = o.courtedBy.flatMap { c in alive.first { $0.id == c } }
+        var joined: RivalGroup? = courted
+        if joined == nil && !alive.isEmpty && state.rng.chance(0.5) { joined = alive[state.rng.int(alive.count)] }
+        if var ops = state.operatives, let i = ops.firstIndex(where: { $0.id == o.id }) {
+            ops[i].defectedTo = joined?.id
+            ops[i].courtedBy = nil
+            state.operatives = ops
+        }
+        if tier(o) > 1 {
+            news("\(who)\(reason)，背叛了你", .bad)
+            betrayalDamage(o, joined: joined?.id)
+            return
+        }
+        if let r = joined {
             // 投靠对手，带走当地的生意
             news("\(who)\(reason)，投靠了\(r.name)", .bad)
             if let ci = idx(o.country) { state.countries[ci].penetration = max(0, state.countries[ci].penetration - 0.05) }

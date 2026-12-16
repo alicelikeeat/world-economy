@@ -55,8 +55,13 @@ struct GameEngine {
 
     /// 所有已买升级里某项效果的总和
     func effect(_ key: String) -> Double {
-        let ups = state.upgrades.reduce(0) { $0 + (cfg.upgrade($1)?.effects[key] ?? 0) }
-        return ups + identityEffect(key) + expansionEffect(key)
+        let ups = state.upgrades.reduce(0.0) { sum, id in
+            guard let u = cfg.upgrade(id), let v = u.effects[key] else { return sum }
+            return sum + v * upgradeScale(u, key)
+        }
+        let total = ups + identityEffect(key) + expansionEffect(key)
+        // 降成本、降查扣一类的效果叠到再高也留一点
+        return GameEngine.cappedKeys.contains(key) ? max(-0.85, total) : total
     }
 
     var smugglingAllowed: Bool { effect("noSmuggling") == 0 }
@@ -680,6 +685,7 @@ struct GameEngine {
         // 1.5：城市设施、代理人、股市、对手集团
         facilitiesDaily()
         operativesDaily()
+        faithDaily()
         marketDaily()
         rivalsDaily()
         meddleDaily()

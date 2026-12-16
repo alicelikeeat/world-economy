@@ -22,6 +22,7 @@ struct GameSheetHost: View {
             case .empire(let t): EmpireSheet(game: game, tab: t)
             case .offlineMaps: OfflineMapsView(engine: game.engine, game: game)
             case .meddle: MeddleSheet(game: game)
+            case .saves: SavesView(game: game)
             }
         }
         .presentationDetents(detents)
@@ -32,7 +33,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle: return [.large]
+        case .newRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle, .saves: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
@@ -511,10 +512,11 @@ struct UpgradesSheet: View {
         ScrollView {
             if let e = game.engine {
                 VStack(spacing: 14) {
-                    SheetTitle(title: "升级", subtitle: "影响力 \(Int(e.state.influence))。各国渗透率达到 10%、30%、60%，以及点地图上的机会气泡，都能拿到影响力。")
+                    SheetTitle(title: "升级", subtitle: "影响力 \(Int(e.state.influence))。各国渗透率达到 10%、30%、60%，以及点地图上的机会气泡，都能拿到影响力。买下来的升级还能一级级往上升，每条树另有没有上限的专精。")
                     ForEach(["logistics", "network", "stealth"], id: \.self) { tree in
                         VStack(alignment: .leading, spacing: 8) {
                             Text(UpgradeDef.treeName(tree)).font(.headline).glassText(treeColor(tree))
+                            masteryRow(e, tree)
                             GlassGroup(spacing: 8) {
                                 VStack(spacing: 8) {
                                     ForEach(e.cfg.upgrades.filter { $0.tree == tree }) { u in card(e, u) }
@@ -528,6 +530,31 @@ struct UpgradesSheet: View {
         }
     }
 
+    private func masteryRow(_ e: GameEngine, _ tree: String) -> some View {
+        let lv = e.masteryLevel(tree)
+        let reason = e.canMaster(tree)
+        return HStack(spacing: 10) {
+            Image(systemName: "star.leadinghalf.filled").font(.subheadline.weight(.bold)).glassText(treeColor(tree))
+            VStack(alignment: .leading, spacing: 1) {
+                Text("专精 \(lv) 级").font(.subheadline.weight(.semibold)).glassText()
+                Text(lv == 0 ? "这条树所有效果每级再强 3%，没有上限" : "这条树的效果现在强了 \(lv * 3)%")
+                    .font(.caption2).glassText(.white.opacity(0.7))
+                if let reason { Text(reason).font(.caption2).glassText(GameColor.amber) }
+            }
+            Spacer(minLength: 4)
+            Button { game.act { _ = $0.master(tree) } } label: {
+                Text("升 \(e.masteryCost(tree))").font(.subheadline.weight(.bold)).monospacedDigit()
+                    .glassText(reason == nil ? GameColor.amber : .white.opacity(0.5))
+                    .padding(.horizontal, 14).padding(.vertical, 7).contentShape(Capsule())
+            }
+            .buttonStyle(.plain)
+            .gameCapsule(tint: reason == nil ? GameColor.amber : nil, interactive: true)
+            .disabled(reason != nil)
+        }
+        .padding(12)
+        .gamePanel(18, tint: treeColor(tree).opacity(0.25))
+    }
+
     private func treeColor(_ t: String) -> Color { t == "logistics" ? GameColor.mint : t == "network" ? .cyan : GameColor.purple }
 
     private func card(_ e: GameEngine, _ u: UpgradeDef) -> some View {
@@ -536,13 +563,39 @@ struct UpgradesSheet: View {
             Image(systemName: u.symbol).font(.title3).glassText(st.owned ? GameColor.mint : treeColor(u.tree))
                 .frame(width: 42, height: 42).gameGlass(Circle(), tint: st.owned ? GameColor.mint : nil)
             VStack(alignment: .leading, spacing: 3) {
-                Text(u.name).font(.subheadline.weight(.semibold)).glassText()
+                HStack(spacing: 6) {
+                    Text(u.name).font(.subheadline.weight(.semibold)).glassText()
+                    if st.owned && e.maxLevel(u) > 1 {
+                        Text("\(e.level(u))/\(e.maxLevel(u)) 级").font(.caption2.weight(.bold)).monospacedDigit().glassText(GameColor.mint)
+                    }
+                }
                 Text(u.text).font(.caption).glassText(.white.opacity(0.75))
+                if st.owned && e.maxLevel(u) > 1 {
+                    HStack(spacing: 3) {
+                        ForEach(1...e.maxLevel(u), id: \.self) { i in
+                            Capsule().fill(i <= e.level(u) ? GameColor.mint : .white.opacity(0.15)).frame(width: 14, height: 4)
+                        }
+                    }
+                    Text(e.level(u) >= e.maxLevel(u) ? "满级：效果是一级的 \(Int((1 + 0.3 * Double(e.maxLevel(u) - 1)) * 100))%" : "每升一级效果再加三成")
+                        .font(.caption2).glassText(.white.opacity(0.6))
+                }
                 if let r = st.reason, !st.owned { Text(r).font(.caption2).glassText(GameColor.amber) }
             }
             Spacer(minLength: 4)
             if st.owned {
-                Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
+                if e.level(u) < e.maxLevel(u) {
+                    let ok = e.canLevelUp(u) == nil
+                    Button { game.act { _ = $0.levelUp(u.id) } } label: {
+                        Label("\(e.levelUpCost(u))", systemImage: "arrow.up").font(.subheadline.weight(.bold)).monospacedDigit()
+                            .glassText(ok ? GameColor.mint : .white.opacity(0.5))
+                            .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .gameCapsule(tint: ok ? GameColor.mint : nil, interactive: true)
+                    .disabled(!ok)
+                } else {
+                    Image(systemName: "checkmark.seal.fill").glassText(GameColor.mint)
+                }
             } else {
                 Button { game.act { _ = $0.buy(u.id) } } label: {
                     Text("\(u.cost)").font(.subheadline.weight(.bold)).monospacedDigit().glassText(st.available ? GameColor.amber : .white.opacity(0.5))

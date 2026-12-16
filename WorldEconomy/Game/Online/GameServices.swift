@@ -5,31 +5,46 @@ import Foundation
 // CloudService 是联网功能的接口，以后接上服务器（比如 Supabase 或 Cloudflare Workers）
 // 只需要换一个实现，游戏其他部分不用改。
 
+/// 正在玩的这一局的存取（1.8 起底下是多存档位，见 SaveSlots）
+@MainActor
 enum SaveStore {
-    private static var dir: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
-        let d = base.appendingPathComponent("DarkCurrent", isDirectory: true)
-        try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true)
-        return d
-    }
-    private static var url: URL { dir.appendingPathComponent("save.json") }
-
+    /// 自动存档：写进当前存档位，没有就新建一个
     static func save(_ s: GameState) {
-        let file = GameSave(version: GameState.currentVersion, savedAt: Date(), state: s)
-        if let data = try? JSONEncoder().encode(file) { try? data.write(to: url, options: .atomic) }
+        SaveSlots.migrateLegacyOnce()
+        if let id = SaveSlots.activeID, SaveSlots.meta(id) != nil {
+            SaveSlots.write(s, to: id)
+        } else if let m = SaveSlots.create(s, kind: .auto) {
+            SaveSlots.activeID = m.id
+        }
     }
 
-    static func load() -> GameState? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return GameSave.migrate(data)
+    /// 开新的一局：新建存档位并设成当前
+    static func startNew(_ s: GameState) {
+        SaveSlots.migrateLegacyOnce()
+        if let m = SaveSlots.create(s, kind: .auto) { SaveSlots.activeID = m.id }
     }
+
+    /// 读当前存档位。usedBackup > 0 表示当前存档坏了，回退到了较早的自动存档
+    static func loadActive() -> (state: GameState, usedBackup: Int)? {
+        SaveSlots.migrateLegacyOnce()
+        guard let id = SaveSlots.activeID else { return nil }
+        return SaveSlots.read(id)
+    }
+
+    static func load() -> GameState? { loadActive()?.state }
 
     static var hasSave: Bool {
         guard let s = load() else { return false }
         return !s.outcome.isOver
     }
 
-    static func clear() { try? FileManager.default.removeItem(at: url) }
+    /// 一局结束：存下最后的样子（留在存档列表里），不再是「当前」
+    static func finish(_ s: GameState) {
+        if let id = SaveSlots.activeID { SaveSlots.write(s, to: id) }
+        SaveSlots.activeID = nil
+    }
+
+    static func clear() { SaveSlots.activeID = nil }
 }
 
 struct WeeklyChallenge: Hashable {
@@ -107,6 +122,6 @@ final class OfflineCloud: CloudService {
         return Array(list.filter { $0.week == week }.prefix(20))
     }
 
-    func uploadSave(_ state: GameState) async -> Bool { SaveStore.save(state); return true }
-    func downloadSave() async -> GameState? { SaveStore.load() }
+    func uploadSave(_ state: GameState) async -> Bool { await MainActor.run { SaveStore.save(state) }; return true }
+    func downloadSave() async -> GameState? { await MainActor.run { SaveStore.load() } }
 }

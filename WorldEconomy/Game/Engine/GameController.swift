@@ -44,6 +44,7 @@ final class GameController: ObservableObject {
     private var energySub: AnyCancellable?
 
     init() {
+        if SaveSlots.thumbnailer == nil { SaveSlots.thumbnailer = SaveThumbnail.render }
         energy = EnergyMonitor.shared.effective
         energySub = EnergyMonitor.shared.objectWillChange.sink { [weak self] _ in
             // objectWillChange 在改值之前发，下一轮再读
@@ -121,13 +122,18 @@ final class GameController: ObservableObject {
         lastBranches = -1
         lastHunt = -1
         bumpStructure()
-        SaveStore.save(engine!.state)
+        SaveStore.startNew(engine!.state)
         start()
     }
 
     @discardableResult
     func continueGame() -> Bool {
-        guard let s = SaveStore.load(), !s.outcome.isOver else { return false }
+        guard let loaded = SaveStore.loadActive(), !loaded.state.outcome.isOver else { return false }
+        let s = loaded.state
+        if loaded.usedBackup > 0 {
+            showToast("存档读不出来，已回到第 \(s.dayInt) 天的自动存档")
+            SaveStore.save(s)
+        }
         var e = GameEngine(state: s, world: world, cfg: cfg)
         e.upgradeToV4()
         engine = e
@@ -154,6 +160,29 @@ final class GameController: ObservableObject {
     func save() {
         if let e = engine, !e.state.outcome.isOver { SaveStore.save(e.state) }
     }
+
+    /// 读一个存档位（先把正在玩的这一局存好）
+    @discardableResult
+    func load(slot id: String) -> Bool {
+        if engine != nil { quitToMenu() }
+        let before = SaveSlots.activeID
+        SaveSlots.activeID = id
+        if continueGame() { return true }
+        SaveSlots.activeID = before
+        return false
+    }
+
+    /// 把正在玩的这一局另存一份手动存档
+    @discardableResult
+    func saveCopy(name: String? = nil) -> SaveMeta? {
+        guard let e = engine else { return nil }
+        SaveStore.save(e.state)
+        let m = SaveSlots.create(e.state, name: name ?? "\(SaveSlots.defaultName(e.state)) · 第 \(e.state.dayInt) 天", kind: .manual)
+        if m != nil { showToast("已另存一份：第 \(e.state.dayInt) 天") }
+        return m
+    }
+
+    var activeSlotID: String? { engine == nil ? nil : SaveSlots.activeID }
 
     // MARK: 时间
 
@@ -231,7 +260,7 @@ final class GameController: ObservableObject {
     private func gameEnded() {
         ended = true
         guard let e = engine else { return }
-        SaveStore.clear()
+        SaveStore.finish(e.state)
         if e.state.cheated == true || e.state.isSpectator { return }
         let entry = ScoreEntry(week: e.state.weekly, player: "我", score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())

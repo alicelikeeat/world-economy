@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 5
+    static let currentVersion = 6
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -215,6 +215,13 @@ struct GameState: Codable {
     // 1.7
     /// AI 旁观时玩家手里的干预点
     var meddle: MeddleState? = nil
+
+    // 1.8
+    /// 升级的等级（买下来是 1 级）和每条升级树的专精等级
+    var upgradeLevels: [String: Int]? = nil
+    var mastery: [String: Int]? = nil
+    /// 平行世界的教团：好感、圣所、诉求
+    var faith: FaithWorld? = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）

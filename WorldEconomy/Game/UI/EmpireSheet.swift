@@ -4,11 +4,12 @@ import SwiftUI
 // 1.5 新玩法都在这里。四个分页用一条玻璃分段条切换。
 
 enum EmpireTab: String, CaseIterable, Identifiable {
-    case operatives, market, rivals, cities, underworld
+    case operatives, faith, market, rivals, cities, underworld
     var id: String { rawValue }
     var title: String {
         switch self {
         case .operatives: return "代理人"
+        case .faith: return "教团"
         case .market: return "股市"
         case .rivals: return "商战"
         case .cities: return "城市据点"
@@ -18,6 +19,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
     var symbol: String {
         switch self {
         case .operatives: return "person.2.badge.key.fill"
+        case .faith: return "water.waves"
         case .market: return "chart.line.uptrend.xyaxis"
         case .rivals: return "flag.2.crossed.fill"
         case .cities: return "building.2.fill"
@@ -27,6 +29,7 @@ enum EmpireTab: String, CaseIterable, Identifiable {
     var tint: Color {
         switch self {
         case .operatives: return GameColor.purple
+        case .faith: return GameColor.sky
         case .market: return GameColor.mint
         case .rivals: return GameColor.coral
         case .cities: return GameColor.amber
@@ -49,6 +52,7 @@ struct EmpireSheet: View {
                         tabBar
                         switch tab {
                         case .operatives: OperativesPane(game: game, e: e)
+                        case .faith: FaithPane(game: game, e: e)
                         case .market: MarketPane(game: game, e: e)
                         case .rivals: RivalsPane(game: game, e: e)
                         case .cities: CitiesPane(game: game, e: e)
@@ -181,15 +185,35 @@ private struct OperativesPane: View {
     @ObservedObject var game: GameController
     let e: GameEngine
     @State private var sending: Operative?
+    @State private var moving: Operative?
+    @State private var purging: Operative?
 
     var body: some View {
         VStack(spacing: 12) {
             team
             recruitsCard
         }
+        .confirmationDialog(moving.map { "把\($0.codename)换到哪里？" } ?? "", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
+            if let o = moving {
+                ForEach(e.reassignTargets(o), id: \.self) { c in
+                    Button(e.name(c)) { game.act { $0.reassign(o.id, to: c) } }
+                }
+                Button("取消", role: .cancel) {}
+            }
+        } message: {
+            Text("换岗花 \(Money.format(e.opDef.reassignCost ?? 2))，忠诚会掉一点，但对手的人就找不到他了。")
+        }
+        .confirmationDialog(purging.map { "清除\($0.codename)？" } ?? "", isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }), titleVisibility: .visible) {
+            if let o = purging {
+                Button("付 \(Money.format(e.purgeCost(o))) 封口费，让他离开", role: .destructive) { game.act { $0.purge(o.id) } }
+                Button("取消", role: .cancel) {}
+            }
+        } message: {
+            Text("给一笔封口费，让他永远离开这一行。分量越重的人动静越大，知道的秘密多的话，可能还会漏一点风声。")
+        }
         .confirmationDialog(sending.map { "派\($0.codename)去做什么？" } ?? "", isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } }), titleVisibility: .visible) {
             if let o = sending {
-                ForEach(e.opDef.missions) { m in
+                ForEach(e.missions(for: o)) { m in
                     let target = missionTarget(o, m.id)
                     let reason = e.canSend(o.id, m.id, target: target)
                     Button("\(m.name) · \(e.name(target)) · 成功率 \(Int(e.missionChance(o, m.id, target: target) * 100))%\(reason.map { "（\($0)）" } ?? "")") {
@@ -216,8 +240,8 @@ private struct OperativesPane: View {
 
     private var team: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "你的人", symbol: "person.2.fill", color: GameColor.purple, trailing: "\(e.activeOperatives.count)/\(e.opDef.maxCount)")
-            Text("代理人在当地替你跑腿：律师压警觉，黑客抹痕迹，海关内线少被查，金融高手帮你洗钱。待命时就有被动效果，派出去能开分部、洗钱、打探、截胡对手。魅力特工能策反当地官员，间谍能渗透对手、反侦察，帮你甩掉追兵。忠诚低了会被对手挖走，甚至向警方告密。")
+            PaneHeader(title: "你的人", symbol: "person.2.fill", color: GameColor.purple, trailing: "\(e.activeOperatives.count)/\(e.opMaxCount)")
+            Text("街面上有律师、黑客、海关内线、金融高手、魅力特工和间谍；你在一个国家站得越稳，越能找到市政官员、省长、科技大亨、CEO、部长，甚至总统。忠诚只看得到大概，想看清就派人监视。对手会来挖人，背叛前通常有征兆：汇报变少、账目不对、和陌生人吃饭。")
                 .font(.caption).glassText(.white.opacity(0.75))
             if e.operatives.isEmpty {
                 Text("还没有雇人。下面是这个月能找到的人选。").font(.caption).glassText(.white.opacity(0.6))
@@ -250,7 +274,11 @@ private struct OperativesPane: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
                         Text(o.codename).font(.subheadline.weight(.bold)).glassText()
-                        Text(s.name).font(.caption2.weight(.semibold)).glassText(GameColor.purple)
+                        Text(s.name).font(.caption2.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : GameColor.purple)
+                        if let f = e.faithDef(o.faith) {
+                            Image(systemName: f.symbol).font(.caption2).glassText(FaithPane.color(f.color))
+                        }
+                        if o.doubleAgent == true { Image(systemName: "theatermasks").font(.caption2).glassText(GameColor.sky) }
                     }
                     Text(st.0).font(.caption2).glassText(st.1)
                 }
@@ -260,22 +288,73 @@ private struct OperativesPane: View {
                     Text("日薪 \(Money.format(o.salary))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.65))
                 }
             }
+            let watched = e.isWatched(o)
+            let band = LoyaltyBand.of(o.loyalty)
             HStack(spacing: 8) {
                 Text("忠诚").font(.caption2).glassText(.white.opacity(0.7))
-                GlassMeter(value: o.loyalty / 100, color: loyal, height: 6)
-                Text("\(Int(o.loyalty))").font(.caption2.weight(.bold)).monospacedDigit().glassText(loyal).frame(width: 24, alignment: .trailing)
+                GlassMeter(value: (watched ? o.loyalty : (o.loyalty / 10).rounded() * 10) / 100, color: loyal, height: 6)
+                Text(watched ? "\(Int(o.loyalty))" : band.name).font(.caption2.weight(.bold)).monospacedDigit().glassText(loyal)
+                    .frame(width: 34, alignment: .trailing)
             }
-            if o.status == .idle {
+            if watched || (o.secrets ?? 0) > 0 || (o.ambition ?? 0) > 0.5 {
+                HStack(spacing: 10) {
+                    if watched { Label("监视到第 \(o.watchedUntil ?? 0) 天", systemImage: "eye.fill").glassText(GameColor.sky) }
+                    if (o.secrets ?? 0) > 0 { Label("共同秘密 \(o.secrets ?? 0)", systemImage: "lock.fill").glassText(GameColor.purple) }
+                    if (o.ambition ?? 0) > 0.5 { Label("野心大", systemImage: "flame.fill").glassText(GameColor.amber) }
+                }
+                .font(.caption2).lineLimit(1)
+            }
+            let signs = e.signs(o)
+            if !signs.isEmpty {
+                VStack(alignment: .leading, spacing: 2) {
+                    ForEach(signs, id: \.self) { t in
+                        Label(t, systemImage: "exclamationmark.triangle.fill").font(.caption2).glassText(o.turningDay != nil ? GameColor.coral : GameColor.amber)
+                    }
+                }
+            }
+            if o.status == .idle || o.status == .mission {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 6) {
+                        if o.status == .idle { MiniGlassButton(title: "派任务", tint: GameColor.amber) { sending = o } }
+                        MiniGlassButton(title: "加薪 \(Money.format(e.raiseCost(o)))", enabled: e.state.cash >= e.raiseCost(o), tint: GameColor.mint) {
+                            game.act { _ = $0.raise(o.id) }
+                        }
+                        MiniGlassButton(title: "分红 \(Money.format(e.bonusCost(o)))", enabled: e.canBonus(o) == nil, tint: GameColor.mint) {
+                            if let r = e.canBonus(o) { game.showToast(r) } else { game.act { $0.bonus(o.id) } }
+                        }
+                        if !watched {
+                            MiniGlassButton(title: "监视 \(Money.format(e.watchCost(o)))", enabled: e.state.cash >= e.watchCost(o), tint: GameColor.sky) {
+                                game.act { $0.watch(o.id) }
+                            }
+                        }
+                        if s.canMove {
+                            MiniGlassButton(title: "换岗", enabled: e.canReassign(o) == nil) {
+                                if let r = e.canReassign(o) { game.showToast(r) } else { moving = o }
+                            }
+                        }
+                        MiniGlassButton(title: "清除", tint: GameColor.coral) { purging = o }
+                        MiniGlassButton(title: "解雇") { game.act { $0.dismiss(o.id) } }
+                    }
+                }
+            } else if o.status == .arrested {
                 HStack(spacing: 6) {
-                    MiniGlassButton(title: "派任务", tint: GameColor.amber) { sending = o }
-                    MiniGlassButton(title: "加薪 \(Money.format(e.raiseCost(o)))", enabled: e.state.cash >= e.raiseCost(o), tint: GameColor.mint) {
-                        game.act { _ = $0.raise(o.id) }
+                    if o.rescueTried != true {
+                        MiniGlassButton(title: "营救 \(Money.format(e.rescueCost(o)))", enabled: e.state.cash >= e.rescueCost(o), tint: GameColor.mint) {
+                            game.act { $0.rescue(o.id) }
+                        }
                     }
                     Spacer()
-                    MiniGlassButton(title: "解雇") { game.act { $0.dismiss(o.id) } }
+                    MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
                 }
-            } else if o.status == .arrested || o.status == .defected {
-                MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
+            } else {
+                HStack(spacing: 6) {
+                    let r = e.canWinBack(o)
+                    MiniGlassButton(title: "策反回来 \(Money.format(e.winBackCost(o))) · \(Int(e.winBackChance(o) * 100))%", enabled: r == nil, tint: GameColor.sky) {
+                        if let r { game.showToast(r) } else { game.act { $0.winBack(o.id) } }
+                    }
+                    Spacer()
+                    MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
+                }
             }
         }
         .padding(10)
@@ -293,7 +372,11 @@ private struct OperativesPane: View {
                     Image(systemName: s.symbol).font(.system(size: 13, weight: .bold)).glassText(GameColor.amber)
                         .frame(width: 30, height: 30).gameGlass(Circle(), tint: GameColor.amber)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(o.codename) · \(s.name)").font(.footnote.weight(.semibold)).glassText()
+                        HStack(spacing: 5) {
+                            Text("\(o.codename) · \(s.name)").font(.footnote.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : .white)
+                            if let f = e.faithDef(o.faith) { Image(systemName: f.symbol).font(.caption2).glassText(FaithPane.color(f.color)) }
+                            if (o.ambition ?? 0) > 0.5 { Image(systemName: "flame.fill").font(.caption2).glassText(GameColor.amber) }
+                        }
                         Text("\(e.name(o.country)) · 身手 \(Int(o.skill * 100)) · 日薪 \(Money.format(o.salary))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
                     }
                     Spacer(minLength: 4)
@@ -305,6 +388,101 @@ private struct OperativesPane: View {
             if e.recruits.isEmpty { Text("这个月没找到合适的人。").font(.caption).glassText(.white.opacity(0.6)) }
         }
         .empireCard(tint: GameColor.amber)
+    }
+}
+
+// MARK: 教团
+
+struct FaithPane: View {
+    @ObservedObject var game: GameController
+    let e: GameEngine
+    @State private var shrineFor: FaithDef?
+
+    static func color(_ c: String) -> Color {
+        switch c {
+        case "mint": return GameColor.mint
+        case "amber": return GameColor.amber
+        case "purple": return GameColor.purple
+        case "coral": return GameColor.coral
+        default: return GameColor.sky
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 12) {
+            VStack(alignment: .leading, spacing: 8) {
+                PaneHeader(title: "这个世界的信仰", symbol: "sparkles", color: GameColor.sky)
+                Text("这些教团只存在于《暗流》的世界里。代理人可能信其中一个：同一个教团的人彼此信任，教团对你有好感，信众就更忠心。资助和建圣所能让教团更喜欢你，但两个合不来的教团会互相吃醋；冷落了教团的请求，它可能分裂，信众被对手拉走。")
+                    .font(.caption).glassText(.white.opacity(0.75))
+                if let d = e.faithWorld.demand {
+                    Label("\(e.demandText(d))，还有 \(max(0, d.endsDay - e.state.dayInt)) 天", systemImage: "bell.badge.fill")
+                        .font(.caption.weight(.semibold)).glassText(GameColor.amber)
+                        .padding(10).frame(maxWidth: .infinity, alignment: .leading).gamePanel(14, tint: GameColor.amber.opacity(0.3))
+                }
+            }
+            .empireCard(tint: GameColor.sky)
+            ForEach(e.faiths) { f in card(f) }
+        }
+        .confirmationDialog(shrineFor.map { "给\($0.name)在哪里建圣所？" } ?? "", isPresented: Binding(get: { shrineFor != nil }, set: { if !$0 { shrineFor = nil } }), titleVisibility: .visible) {
+            if let f = shrineFor {
+                ForEach(shrineCountries(f), id: \.self) { c in
+                    Button("\(e.name(c))\(memberCount(f, c) > 0 ? " · 有 \(memberCount(f, c)) 个信众" : "")") { game.act { $0.buildShrine(f.id, in: c) } }
+                }
+                Button("取消", role: .cancel) {}
+            }
+        } message: {
+            Text("圣所花 \(Money.format(e.shrineCost))。同一个国家里这个教团的信众每天更忠心一点。")
+        }
+    }
+
+    private func memberCount(_ f: FaithDef, _ c: String) -> Int { e.members(f.id).filter { $0.country == c }.count }
+
+    private func shrineCountries(_ f: FaithDef) -> [String] {
+        let pool = Set(e.activeOperatives.map(\.country) + e.origins + e.state.safehouses.map(\.country))
+        return pool.filter { e.canBuildShrine(f.id, in: $0) == nil }
+            .sorted { memberCount(f, $0) > memberCount(f, $1) }.prefix(8).map { $0 }
+    }
+
+    private func card(_ f: FaithDef) -> some View {
+        let c = FaithPane.color(f.color)
+        let fav = e.favor(f.id)
+        let mem = e.members(f.id)
+        let shrines = e.faithWorld.shrines[f.id] ?? []
+        return VStack(alignment: .leading, spacing: 8) {
+            HStack(spacing: 10) {
+                Image(systemName: f.symbol).font(.system(size: 15, weight: .bold)).glassText(c)
+                    .frame(width: 36, height: 36).gameGlass(Circle(), tint: c)
+                VStack(alignment: .leading, spacing: 1) {
+                    HStack(spacing: 6) {
+                        Text(f.name).font(.subheadline.weight(.bold)).glassText()
+                        if e.inSchism(f.id) { Text("分裂中").font(.caption2.weight(.bold)).glassText(GameColor.coral) }
+                    }
+                    Text("信众 \(mem.count) 人 · 圣所 \(shrines.count) 处").font(.caption2).glassText(.white.opacity(0.7))
+                }
+                Spacer()
+            }
+            Text("「\(f.creed)」").font(.footnote.italic()).glassText(.white.opacity(0.9))
+            Text(f.festival).font(.caption2).glassText(.white.opacity(0.7))
+            Text(f.holyPlace).font(.caption2).glassText(.white.opacity(0.7))
+            Label(f.perk, systemImage: "person.fill.checkmark").font(.caption2).glassText(c)
+            if let op = e.faithDef(f.opposes) { Label("和\(op.name)合不来", systemImage: "arrow.left.arrow.right").font(.caption2).glassText(GameColor.coral.opacity(0.9)) }
+            HStack(spacing: 8) {
+                Text("好感").font(.caption2).glassText(.white.opacity(0.7))
+                GlassMeter(value: fav / 100, color: fav >= 60 ? GameColor.mint : fav >= 30 ? GameColor.amber : GameColor.coral, height: 6)
+                Text("\(Int(fav))").font(.caption2.weight(.bold)).monospacedDigit().glassText().frame(width: 24, alignment: .trailing)
+            }
+            HStack(spacing: 6) {
+                let r = e.canDonate(f.id)
+                MiniGlassButton(title: "资助 \(Money.format(e.donationCost))", enabled: r == nil, tint: c) {
+                    if let r { game.showToast(r) } else { game.act { $0.donate(f.id) } }
+                }
+                MiniGlassButton(title: "建圣所 \(Money.format(e.shrineCost))", enabled: !shrineCountries(f).isEmpty, tint: c) {
+                    if shrineCountries(f).isEmpty { game.showToast("没有能建的地方") } else { shrineFor = f }
+                }
+                Spacer()
+            }
+        }
+        .empireCard(tint: c.opacity(0.6))
     }
 }
 

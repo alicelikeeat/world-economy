@@ -41,6 +41,18 @@ struct SpecialtyDef: Codable, Hashable, Identifiable {
     let name: String
     let symbol: String
     let text: String          // 待命时的被动效果说明
+    // 1.8：层级。1 是街面上的人，2 市里的官员，3 省长、科技大亨、CEO，4 部长，5 总统
+    var tier: Int? = nil
+    var title: String? = nil          // 身份，比如「市政官员」
+    var minPenetration: Double? = nil // 你在当地渗透到多少才找得到这种人
+    var minReputation: Double? = nil
+    var hireMult: Double? = nil
+    var salaryMult: Double? = nil
+    var ambition: Double? = nil       // 野心的基础值
+    var movable: Bool? = nil          // 能不能换岗到别的国家
+
+    var level: Int { tier ?? 1 }
+    var canMove: Bool { movable ?? (level == 1) }
 }
 
 struct MissionDef: Codable, Hashable, Identifiable {
@@ -52,6 +64,8 @@ struct MissionDef: Codable, Hashable, Identifiable {
     let cost: Double
     let specialty: String     // 最擅长这件事的专长
     let baseChance: Double
+    // 1.8：只有某种人能办的事
+    var only: [String]? = nil
 }
 
 struct OperativesDef: Codable, Hashable {
@@ -69,6 +83,13 @@ struct OperativesDef: Codable, Hashable {
     let codenames: [String]
     let specialties: [SpecialtyDef]
     let missions: [MissionDef]
+    // 1.8
+    var highTierRecruits: Int? = nil
+    var bonusDays: Int? = nil       // 分红：一次 = 多少天的工资
+    var bonusCooldown: Int? = nil
+    var watchDays: Int? = nil
+    var watchCost: Double? = nil
+    var reassignCost: Double? = nil
 
     func specialty(_ id: String) -> SpecialtyDef { specialties.first { $0.id == id } ?? specialties[0] }
     func mission(_ id: String) -> MissionDef { missions.first { $0.id == id } ?? missions[0] }
@@ -139,6 +160,7 @@ struct FacilityDef: Codable, Hashable, Identifiable {
 struct BusinessConfig: Codable, Hashable {
     let chase: ChaseDef
     let operatives: OperativesDef
+    var faiths: [FaithDef]? = nil
     let market: MarketDef
     let rivals: RivalsDef
     let facilities: [FacilityDef]
