@@ -89,7 +89,7 @@ extension GameEngine {
     /// 可以安顿安全屋的城市（按人口排），带上已经有几间
     func safehouseCities(_ country: String) -> [(name: String, point: GeoPoint, count: Int, capital: Bool)] {
         var out: [(name: String, point: GeoPoint, count: Int, capital: Bool)] = []
-        for c in PlacesData.shared.topCities(country, limit: 6) {
+        for c in landingCities(country) {
             out.append((c.name, c.point, houses(inCity: c.name, country: country).count, c.capital))
         }
         if out.isEmpty, let d = def(country) {
@@ -141,6 +141,11 @@ extension GameEngine {
         cfg.safehouse.baseCost * (1 + cfg.safehouse.costGrowth * Double(max(0, state.safehouses.count - 1)))
     }
 
+    /// 1.10：在哪座城市买，价格跟着房价走
+    func safehouseCost(city: String?, country: String) -> Double {
+        (safehouseCost * rentMult(city ?? defaultSafehouseCity(country), country)).rounded()
+    }
+
     /// 能不能在某国（某座城市）开安全屋；不能就返回原因
     func canBuildSafehouse(_ country: String, city: String? = nil) -> String? {
         let ch = cfg.business.chase
@@ -153,7 +158,7 @@ extension GameEngine {
             return "渗透率到 \(Int(cfg.safehouse.minPenetration * 100))% 才能在这里安顿"
         }
         if (cstate(country)?.alert ?? 0) >= 80 { return "这里正在全面封锁，太危险" }
-        if state.cash < safehouseCost { return "资金不够" }
+        if state.cash < safehouseCost(city: c, country: country) { return "资金不够" }
         return nil
     }
 
@@ -244,7 +249,7 @@ extension GameEngine {
     mutating func buildSafehouse(_ country: String, city: String? = nil) -> Bool {
         guard canBuildSafehouse(country, city: city) == nil,
               let c = city ?? defaultSafehouseCity(country) else { return false }
-        state.cash -= safehouseCost
+        state.cash -= safehouseCost(city: c, country: country)
         state.safehouses.append(makeHouse(country, city: c))
         news("灯塔在\(name(country))\(c)安顿了一处新的安全屋", .good)
         return true

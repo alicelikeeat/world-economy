@@ -1,5 +1,5 @@
 {
- "version": 8,
+ "version": 9,
  "goods": [
   {
    "id": "electronics",
@@ -2543,7 +2543,8 @@
    "entryPresence": 0.05,
    "entryCost": 6,
    "spectatorBoost": 1.2,
-   "winNetWorthShare": 0.8, "winCountryShare": 1.3,
+   "winNetWorthShare": 0.8,
+   "winCountryShare": 1.3,
    "acquireFloor": 40
   },
   "facilities": [
@@ -2577,7 +2578,7 @@
     "cost": 7,
     "upkeep": 0.03,
     "needsPort": true,
-    "text": "自己人管的泊位。进出这个国家的海运运费少 20%，查扣率低 8%。",
+    "text": "自己人管的泊位。进出这个国家的海运运费少 20%，查扣率低 8%。 只能开在有港口的城市。",
     "effects": {
      "seaTrip": -0.2,
      "seaSeizure": -0.08
@@ -2593,6 +2594,17 @@
     "effects": {
      "landTrip": -0.2,
      "landSeizure": -0.08
+    }
+   },
+   {
+    "id": "estate",
+    "name": "楼盘",
+    "symbol": "building.fill",
+    "cost": 14,
+    "upkeep": 0.02,
+    "text": "在城里盖楼卖房收租。每天有稳定收入，城市越大越富收得越多；楼盘本身也算进身价。只能盖在大城市以上。",
+    "effects": {
+     "passive": 0.07
     }
    }
   ],
@@ -3599,5 +3611,252 @@
   "rubberLeader": 0.75,
   "rubberLast": 1.45,
   "surge": 0.25
+ },
+ "cities": {
+  "tags": [
+   {
+    "id": "freePort",
+    "name": "自由贸易港",
+    "symbol": "arrow.left.arrow.right.circle.fill",
+    "text": "过境货不收关税，船多货杂，海关看不过来。在这里有据点，送到这个国家的货收入多一些，海运被查扣的少一些。",
+    "effects": {
+     "revenue": 0.06,
+     "seaSeizure": -0.05
+    },
+    "shifts": {
+     "rent": 0.1,
+     "wealth": 0.05
+    },
+    "demand": [
+     "electronics",
+     "luxury"
+    ],
+    "cities": [
+     "新加坡",
+     "香港",
+     "迪拜",
+     "巴拿马城",
+     "吉布地",
+     "巴生",
+     "澳门"
+    ]
+   },
+   {
+    "id": "finance",
+    "name": "金融中心",
+    "symbol": "chart.line.uptrend.xyaxis",
+    "text": "钱从这里进出最不显眼。在这里有据点，这个国家的警觉涨得慢一些。房价也最贵。",
+    "effects": {
+     "alert": -0.06,
+     "revenue": 0.02
+    },
+    "shifts": {
+     "wealth": 0.15,
+     "rent": 0.35,
+     "police": 0.05
+    },
+    "demand": [
+     "luxury",
+     "art",
+     "wine"
+    ],
+    "cities": [
+     "纽约",
+     "伦敦",
+     "东京",
+     "香港",
+     "新加坡",
+     "苏黎世",
+     "上海",
+     "卢森堡",
+     "日内瓦",
+     "多伦多",
+     "巴黎"
+    ]
+   },
+   {
+    "id": "smugglerDen",
+    "name": "走私老巷",
+    "symbol": "eye.slash.fill",
+    "text": "几代人都靠走私吃饭，警察睁一只眼闭一只眼。在这里有据点，走私货被查扣的少一些，但地头蛇不好惹。",
+    "effects": {
+     "seaSeizure": -0.06,
+     "landSeizure": -0.06
+    },
+    "shifts": {
+     "police": -0.18,
+     "corruption": 0.18,
+     "underworld": 0.3
+    },
+    "demand": [
+     "contraband",
+     "gold"
+    ],
+    "cities": [
+     "马赛",
+     "那不勒斯",
+     "蒂华纳",
+     "麦德林",
+     "卡利",
+     "拉各斯",
+     "蒙巴萨",
+     "卡拉奇",
+     "敖德萨",
+     "丹吉尔",
+     "仰光",
+     "太子港",
+     "瓜亚基尔",
+     "白沙瓦"
+    ]
+   },
+   {
+    "id": "borderGate",
+    "name": "边境口岸",
+    "symbol": "road.lanes",
+    "text": "每天上万辆卡车过关。在这里有据点，陆运过境被扣的少一些。",
+    "effects": {
+     "landSeizure": -0.08
+    },
+    "shifts": {
+     "underworld": 0.1
+    },
+    "demand": [
+     "electronics",
+     "fashion"
+    ],
+    "cities": [
+     "蒂华纳",
+     "深圳",
+     "圣迭戈",
+     "白沙瓦"
+    ]
+   },
+   {
+    "id": "megaPort",
+    "name": "世界大港",
+    "symbol": "ferry.fill",
+    "text": "集装箱堆成山，每个箱子都查不过来。在这里有据点，海运更稳、货也卖得上价。",
+    "effects": {
+     "seaSeizure": -0.04,
+     "revenue": 0.04
+    },
+    "shifts": {
+     "underworld": 0.08
+    },
+    "demand": [
+     "batteries",
+     "solar"
+    ],
+    "cities": [
+     "上海",
+     "鹿特丹",
+     "安特卫普",
+     "汉堡",
+     "洛杉矶",
+     "釜山",
+     "宁波",
+     "深圳",
+     "广州",
+     "青岛",
+     "天津",
+     "热那亚",
+     "比雷埃夫斯",
+     "休斯敦"
+    ]
+   },
+   {
+    "id": "airHub",
+    "name": "航空枢纽",
+    "symbol": "airplane.circle.fill",
+    "text": "转机的人和货多到数不清。在这里有据点，送到这个国家的货收入多一些。",
+    "effects": {
+     "revenue": 0.03
+    },
+    "shifts": {},
+    "demand": [
+     "luxury",
+     "medicine"
+    ],
+    "cities": [
+     "迪拜",
+     "多哈",
+     "亚特兰大",
+     "伊斯坦布尔",
+     "阿姆斯特丹",
+     "芝加哥",
+     "伦敦",
+     "巴黎",
+     "东京",
+     "新加坡",
+     "香港",
+     "阿布扎比"
+    ]
+   },
+   {
+    "id": "techHub",
+    "name": "科技重镇",
+    "symbol": "cpu.fill",
+    "text": "芯片和电池永远不够用。在这里有据点，送到这个国家的货收入多一些，芯片在这里特别好卖。",
+    "effects": {
+     "revenue": 0.04
+    },
+    "shifts": {
+     "wealth": 0.08,
+     "police": 0.04
+    },
+    "demand": [
+     "chips",
+     "batteries",
+     "rareEarth"
+    ],
+    "cities": [
+     "旧金山",
+     "圣何塞",
+     "深圳",
+     "班加罗尔",
+     "西雅图",
+     "首尔",
+     "波士顿",
+     "特拉维夫",
+     "杭州"
+    ]
+   },
+   {
+    "id": "luxuryCapital",
+    "name": "奢华之都",
+    "symbol": "sparkles",
+    "text": "名表、名酒和艺术品的大市场。在这里有据点，送到这个国家的货收入多一些。房价很贵。",
+    "effects": {
+     "revenue": 0.04
+    },
+    "shifts": {
+     "rent": 0.3,
+     "wealth": 0.1
+    },
+    "demand": [
+     "luxury",
+     "wine",
+     "art"
+    ],
+    "cities": [
+     "巴黎",
+     "米兰",
+     "迪拜",
+     "纽约",
+     "东京",
+     "伦敦",
+     "迈阿密",
+     "拉斯维加斯",
+     "澳门"
+    ]
+   }
+  ],
+  "portRadiusKm": 40,
+  "airportRadiusKm": 50,
+  "topCities": 6,
+  "demandBonus": 0.08,
+  "rentCostPower": 0.5,
+  "estateMinSize": 3,
+  "estateAssetShare": 0.6
  }
 }

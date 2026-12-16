@@ -89,7 +89,7 @@ struct AutoPilot {
 
         // 城市设施：有钱时在分部开货仓或码头
         if growth, e.state.cash > 60, rng.next() % 6 == 0, let c = pick(origins), let city = e.safehouseCities(c).first?.name {
-            let kind = pick(["warehouse", "front", "dock", "depot"]) ?? "warehouse"
+            let kind = pick(["warehouse", "front", "dock", "depot", "estate"]) ?? "warehouse"
             if e.canBuildFacility(kind, country: c, city: city) == nil { e.buildFacility(kind, country: c, city: city) }
         }
         // 代理人：雇人、派活

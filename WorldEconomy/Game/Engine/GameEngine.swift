@@ -107,7 +107,7 @@ struct GameEngine {
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -290,6 +290,8 @@ struct GameEngine {
         }
         // 对手抢市场、城里的货仓
         revenue *= competitionFactor(dest) * (1 + facilityEffect(dest, "revenue"))
+        // 1.10：你落脚的城市正好想要这种货
+        revenue *= cityDemandBonus(dest, good.id)
         let escortCost = (esc?.costShare ?? 0) * gross
         revenue -= escortCost
         let loss = lossChance(mode: mode, origin: origin, dest: dest, transit: via, chokepoints: chokepoints, escort: esc?.id)

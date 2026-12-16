@@ -23,8 +23,9 @@ extension GameEngine {
         for f in facilities where f.country == country {
             if let v = cfg.business.facility(f.kind)?.effects[key] { sum += v; one = v }
         }
-        guard one != 0 else { return 0 }
-        return one > 0 ? min(sum, one * 2) : max(sum, one * 2)
+        let tag = cityTagEffect(country, key)
+        guard one != 0 else { return tag }
+        return (one > 0 ? min(sum, one * 2) : max(sum, one * 2)) + tag
     }
 
     func facilityCost(_ kind: String) -> Double {
@@ -33,25 +34,38 @@ extension GameEngine {
         return (base * (1 + 0.2 * n)).rounded()
     }
 
+    /// 1.10：价格跟着城市房价走
+    func facilityCost(_ kind: String, city: String, country: String) -> Double {
+        (facilityCost(kind) * rentMult(city, country)).rounded()
+    }
+
     func canBuildFacility(_ kind: String, country: String, city: String) -> String? {
         guard let f = cfg.business.facility(kind) else { return "没有这种设施" }
-        if f.needsPort == true && def(country)?.port == nil { return "这个国家没有港口" }
+        if f.needsPort == true {
+            if def(country)?.port == nil { return "这个国家没有港口" }
+            if let p = self.city(city, in: country), !p.port { return "\(city)不靠港口" }
+        }
+        if kind == "estate", let p = self.city(city, in: country), p.size < (citiesDef?.estateMinSize ?? 3) {
+            return "\(city)太小，盖不了楼盘"
+        }
         if facilities.contains(where: { $0.kind == kind && $0.country == country && $0.city == city }) { return "\(city)已经有\(f.name)了" }
         let p = cstate(country)?.penetration ?? 0
         if country != state.hq && p < cfg.safehouse.minPenetration {
             return "渗透率到 \(Int(cfg.safehouse.minPenetration * 100))% 才能在这里落脚"
         }
         if (cstate(country)?.alert ?? 0) >= 80 { return "这里正在全面封锁" }
-        if state.cash < facilityCost(kind) { return "资金不够" }
+        if state.cash < facilityCost(kind, city: city, country: country) { return "资金不够" }
         return nil
     }
 
     @discardableResult
     mutating func buildFacility(_ kind: String, country: String, city: String) -> Bool {
         guard canBuildFacility(kind, country: country, city: city) == nil, let f = cfg.business.facility(kind) else { return false }
-        state.cash -= facilityCost(kind)
+        state.cash -= facilityCost(kind, city: city, country: country)
         let base = safehouseCities(country).first { $0.name == city }?.point ?? def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
-        let ang = state.rng.double() * 6.28, km = 4 + state.rng.double() * 6
+        // 1.10：同城的建筑分开摆，每样都有自己的标记
+        let sameCity = facilities.filter { $0.country == country && $0.city == city }.count + houses(inCity: city, country: country).count
+        let ang = Double(sameCity) * 1.257 + state.rng.double() * 0.5, km = 3 + Double(sameCity % 3) * 2.2 + state.rng.double() * 1.5
         let p = GeoPoint(lat: base.lat + km / 111 * sin(ang), lon: base.lon + km / (111 * max(0.2, cos(base.lat * .pi / 180))) * cos(ang))
         state.facilities = facilities + [Facility(id: state.nextID, kind: kind, country: country, city: city, point: p, builtDay: state.dayInt)]
         state.nextID += 1
@@ -68,13 +82,17 @@ extension GameEngine {
         for f in facilities {
             guard let d = cfg.business.facility(f.kind) else { continue }
             state.cash -= d.upkeep
-            state.cash += d.effects["passive"] ?? 0
+            let mult = f.kind == "estate" ? estateIncomeMult(f.city, f.country) : 1
+            state.cash += (d.effects["passive"] ?? 0) * mult
         }
         // 全面封锁的国家，设施可能被查抄
         var lost: [Facility] = []
         for f in facilities {
             guard let c = cstate(f.country), c.alert >= 85 else { continue }
-            if state.rng.chance(0.004 * difficulty.enforcementScale) { lost.append(f) }
+            // 1.10：警力强的城市更容易被抄，腐败的城市能打点过去
+            let p = self.city(f.city, in: f.country)
+            let cityRisk = p.map { max(0.4, 0.6 + $0.police * 0.8 - $0.corruption * 0.4) } ?? 1
+            if state.rng.chance(0.004 * difficulty.enforcementScale * cityRisk) { lost.append(f) }
         }
         for f in lost {
             removeFacility(f.id)
