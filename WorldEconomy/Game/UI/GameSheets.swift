@@ -48,7 +48,7 @@ extension View {
 }
 
 /// 面板里的玻璃卡片
-private extension View {
+extension View {
     func sheetCard(tint: Color? = nil) -> some View {
         self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(20, tint: tint)
     }
