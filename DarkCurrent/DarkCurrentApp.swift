@@ -40,6 +40,7 @@ struct DarkCurrentRoot: View {
 enum DarkShot: String {
     case home, settings, offlinemaps, gameplay, agent, gameroutes, gameupgrades, gamechase, gamechaseoffline
     case gameempire, gamecities, gamespectate, gameunderworld, gamemedals, gamemeddle, gamespectatemarket
+    case gameops, gamefaith, gamesaves, gamegoods
 }
 
 struct DarkShotHost: View {
@@ -51,6 +52,7 @@ struct DarkShotHost: View {
         Self.seeded = true
         if screen == .home { Self.seedSave() }
         if screen == .offlinemaps { Self.seedPacks() }
+        if screen == .gamesaves { Self.seedSlots() }
     }
 
     var body: some View {
@@ -72,6 +74,10 @@ struct DarkShotHost: View {
         case .gamemeddle: DarkCurrentTab(autoDemo: true, demoSheet: .meddle, demoMode: "spectate")
         case .gamespectatemarket: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.market), demoMode: "spectate")
         case .gameunderworld: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.underworld))
+        case .gameops: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.operatives))
+        case .gamefaith: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.faith))
+        case .gamesaves: DarkCurrentTab(autoDemo: true, demoSheet: .saves)
+        case .gamegoods: DarkCurrentTab(autoDemo: true, demoSheet: .newRoute(origin: "CHN", dest: "BRA"))
         case .gamemedals:
             ZStack {
                 StarfieldBackground().ignoresSafeArea()
@@ -92,6 +98,21 @@ struct DarkShotHost: View {
         let g = GameController()
         g.demo(days: 180)
         if let s = g.engine?.state { SaveStore.save(s) }
+    }
+
+    /// 存档截图：先放两份别的存档
+    static func seedSlots() {
+        let g = GameController()
+        g.demo(days: 90)
+        g.stop()
+        guard let s = g.engine?.state else { return }
+        SaveSlots.create(s, name: "第一局 · 中国 · 普通", kind: .manual)
+        var s2 = s
+        s2.hq = "BRA"
+        s2.day = 263
+        s2.spectator = true
+        SaveSlots.create(s2, name: "巴西 · AI 旁观", kind: .imported)
+        SaveSlots.activeID = nil
     }
 
     /// 离线地图截图：示例的下载列表

@@ -489,6 +489,8 @@ final class GameController: ObservableObject {
         e.state.ex.powers["NGA"] = TimedDeal(name: e.powerName("NGA"), endsDay: d + 60)
         e.state.ex.bribes["IND"] = d + 30
         if let i = e.state.routes.firstIndex(where: { $0.dest == "NGA" }) { e.state.routes[i].escort = e.escortOptions(.sea).first?.id }
+        // 1.8：几位大人物、忠诚度的征兆、教团、升级等级、更多商品
+        demoLoyalty(&e)
         if mode == "chase" {
             e.state.chase = nil
             e.startChase(reason: .raid)
@@ -503,6 +505,55 @@ final class GameController: ObservableObject {
 }
 
 extension GameController {
+    /// 截图用：代理人分层、忠诚度征兆、教团和升级等级
+    func demoLoyalty(_ e: inout GameEngine) {
+        let d = e.state.dayInt
+        let rivalID = e.rivals.first { $0.relation == .rival }?.id
+        let people: [(String, String, String, Double, String?, Double)] = [
+            ("金雕", "president", "NGA", 66, "orbit", 0.8),
+            ("鲸鲨", "minister", "IND", 74, "ledger", 0.55),
+            ("苍鹭", "ceo", "BRA", 41, "tide", 0.7),
+            ("雨燕", "techMogul", "NLD", 58, nil, 0.5),
+            ("赤狐", "cityOfficial", "IND", 33, "hush", 0.3),
+        ]
+        var ops = e.state.operatives ?? []
+        for (n, sp, c, loy, f, amb) in people {
+            let sd = e.opDef.specialty(sp)
+            var o = Operative(id: e.state.nextID, codename: n, specialty: sp, country: c, skill: 0.62, loyalty: loy,
+                              salary: (e.opDef.salaryBase + e.opDef.salarySkill * 0.62) * (sd.salaryMult ?? 1), hiredDay: max(0, d - 80))
+            e.state.nextID += 1
+            o.faith = f
+            o.ambition = amb
+            o.secrets = n == "鲸鲨" ? 3 : n == "金雕" ? 2 : 0
+            if n == "苍鹭" { o.courtedBy = rivalID; o.courtedDay = d - 6; o.watchedUntil = d + 30 }
+            if n == "赤狐" { o.status = .arrested; o.releaseDay = d + 24 }
+            ops.append(o)
+        }
+        if let i = ops.indices.first, ops.count > 6 {
+            ops[i].status = .defected
+            ops[i].defectedTo = rivalID
+            ops[i].defectedDay = d - 10
+        }
+        for i in ops.indices where ops[i].faith == nil && ops[i].ambition == nil {
+            ops[i].ambition = 0.3
+            ops[i].faith = ["tide", "ledger", nil][i % 3]
+        }
+        e.state.operatives = ops
+        var w = FaithWorld()
+        w.favor = ["tide": 68, "ledger": 55, "hush": 31, "orbit": 74]
+        w.shrines = ["tide": ["BRA"], "orbit": ["NGA", "IND"]]
+        w.demand = FaithDemand(faith: "tide", kind: "route", country: "PER", startDay: d - 5, endsDay: d + 25)
+        w.lastDonation = ["orbit": d - 3]
+        e.state.faith = w
+        for u in ["bigShips", "portHub", "falseManifest", "shellCo", "localAgents", "wineCellar", "headhunters"] { e.state.upgrades.insert(u) }
+        e.state.unlockedGoods.insert("wine")
+        e.state.unlockedGoods.insert("coffee")
+        e.state.unlockedGoods.insert("fashion")
+        e.state.upgradeLevels = ["bigShips": 3, "portHub": 2, "falseManifest": 5, "localAgents": 2, "headhunters": 1]
+        e.state.mastery = ["logistics": 2, "stealth": 1]
+        e.state.influence = max(e.state.influence, 14)
+    }
+
     /// 截图用：AI 旁观模式跑到中盘
     func demoSpectate(sheet: GameSheet? = nil) {
         newGame(hq: "DEU", difficultyID: "normal", weekly: nil, store: nil, spectator: true)
