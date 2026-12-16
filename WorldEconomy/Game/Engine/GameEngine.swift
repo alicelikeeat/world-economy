@@ -664,7 +664,7 @@ struct GameEngine {
         for i in 0..<n {
             var c = state.countries[i]
             let customs = world.countries[i].customs
-            let front = max(0.5, 1 + facilityEffect(world.countries[i].id, "alert"))
+            let front = max(0.5, (1 + facilityEffect(world.countries[i].id, "alert")) * baseCover(world.countries[i].id))
             c.alert += (balance.smuggleAlert ?? 0.4) * c.penetration * c.smuggleShare * customs * alertMult * pressure * front
             c.alert += (balance.legalAlert ?? 0) * c.penetration * customs * alertMult * pressure
             c.alert = min(100, max(0, c.alert - decay))

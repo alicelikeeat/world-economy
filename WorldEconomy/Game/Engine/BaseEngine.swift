@@ -121,6 +121,12 @@ extension GameEngine {
         bases.reduce(0.0) { s, b in s + (b.boss == nil ? 0 : b.contacts.filter { $0.kind == kind && $0.country == country }.reduce(0) { $0 + 0.5 + 0.5 * $1.strength }) }
     }
 
+    /// 有头目坐镇的基地帮当地压住动静：每级让这个国家的警觉涨得慢 4%（最多慢 30%）
+    func baseCover(_ country: String) -> Double {
+        let lv = bases.reduce(0) { $0 + ($1.boss != nil && $1.country == country ? $1.level : 0) }
+        return lv == 0 ? 1 : max(0.7, 1 - 0.04 * Double(lv))
+    }
+
     /// 海关内线让这个国家的查扣少一些（最多少 30%）
     func baseSeizureFactor(_ country: String) -> Double { max(0.7, 1 - 0.12 * baseContacts(in: country, "customs")) }
     /// 批发商让这里的库存卖得快
