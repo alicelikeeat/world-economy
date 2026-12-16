@@ -2543,7 +2543,7 @@
    "entryPresence": 0.05,
    "entryCost": 6,
    "spectatorBoost": 1.35,
-   "winNetWorthShare": 0.35,
+   "winNetWorthShare": 0.55,
    "acquireFloor": 40
   },
   "facilities": [
