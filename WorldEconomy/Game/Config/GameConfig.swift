@@ -275,6 +275,8 @@ struct GameConfig: Codable {
     var cities: CitiesDef? = nil
     /// 1.11：货物流动、库存、海关排队
     var flow: FlowDef? = nil
+    /// 1.12：基地和头目
+    var bases: BasesDef? = nil
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

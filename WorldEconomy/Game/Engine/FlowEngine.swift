@@ -284,7 +284,7 @@ extension GameEngine {
             }
             let g = glut(lot.country, lot.good)
             let room = max(0, 1 - g / max(0.01, f.glutFree))
-            let sell = min(lot.value, lot.value * f.stockSellRate * (0.25 + room))
+            let sell = min(lot.value, lot.value * f.stockSellRate * (0.25 + room) * baseSellBoost(lot.country))
             if sell > 0 {
                 lot.value -= sell
                 income += sell

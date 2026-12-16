@@ -116,7 +116,7 @@ struct AutoManage: Codable, Hashable {
         Area(id: "events", name: "事件抉择", symbol: "exclamationmark.bubble.fill", detail: "政府要求、突发事件，挑一个能选的"),
         Area(id: "chase", name: "街头追击", symbol: "figure.run", detail: "替灯塔挑风险最低的逃跑路线"),
         Area(id: "routes", name: "开航线和护航", symbol: "point.topleft.down.to.point.bottomright.curvepath", detail: "每天最多开一条，危险的航线配护航"),
-        Area(id: "growth", name: "升级和据点", symbol: "sparkles", detail: "买升级、建安全屋和设施、收影响力、打点监管"),
+        Area(id: "growth", name: "升级和据点", symbol: "sparkles", detail: "买升级、建安全屋、设施和基地，管头目，收影响力，打点监管"),
         Area(id: "agent", name: "灯塔脱身", symbol: "figure.walk.motion", detail: "包围圈快收紧时转移或假死"),
         Area(id: "operatives", name: "代理人", symbol: "person.3.fill", detail: "招人、派任务、给不满的人加薪"),
         Area(id: "market", name: "股市和商战", symbol: "chart.line.uptrend.xyaxis", detail: "洗钱、买指数、还击和结盟"),

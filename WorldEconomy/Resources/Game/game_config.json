@@ -1,5 +1,5 @@
 {
- "version": 10,
+ "version": 11,
  "goods": [
   {
    "id": "electronics",
@@ -3904,5 +3904,175 @@
   "queueInspectCutMax": 0.25,
   "volumeDecay": 0.04,
   "batchLog": 120
+ },
+ "bases": {
+  "cap": 3,
+  "capPerCountries": 8,
+  "capMax": 6,
+  "upgradeCost": [
+   45,
+   80,
+   140,
+   230,
+   360
+  ],
+  "contacts": [
+   3,
+   4,
+   5,
+   6,
+   8
+  ],
+  "treasuryCap": [
+   60,
+   120,
+   220,
+   380,
+   600
+  ],
+  "incomePerLevel": 0.32,
+  "stances": [
+   {
+    "id": "steady",
+    "name": "稳健",
+    "symbol": "scalemass.fill",
+    "text": "不急不慢，收入正常，热度涨得慢",
+    "actEvery": 8,
+    "heatPerAct": 4,
+    "heatDecay": 0.6,
+    "income": 1.0
+   },
+   {
+    "id": "expand",
+    "name": "扩张",
+    "symbol": "arrow.up.right.circle.fill",
+    "text": "到处铺生意，地盘涨得快，热度也高",
+    "actEvery": 5,
+    "heatPerAct": 8,
+    "heatDecay": 0.35,
+    "income": 0.9
+   },
+   {
+    "id": "stealth",
+    "name": "潜伏",
+    "symbol": "eye.slash.fill",
+    "text": "少露面，收入少一点，热度降得快",
+    "actEvery": 11,
+    "heatPerAct": 1.5,
+    "heatDecay": 1.1,
+    "income": 0.75
+   }
+  ],
+  "cuts": [
+   {
+    "id": "low",
+    "name": "少拿",
+    "share": 0.2,
+    "loyalty": 0.12
+   },
+   {
+    "id": "normal",
+    "name": "照常",
+    "share": 0.35,
+    "loyalty": 0.0
+   },
+   {
+    "id": "high",
+    "name": "多拿",
+    "share": 0.5,
+    "loyalty": -0.18
+   }
+  ],
+  "contactKinds": [
+   {
+    "id": "official",
+    "name": "地方官员",
+    "symbol": "building.columns.fill",
+    "text": "当地警觉每天降一点"
+   },
+   {
+    "id": "police",
+    "name": "警队内线",
+    "symbol": "shield.lefthalf.filled",
+    "text": "头目被抓的风险低一些"
+   },
+   {
+    "id": "customs",
+    "name": "海关内线",
+    "symbol": "shippingbox.and.arrow.backward.fill",
+    "text": "这个国家的查扣少一些"
+   },
+   {
+    "id": "banker",
+    "name": "银行家",
+    "symbol": "banknote.fill",
+    "text": "基地收入多一些"
+   },
+   {
+    "id": "fixer",
+    "name": "中间人",
+    "symbol": "person.line.dotted.person.fill",
+    "text": "扩张铺得更开"
+   },
+   {
+    "id": "journalist",
+    "name": "记者",
+    "symbol": "newspaper.fill",
+    "text": "热度降得快一些"
+   },
+   {
+    "id": "trader",
+    "name": "批发商",
+    "symbol": "cart.fill",
+    "text": "这里的库存卖得快一些"
+   },
+   {
+    "id": "insider",
+    "name": "对手内线",
+    "symbol": "person.fill.questionmark",
+    "text": "抢地盘时更有把握"
+   }
+  ],
+  "expandCost": 14,
+  "expandPen": 0.035,
+  "contactCost": 9,
+  "candidateCost": 18,
+  "candidateCount": 3,
+  "arrestHeat": 60,
+  "arrestRate": 0.0008,
+  "defectLoyalty": 25,
+  "turfChance": 0.3,
+  "bonusCost": 8,
+  "bonusLoyalty": 12,
+  "bonusCooldown": 10,
+  "rivalMax": 3,
+  "rivalEvery": 28,
+  "rivalGrowth": 0.0012,
+  "bossNames": [
+   "老秤",
+   "铁扇",
+   "白鹭",
+   "沙漏",
+   "长明",
+   "乌篷",
+   "青砖",
+   "风铃",
+   "半夏",
+   "石榴",
+   "老灯",
+   "夜航",
+   "锚点",
+   "渡鸦",
+   "松针",
+   "灰雀",
+   "北斗",
+   "赤壁",
+   "霜降",
+   "苍耳",
+   "蜂鸟",
+   "石狮",
+   "绿萝",
+   "竹影"
+  ]
  }
 }

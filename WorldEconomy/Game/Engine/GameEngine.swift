@@ -107,7 +107,7 @@ struct GameEngine {
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets + stockValue() * 0.5 }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets + stockValue() * 0.5 + basesValue }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -698,6 +698,7 @@ struct GameEngine {
         // 1.5：城市设施、代理人、股市、对手集团
         facilitiesDaily()
         flowDaily()
+        basesDaily()
         operativesDaily()
         faithDaily()
         marketDaily()

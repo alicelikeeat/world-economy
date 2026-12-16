@@ -51,6 +51,8 @@ struct AutoPilot {
         if growth { for b in e.state.bubbles { _ = e.collectBubble(b.id) } }
         // 1.11：库存放久了或快过期就处理掉，违禁品销毁
         if routesOn, lastDay % 3 == 0 { e.autoHandleStock() }
+        // 1.12：基地和头目
+        if growth, lastDay % 2 == 0 { e.autoManageBases() }
         // 1.9：条件够了就建国，之后隔一阵管一下
         if nationOn {
             if e.myNation == nil { if e.state.dayInt % 15 == 0 { e.autoFoundNation() } }

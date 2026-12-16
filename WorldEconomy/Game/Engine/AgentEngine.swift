@@ -239,6 +239,7 @@ extension GameEngine {
         }
         if isAlly(id) { f *= 0.85 }
         f *= operativeSeizureFactor(id)
+        f *= baseSeizureFactor(id)
         f *= 1 - cfg.hero.seizureCutAt100 * state.agent.reputation / 100
         return max(0.2, f)
     }

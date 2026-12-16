@@ -70,6 +70,8 @@ for diff in difficulties {
         days.append(e.state.dayInt)
         let fl = e.flow
         print(String(format: "  flow %@ #%02d: batches=%d stock=%d/%.0f unsold=%.0f fees=%.0f recovered=%.0f expired=%.0f revenue=%.0f jammed=%d", diff, r, fl.batches.count, fl.stock.count, e.stockValue(), fl.unsoldValue, fl.feesPaid, fl.recovered, fl.expiredValue, e.state.totalRevenue, e.customsPoints.filter { $0.jammed }.count))
+        let bw = e.baseWorld
+        print(String(format: "  bases %@ #%02d: bases=%d bossed=%d levels=%d earned=%.0f paid=%.0f treasury=%.0f contacts=%d arrested=%d defected=%d turf=%d/%d rivalBases=%d", diff, r, bw.bases.count, bw.bases.filter { $0.boss != nil }.count, bw.bases.reduce(0) { $0 + $1.level }, bw.bases.reduce(0) { $0 + $1.earned }, bw.bases.reduce(0) { $0 + $1.paid }, bw.bases.reduce(0) { $0 + $1.treasury }, bw.bases.reduce(0) { $0 + $1.contacts.count }, bw.arrested, bw.defected, bw.turfWon, bw.turfLost, bw.rivalBases.count))
         print(String(format: "%@ #%02d hq=%@ end=%@ day=%d cash=%.0f nw=%.0f branches=%d/%d enf=%.0f hunt=%d fakeDeaths=%d firstBranch=%d hunt2=%d gov=%d maxAlert=%.0f routes=%d land=%d oversightTop=%d houses=%d fac=%d ops=%d port=%.0f rivals=%d/%d/%d/%d winner=%@ rivalTop=%.0f/%d ach=%@ wanted=%d/%d war=%d deals=%d bribes=%d lost=%d taxSaved=%.0f alien=%d",
                      diff, r, e.state.hq, o, e.state.dayInt, e.state.cash, e.netWorth, e.countriesAtTarget, e.difficulty.targetCountries,
                      e.state.enforcement, e.agent.huntLevel, e.agent.fakeDeaths, firstBranch, level2, e.state.governmentEvents ?? 0, maxAlert, e.state.routes.count, e.state.routes.filter { $0.mode == .land }.count, e.oversightHotspots.first?.total ?? 0,
