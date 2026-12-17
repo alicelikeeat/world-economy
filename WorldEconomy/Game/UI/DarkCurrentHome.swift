@@ -5,6 +5,32 @@ import SwiftUI
 // 上面一颗慢慢转的地球，下面是一叠 Liquid Glass 卡片：继续这一局、开新局、每周挑战、AI 观战，
 // 底部一条玻璃停靠栏放勋章墙、排行榜、离线地图和怎么玩，右上角是设置。
 
+/// 测试用：像玩家一样从主界面新开一局或继续，记下进程内存
+enum RealFlowTest {
+    static var mode: String? = nil
+    private static var done = false
+
+    @MainActor
+    static func run(game: GameController, store: DataStore) {
+        guard let m = mode, !done else { return }
+        done = true
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
+            print("DCTEST real \(m) start")
+            if m == "new" {
+                game.newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: store, endless: false, spectator: false, startOptions: [])
+            } else {
+                print("DCTEST real continue \(game.continueGame())")
+            }
+            var n = 0
+            Timer.scheduledTimer(withTimeInterval: 10, repeats: true) { _ in
+                n += 1
+                print("DCTEST real tick \(n) mem \(Int(GameController.footprintMB())) MB marks \(SatelliteMapCoordinator.markCount) day \(game.engine?.state.dayInt ?? -1)")
+                if n == 6 { game.save(); print("DCTEST real saved") }
+            }
+        }
+    }
+}
+
 struct DarkCurrentHome: View {
     @ObservedObject var game: GameController
     @EnvironmentObject var store: DataStore
@@ -73,6 +99,7 @@ struct DarkCurrentHome: View {
         .onAppear {
             save = Self.currentSave()
             crashed = CrashGuard.shared.lastOpenCrashed
+            RealFlowTest.run(game: game, store: store)
             withAnimation(.spring(response: 0.7, dampingFraction: 0.85).delay(0.1)) { appear = true }
         }
         .sheet(item: $sheet) { s in sheetView(s) }

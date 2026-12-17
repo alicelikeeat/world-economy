@@ -46,6 +46,8 @@ enum DarkShot: String {
     case gamenation, gamenationmap, gameaistrength, gameroutepanel, gamerouteedit, gameautomanage
     case gamecity, gamecitysheet, gameflow, gameflowbatch, gameflowmarket, gameflowmap, gamebases, gamebasesheet, gamebasehire, gamebasemap
     case gamestress, gameload, gamecontinue
+    /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
+    case realnew, realcontinue
 }
 
 struct DarkShotHost: View {
@@ -56,6 +58,8 @@ struct DarkShotHost: View {
         guard !Self.seeded else { return }
         Self.seeded = true
         if screen == .home { Self.seedSave() }
+        if screen == .realnew { RealFlowTest.mode = "new" }
+        if screen == .realcontinue { RealFlowTest.mode = "continue" }
         if screen == .offlinemaps { Self.seedPacks() }
         if screen == .gamesaves { Self.seedSlots() }
     }
@@ -63,6 +67,10 @@ struct DarkShotHost: View {
     var body: some View {
         switch screen {
         case .home:
+            DarkCurrentTab(standalone: true)
+        case .realnew:
+            DarkCurrentTab(standalone: true)
+        case .realcontinue:
             DarkCurrentTab(standalone: true)
         case .settings:
             DarkCurrentSettings()
