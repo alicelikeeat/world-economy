@@ -254,7 +254,7 @@ private struct OperativesPane: View {
             if e.operatives.isEmpty {
                 Text(LS("还没有雇人。下面是这个月能找到的人选。")).font(.caption).glassText(.white.opacity(0.6))
             }
-            ForEach(e.operatives) { o in row(o) }
+            ForEach(e.operatives) { o in AnyView(row(o)) }
         }
         .empireCard(tint: GameColor.purple)
     }
@@ -429,7 +429,7 @@ struct FaithPane: View {
                 }
             }
             .empireCard(tint: GameColor.sky)
-            ForEach(e.faiths) { f in card(f) }
+            ForEach(e.faiths) { f in AnyView(card(f)) }
         }
         .confirmationDialog(shrineFor.map { LS("给{0}在哪里建圣所？", $0.name) } ?? "", isPresented: Binding(get: { shrineFor != nil }, set: { if !$0 { shrineFor = nil } }), titleVisibility: .visible) {
             if let f = shrineFor {
@@ -505,7 +505,7 @@ private struct MarketPane: View {
         VStack(spacing: 12) {
             summary
             launderCard
-            ForEach(e.market.stocks.filter { !$0.delisted }) { s in stockRow(s) }
+            ForEach(e.market.stocks.filter { !$0.delisted }) { s in AnyView(stockRow(s)) }
         }
     }
 

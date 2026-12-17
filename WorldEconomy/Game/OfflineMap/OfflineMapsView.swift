@@ -221,7 +221,7 @@ struct OfflineMapsView: View {
                 Text(LD(packs.ready || packs.demo != nil ? LS("还没有。挑一座城市下载，断网追击时就能看到真实街道。") : LS("正在读取…")))
                     .font(.caption).glassText(.white.opacity(0.7))
             }
-            ForEach(packs.list) { p in packRow(p) }
+            ForEach(packs.list) { p in AnyView(packRow(p)) }
         }
         .sheetCard()
     }
