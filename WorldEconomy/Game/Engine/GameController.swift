@@ -584,7 +584,7 @@ final class GameController: ObservableObject {
             selectedRoute = e.state.routes.first { $0.dest == "BRA" }?.id ?? e.state.routes.first?.id
             if mode == "routeedit", let id = selectedRoute { requestedSheet = .editRoute(id) }
         }
-        if mode == "auto" {
+        if mode == "auto" || mode == "stress" {
             selectedCountry = nil
             e.state.autoManage = AutoManage(on: true, scope: AutoManage.defaultScope, days: 64, since: e.state.dayInt - 64)
             engine = e
@@ -605,8 +605,34 @@ final class GameController: ObservableObject {
             demoBases(mode: m)
             speed = 0
         }
+        if mode == "stress" { startStress() }
         bumpStructure()
         start()
+    }
+
+    /// 测试用：AI 代管、最高速度连续跑，自动处理事件卡和追击，隔一会儿换个选中的国家和面板
+    func startStress() {
+        speed = GameController.speeds.last ?? 8
+        var tick = 0
+        Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            guard let self, var e = self.engine else { return }
+            tick += 1
+            if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 1 : nil) }
+            if let c = e.state.chase, c.result == nil {
+                let pick = e.safestChaseChoice()
+                e.resolveChase(exitID: pick.exitID, detour: pick.detour)
+            }
+            if e.state.chase != nil { e.endChase() }
+            if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+            self.engine = e
+            self.speed = GameController.speeds.last ?? 8
+            if tick % 6 == 0 {
+                let cs = e.bases.map(\.country) + e.state.safehouses.map(\.country)
+                self.selectedCountry = cs.isEmpty ? nil : cs[tick / 6 % cs.count]
+                let sheets: [GameSheet?] = [.empire(.bases), nil, .empire(.cities), nil, e.bases.first.map { GameSheet.base($0.id) }, nil, .flow(.stock), nil]
+                self.requestedSheet = sheets[tick / 6 % sheets.count]
+            }
+        }
     }
 
     /// 1.10 截图用：一座城里摆满各样建筑，左上角显示城市标签

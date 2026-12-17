@@ -72,6 +72,12 @@ struct GamePlayView: View {
         .onChange(of: sheet) { _, s in game.modalPause = s != nil || showMenu }
         // 打开游戏菜单时也暂停时间
         .onChange(of: showMenu) { _, m in game.modalPause = m || sheet != nil }
+        // 地图上点基地、面板里点基地行时，打开对应的面板
+        .onChange(of: game.requestedSheet) { _, r in
+            guard let r else { return }
+            game.requestedSheet = nil
+            sheet = r
+        }
         .confirmationDialog(LS("游戏菜单"), isPresented: $showMenu, titleVisibility: .visible) {
             Button(LS("保存并回到主菜单")) { game.quitToMenu() }
             Button(LS("另存一份")) { _ = game.saveCopy() }
