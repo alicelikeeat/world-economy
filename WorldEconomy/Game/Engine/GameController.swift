@@ -505,6 +505,13 @@ final class GameController: ObservableObject {
     func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
         if mode == "spectate" { demoSpectate(sheet: sheet); return }
         if mode == "load" { demoLoad(); return }
+        if mode == "continue" {
+            // 测试用：读手机上已有的存档（比如旧版本存的），然后高速连续跑
+            let ok = continueGame()
+            print("DCTEST continueGame \(ok) day \(engine?.state.dayInt ?? -1)")
+            if ok { startStress() }
+            return
+        }
         newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: nil)
         stop()
         guard var e = engine else { return }
