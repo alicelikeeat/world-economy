@@ -504,6 +504,7 @@ final class GameController: ObservableObject {
 
     func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
         if mode == "spectate" { demoSpectate(sheet: sheet); return }
+        if mode == "load" { demoLoad(); return }
         newGame(hq: "CHN", difficultyID: "normal", weekly: nil, store: nil)
         stop()
         guard var e = engine else { return }
@@ -608,6 +609,35 @@ final class GameController: ObservableObject {
         if mode == "stress" { startStress() }
         bumpStructure()
         start()
+    }
+
+    /// 测试用：先离线跑一局到第 450 天（AI 代管、建基地），存档，再像玩家那样「继续这一局」读回来，然后高速连续跑
+    func demoLoad() {
+        demo(days: 300)
+        stop()
+        guard var e = engine else { return }
+        var n = 0
+        while e.state.day < 450 && n < 3000 {
+            e.state.cash = max(e.state.cash, 400)
+            if n % 2 == 0 { e.autoManageBases() }
+            e.advance(1)
+            if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 1 : nil) }
+            if let c = e.state.chase, c.result == nil {
+                let pick = e.safestChaseChoice()
+                e.resolveChase(exitID: pick.exitID, detour: pick.detour)
+            }
+            if e.state.chase != nil { e.endChase() }
+            if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+            n += 1
+        }
+        e.state.autoManage = AutoManage(on: true, scope: AutoManage.defaultScope, days: 0, since: e.state.dayInt)
+        print("DCTEST saving day \(e.state.dayInt) bases \(e.bases.count) rivalBases \(e.rivalBases.count)")
+        SaveStore.startNew(e.state)
+        engine = nil
+        pilot = nil
+        let ok = continueGame()
+        print("DCTEST continueGame \(ok)")
+        startStress()
     }
 
     /// 测试用：AI 代管、最高速度连续跑，自动处理事件卡和追击，隔一会儿换个选中的国家和面板
