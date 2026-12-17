@@ -634,6 +634,42 @@ extension GameEngine {
         for rb in removed { news(LS("警方端掉了{0}在{1}的基地", rival(rb.rival)?.name ?? LS("对手"), rb.city), .info) }
     }
 
+    // MARK: 读档检查（1.13）
+
+    /// 读档时把基地数据理一遍：安全屋已经没了的基地、重复的编号、已经出局的对手的基地都去掉，
+    /// 坐标和数字不是数的拉回正常值，日志只留最近 30 条
+    mutating func repairLoadedState() {
+        guard var w = state.baseWorld else { return }
+        func ok(_ x: Double, _ fallback: Double = 0) -> Double { x.isFinite ? x : fallback }
+        func fix(_ p: GeoPoint, _ country: String) -> GeoPoint {
+            if p.lat.isFinite, p.lon.isFinite, abs(p.lat) <= 90, abs(p.lon) <= 180 { return p }
+            return def(country)?.labelPoint ?? GeoPoint(lat: 0, lon: 0)
+        }
+        let houses = Set(state.safehouses.map(\.id))
+        var ids = Set<Int>(), hs = Set<Int>()
+        w.bases = w.bases.filter { houses.contains($0.houseID) && ids.insert($0.id).inserted && hs.insert($0.houseID).inserted }
+        for i in w.bases.indices {
+            w.bases[i].point = fix(w.bases[i].point, w.bases[i].country)
+            w.bases[i].treasury = max(0, ok(w.bases[i].treasury))
+            w.bases[i].heat = min(100, max(0, ok(w.bases[i].heat)))
+            w.bases[i].level = min(5, max(1, w.bases[i].level))
+            if w.bases[i].log.count > 30 { w.bases[i].log.removeFirst(w.bases[i].log.count - 30) }
+            for (k, v) in w.bases[i].expanded where !v.isFinite { w.bases[i].expanded[k] = 0 }
+            if var b = w.bases[i].boss {
+                b.loyalty = min(100, max(0, ok(b.loyalty, 50)))
+                w.bases[i].boss = b
+            }
+        }
+        let alive = Set((state.rivals ?? []).map(\.id))
+        var rids = Set<Int>()
+        w.rivalBases = w.rivalBases.filter { alive.contains($0.rival) && rids.insert($0.id).inserted }
+        for i in w.rivalBases.indices {
+            w.rivalBases[i].point = fix(w.rivalBases[i].point, w.rivalBases[i].country)
+            w.rivalBases[i].level = min(4, max(1, w.rivalBases[i].level))
+        }
+        state.baseWorld = w
+    }
+
     // MARK: 小工具
 
     mutating func withBase(_ id: Int, _ f: (inout Base) -> Void) {

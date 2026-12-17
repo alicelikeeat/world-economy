@@ -154,8 +154,10 @@ final class GameController: ObservableObject {
             showToast(LS("存档读不出来，已回到第 {0} 天的自动存档", s.dayInt))
             SaveStore.save(s)
         }
+        CrashGuard.shared.willOpenSave()
         var e = GameEngine(state: s, world: world, cfg: cfg)
         e.upgradeToV4()
+        e.repairLoadedState()
         engine = e
         pilot = (e.state.isSpectator || e.isAutoManaged) ? AutoPilot(seed: UInt64(e.state.dayInt + 7)) : nil
         selectedRoute = nil

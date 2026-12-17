@@ -980,5 +980,11 @@ private final class SatelliteLinkProxy: NSObject {
 }
 
 extension GeoPoint {
-    var coordinate: CLLocationCoordinate2D { CLLocationCoordinate2D(latitude: lat, longitude: lon) }
+    /// 1.13：坏坐标（不是数、超出范围）一律拉回到合法范围，免得地图收到坏点直接退出
+    var coordinate: CLLocationCoordinate2D {
+        let la = lat.isFinite ? min(89.9, max(-89.9, lat)) : 0
+        var lo = lon.isFinite ? lon : 0
+        if lo > 180 || lo < -180 { lo = (lo + 180).truncatingRemainder(dividingBy: 360); if lo < 0 { lo += 360 }; lo -= 180 }
+        return CLLocationCoordinate2D(latitude: la, longitude: lo)
+    }
 }

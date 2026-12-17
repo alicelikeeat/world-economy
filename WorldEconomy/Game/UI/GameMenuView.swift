@@ -60,7 +60,7 @@ struct GameMenuView: View {
     @State private var showBoard = false
     @State private var showHow = false
     @State private var showMedals = false
-    @State private var hasSave = SaveStore.hasSave
+    @State private var hasSave = false
     @Namespace private var ns
     private let weekly = WeeklyChallenge.current()
 

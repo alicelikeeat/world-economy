@@ -10,7 +10,10 @@ struct DarkCurrentHome: View {
     @EnvironmentObject var store: DataStore
     @ObservedObject private var medals = AchievementStore.shared
     @ObservedObject private var net = NetworkStatus.shared
-    @State private var save: GameState? = DarkCurrentHome.currentSave()
+    /// 进主界面时读一次（以前写在属性初值里，界面每次重建都会把整个存档解一遍）
+    @State private var save: GameState? = nil
+    @State private var crashed = CrashGuard.shared.lastOpenCrashed
+    @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @State private var sheet: HomeSheet?
     @State private var appear = false
     @Namespace private var ns
@@ -54,6 +57,7 @@ struct DarkCurrentHome: View {
                     topBar
                     Spacer(minLength: 0)
                     wordmark
+                    if crashed && save != nil { safeOpenCard }
                     heroCard
                     tiles
                     dock
@@ -68,6 +72,7 @@ struct DarkCurrentHome: View {
         .preferredColorScheme(.dark)
         .onAppear {
             save = Self.currentSave()
+            crashed = CrashGuard.shared.lastOpenCrashed
             withAnimation(.spring(response: 0.7, dampingFraction: 0.85).delay(0.1)) { appear = true }
         }
         .sheet(item: $sheet) { s in sheetView(s) }
@@ -115,6 +120,41 @@ struct DarkCurrentHome: View {
             Text(LS("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭")).font(.footnote).glassText(.white.opacity(0.8)).padding(.top, 6)
         }
         .padding(.bottom, 4)
+    }
+
+    // MARK: 上次打开时闪退了（1.13）
+
+    private var safeOpenCard: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            HStack(spacing: 10) {
+                Image(systemName: "exclamationmark.triangle.fill").font(.headline).glassText(GameColor.amber)
+                Text(LS("上次打开这一局时 app 退出了")).font(.subheadline.weight(.bold)).glassText()
+            }
+            Text(LS("可以先用安全方式打开：地图换成离线地球，画面调到省电。设置里能导出闪退报告。"))
+                .font(.caption).glassText(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+            HStack(spacing: 8) {
+                Button {
+                    mapMode = "globe"
+                    EnergyMonitor.shared.chosen = .saver
+                    crashed = false
+                    _ = game.continueGame()
+                } label: {
+                    Text(LS("安全打开")).font(.caption.weight(.bold)).glassText(GameColor.amber)
+                        .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).gameCapsule(tint: GameColor.amber, interactive: true)
+                Button {
+                    crashed = false
+                    _ = game.continueGame()
+                } label: {
+                    Text(LS("照常打开")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.85))
+                        .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
+                }
+                .buttonStyle(.plain).gameCapsule(tint: nil, interactive: true)
+            }
+        }
+        .padding(14)
+        .gamePanel(22, tint: GameColor.amber, interactive: false)
     }
 
     // MARK: 继续这一局
@@ -274,6 +314,7 @@ struct DarkCurrentSettings: View {
     @ObservedObject private var cache = MapSnapshotCache.shared
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @State private var auto = MapSnapshotCache.shared.autoCache
+    @State private var reports: [URL] = CrashGuard.reports()
 
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
@@ -330,6 +371,28 @@ struct DarkCurrentSettings: View {
                                 .padding(.vertical, 6).contentShape(Rectangle())
                             }
                             .buttonStyle(.plain)
+                        }
+                        group(LS("闪退报告"), "ladybug.fill", GameColor.coral) {
+                            if reports.isEmpty {
+                                Text(LS("还没有闪退报告。app 闪退以后，下次打开时 iPhone 会把报告交到这里，有时要等一会儿。"))
+                                    .font(.caption).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
+                            } else {
+                                Text(LS("收到 {0} 份闪退报告，导出后发给开发者就能看到是哪里出的问题。", reports.count))
+                                    .font(.caption).glassText(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+                                HStack(spacing: 8) {
+                                    ShareLink(items: reports) {
+                                        Text(LS("导出闪退报告")).font(.caption.weight(.bold)).glassText(GameColor.coral)
+                                            .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
+                                    }
+                                    .buttonStyle(.plain).gameCapsule(tint: GameColor.coral, interactive: true)
+                                    choice(LS("清除"), false, GameColor.coral) {
+                                        CrashGuard.clearReports()
+                                        reports = CrashGuard.reports()
+                                    }
+                                }
+                            }
+                            Text(LS("也可以在 iPhone 的「设置 → 隐私与安全性 → 分析与改进 → 分析数据」里找 DarkCurrent 开头的记录。"))
+                                .font(.caption2).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
                         }
                         group(LS("关于"), "info.circle.fill", .white) {
                             Text(LS("暗流 {0}", version)).font(.subheadline.weight(.semibold)).glassText()
