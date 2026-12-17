@@ -567,7 +567,7 @@ struct NewRouteSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             label(mode == .land ? LS("预计（陆运沿边境走，每过一国多一道关卡）") : LS("预计（海运距离按估算，开通后按真实航道计算）"))
             if mode == .land {
-                Label(LD(transit.isEmpty ? LS("两国直接接壤，不用过境") : LS("途经 {0}，过境 {1} 次", transit.map(e.name).joined(separator: " → "), transit.count)),
+                Label(LD(transit.isEmpty ? LS("两国直接接壤，不用过境") : LS("途经 {0}，过境 {1} 次", transit.map { LD(e.name($0)) }.joined(separator: " → "), transit.count)),
                       systemImage: "road.lanes").font(.caption).glassText(GameColor.sky)
             }
             Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 6) {

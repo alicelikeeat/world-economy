@@ -435,7 +435,7 @@ struct GamePlayView: View {
                     .overlay(alignment: .topTrailing) {
                         if dot { GlassDot(color: GameColor.amber, size: 7).offset(x: 6, y: -3) }
                     }
-                Text(LD(title)).font(.caption2.weight(.medium))
+                Text(LD(title)).font(.caption2.weight(.medium)).lineLimit(1).minimumScaleFactor(0.6)
             }
             .glassText()
             .frame(maxWidth: .infinity, minHeight: 42)
@@ -575,7 +575,7 @@ struct CountryPanel: View {
     /// 这个国家的主要城市、港口和机场数量
     private var placesLine: some View {
         let pd = PlacesData.shared
-        let cities = pd.topCities(country.id).map(\.name).joined(separator: LS("、"))
+        let cities = pd.topCities(country.id).map { LD($0.name) }.joined(separator: LS("、"))
         let ports = pd.count(country.id, .port), airports = pd.count(country.id, .airport)
         return HStack(spacing: 10) {
             if !cities.isEmpty {
@@ -678,7 +678,7 @@ struct CountryPanel: View {
             if !engine.rivalsIn(id).isEmpty {
                 HStack(spacing: 6) {
                     Image(systemName: "flag.2.crossed.fill").font(.caption2.weight(.bold)).glassText(GameColor.coral)
-                    Text(LD(engine.rivalsIn(id).map { "\($0.short) \(Int(($0.presence[id] ?? 0) * 100))%" }.joined(separator: " · ")))
+                    Text(engine.rivalsIn(id).map { "\(LD($0.short)) \(Int(($0.presence[id] ?? 0) * 100))%" }.joined(separator: " · "))
                         .font(.caption2.weight(.semibold)).lineLimit(1).glassText(.white.opacity(0.8))
                     Spacer(minLength: 0)
                     Button { open(.empire(.rivals)) } label: {

@@ -659,8 +659,6 @@ final class GameController: ObservableObject {
             if tick % 6 == 0 {
                 let cs = e.bases.map(\.country) + e.state.safehouses.map(\.country)
                 self.selectedCountry = cs.isEmpty ? nil : cs[tick / 6 % cs.count]
-                let sheets: [GameSheet?] = [.empire(.bases), nil, .empire(.cities), nil, e.bases.first.map { GameSheet.base($0.id) }, nil, .flow(.stock), nil]
-                self.requestedSheet = sheets[tick / 6 % sheets.count]
             }
         }
     }

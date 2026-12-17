@@ -9,6 +9,9 @@ on:
       shots:
         description: "要截的页面，空格分隔（留空就截默认这一组）"
         default: ""
+      config:
+        description: "Debug 或 Release（Release 和发给手机的安装包一样）"
+        default: Debug
   push:
     branches: [main]
     paths: ['.github/workflows/screenshots.yml', 'WorldEconomy/**', 'DarkCurrent/**']
@@ -87,16 +90,16 @@ jobs:
       - name: Build for simulator
         run: |
           set -o pipefail
-          xcodebuild -project WorldEconomy.xcodeproj -scheme DarkCurrent -configuration Debug \
+          xcodebuild -project WorldEconomy.xcodeproj -scheme DarkCurrent -configuration ${{ inputs.config || 'Debug' }} \
             -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build \
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
-          test -d build/Build/Products/Debug-iphonesimulator/DarkCurrent.app
+          test -d build/Build/Products/${{ inputs.config || 'Debug' }}-iphonesimulator/DarkCurrent.app
 
       - name: Take screenshots
         env:
           SHOTS_IN: ${{ inputs.shots }}
         run: |
-          xcrun simctl install "$UDID" build/Build/Products/Debug-iphonesimulator/DarkCurrent.app
+          xcrun simctl install "$UDID" build/Build/Products/${{ inputs.config || 'Debug' }}-iphonesimulator/DarkCurrent.app
           mkdir -p shots
           SHOTS="$SHOTS_IN"
           [ -z "$SHOTS" ] && SHOTS="home gameplay gamechase gamechaseoffline offlinemaps settings gamecities gameroutes gamemedals gamespectate gamemeddle gamespectatemarket gamesaves gameops gamefaith gameupgrades gamegoods gamenation gamenationmap gameaistrength gameroutepanel gamerouteedit gameautomanage gamecity gamecitysheet gameflow gameflowbatch gameflowmarket gameflowmap gamebases gamebasesheet gamebasehire gamebasemap"

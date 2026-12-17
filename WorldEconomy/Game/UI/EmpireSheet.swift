@@ -657,7 +657,7 @@ struct RivalsPane: View {
                 GlassMeter(value: r.heat / 100, color: GameColor.amber, height: 6)
             }
             if let m = r.lastMove { Text(LS("最近：{0}", m)).font(.caption2).glassText(.white.opacity(0.75)) }
-            Text(LD(shared.isEmpty ? LS("你们还没在同一个国家碰面。") : LS("在 {0}{1} 和你抢生意。", shared.prefix(4).map(e.name).joined(separator: LS("、")), shared.count > 4 ? LS(" 等 {0} 国", shared.count) : "")))
+            Text(LD(shared.isEmpty ? LS("你们还没在同一个国家碰面。") : LS("在 {0}{1} 和你抢生意。", shared.prefix(4).map { LD(e.name($0)) }.joined(separator: LS("、")), shared.count > 4 ? LS(" 等 {0} 国", shared.count) : "")))
                 .font(.caption2).glassText(shared.isEmpty ? .white.opacity(0.55) : GameColor.amber)
             HStack(spacing: 6) {
                 action(LS("压价反击"), e.canCounter(r.id), GameColor.amber) { _ = $0.counter(r.id) }

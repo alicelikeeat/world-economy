@@ -262,7 +262,7 @@ struct CitySheet: View {
             }
             let hot = e.cfg.playableGoods.filter { e.glutLevel(country, $0.id) >= 0.7 }
             if !hot.isEmpty {
-                Label(LS("{0}快饱和的货：{1}", LD(e.name(country)), hot.map(\.name).joined(separator: LS("、"))), systemImage: "chart.bar.fill")
+                Label(LS("{0}快饱和的货：{1}", LD(e.name(country)), hot.map { LD($0.name) }.joined(separator: LS("、"))), systemImage: "chart.bar.fill")
                     .font(.caption).glassText(GameColor.coral)
             }
         }

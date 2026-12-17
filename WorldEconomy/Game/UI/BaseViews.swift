@@ -11,7 +11,7 @@ struct BaseBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(LD(label)).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.75)).frame(width: 30, alignment: .leading)
+            Text(LD(label)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6).glassText(.white.opacity(0.75)).frame(width: L10n.shared.code == "zh" || L10n.shared.code == "ja" ? 30 : 52, alignment: .leading)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.08))
