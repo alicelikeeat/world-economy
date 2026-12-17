@@ -364,6 +364,8 @@ final class PlaceMarkerView: MKAnnotationView {
 
 @MainActor
 final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
+    /// 测试用：地图上现在有多少个标注
+    static var markCount = 0
     weak var controller: GameController?
     private weak var map: MKMapView?
     private var link: CADisplayLink?
@@ -813,6 +815,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
         agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         v.addAnnotations(agentMarks)
+        Self.markCount = v.annotations.count
     }
 
     /// 领土：自己的国家用薄荷绿，AI 商会的国家用它们的颜色

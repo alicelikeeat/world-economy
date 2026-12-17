@@ -648,6 +648,16 @@ final class GameController: ObservableObject {
     }
 
     /// 测试用：AI 代管、最高速度连续跑，自动处理事件卡和追击，隔一会儿换个选中的国家和面板
+    /// 测试用：进程实际占用的内存（真机按这个数杀进程）
+    static func footprintMB() -> Double {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let kr = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) { task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count) }
+        }
+        return kr == KERN_SUCCESS ? Double(info.phys_footprint) / 1_048_576 : -1
+    }
+
     func startStress() {
         speed = GameController.speeds.last ?? 8
         var tick = 0
@@ -663,6 +673,10 @@ final class GameController: ObservableObject {
             if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
             self.engine = e
             self.speed = GameController.speeds.last ?? 8
+            if tick % 10 == 1 {
+                let size = SaveSlots.pack(e.state)?.count ?? 0
+                print("DCTEST mem \(Int(Self.footprintMB())) MB marks \(SatelliteMapCoordinator.markCount) save \(size / 1024) KB day \(e.state.dayInt) bases \(e.bases.count) rivalBases \(e.rivalBases.count) houses \(e.state.safehouses.count)")
+            }
             if tick % 6 == 0 {
                 let cs = e.bases.map(\.country) + e.state.safehouses.map(\.country)
                 self.selectedCountry = cs.isEmpty ? nil : cs[tick / 6 % cs.count]
