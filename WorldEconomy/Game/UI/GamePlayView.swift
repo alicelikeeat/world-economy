@@ -46,7 +46,14 @@ struct GamePlayView: View {
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @ObservedObject private var energy = EnergyMonitor.shared
 
+    // 1.13.1：这一页的视图类型原来嵌套得太深（顶栏、面板、弹窗、菜单全叠在一个类型里），
+    // iOS 27 在真机主线程（只有 1 MB 栈）上解析这个类型时会把栈用完，一进游戏就闪退。
+    // 现在按块用 AnyView 隔开，每块的类型都很浅。模拟器主线程栈有 8 MB，所以云端测不出来。
     var body: some View {
+        AnyView(lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(layers)))))))
+    }
+
+    private var layers: some View {
         ZStack {
             StarfieldBackground()
             GameMapView(controller: game)
@@ -56,15 +63,27 @@ struct GamePlayView: View {
             }
             // 街头追击：全屏街景（旁观模式里由 AI 自己选路）
             if let e = game.engine, let ch = e.state.chase, !game.isSpectating, !e.autoHandles("chase") {
-                ChaseView(game: game, chase: ch, engine: e)
-                    .id(ch.startedDay * 1000 + (e.state.agent.chases ?? 0))
+                AnyView(ChaseView(game: game, chase: ch, engine: e)
+                    .id(ch.startedDay * 1000 + (e.state.agent.chases ?? 0)))
                     .transition(.opacity.combined(with: .scale(scale: 1.04)))
                     .zIndex(5)
+            }
+            if let m = game.medal {
+                AnyView(VStack {
+                    MedalToast(a: m).frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 70)
+                    Spacer()
+                })
+                .transition(.move(edge: .top).combined(with: .opacity))
+                .allowsHitTesting(false)
+                .zIndex(8)
             }
         }
         .animation(.easeInOut(duration: 0.35), value: game.engine?.state.chase == nil)
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: game.medal?.id)
-        .sheet(item: $sheet) { s in
+    }
+
+    private func sheets(_ v: AnyView) -> some View {
+        v.sheet(item: $sheet) { s in
             GameSheetHost(game: game, sheet: s, open: { sheet = $0 })
                 .environmentObject(store)
                 .environment(\.inDarkCurrent, true)
@@ -78,24 +97,35 @@ struct GamePlayView: View {
             game.requestedSheet = nil
             sheet = r
         }
-        .confirmationDialog(LS("游戏菜单"), isPresented: $showMenu, titleVisibility: .visible) {
-            Button(LS("保存并回到主菜单")) { game.quitToMenu() }
-            Button(LS("另存一份")) { _ = game.saveCopy() }
-            Button(LS("存档管理")) { sheet = .saves }
-            if !game.isSpectating { Button(LD(game.engine?.isAutoManaged == true ? LS("AI 代管（进行中）") : LS("AI 代管"))) { sheet = .autoManage } }
-            Button(LS("怎么玩")) { sheet = .howTo }
-            Button(LD(mapMode == "apple" ? LS("地图：切换到离线地球") : LS("地图：切换到苹果 3D 卫星图"))) {
-                mapMode = mapMode == "apple" ? "globe" : "apple"
-            }
-            Button(LS("离线地图")) { sheet = .offlineMaps }
-            Button(LS("{0}（点一下切换）", energy.label)) {
-                energy.cycle()
-                game.showToast(LS("画面：{0}。{1}", energy.chosen.name, Self.energyHint(energy.chosen)))
-            }
-            Button(LS("作弊")) { sheet = .cheats }
-            Button(LS("继续"), role: .cancel) {}
+    }
+
+    private func dialogs(_ v: AnyView) -> some View {
+        v.confirmationDialog(LS("游戏菜单"), isPresented: $showMenu, titleVisibility: .visible) {
+            menuButtons
         }
-        .onAppear {
+    }
+
+    @ViewBuilder
+    private var menuButtons: some View {
+        Button(LS("保存并回到主菜单")) { game.quitToMenu() }
+        Button(LS("另存一份")) { _ = game.saveCopy() }
+        Button(LS("存档管理")) { sheet = .saves }
+        if !game.isSpectating { Button(LD(game.engine?.isAutoManaged == true ? LS("AI 代管（进行中）") : LS("AI 代管"))) { sheet = .autoManage } }
+        Button(LS("怎么玩")) { sheet = .howTo }
+        Button(LD(mapMode == "apple" ? LS("地图：切换到离线地球") : LS("地图：切换到苹果 3D 卫星图"))) {
+            mapMode = mapMode == "apple" ? "globe" : "apple"
+        }
+        Button(LS("离线地图")) { sheet = .offlineMaps }
+        Button(LS("{0}（点一下切换）", energy.label)) {
+            energy.cycle()
+            game.showToast(LS("画面：{0}。{1}", energy.chosen.name, Self.energyHint(energy.chosen)))
+        }
+        Button(LS("作弊")) { sheet = .cheats }
+        Button(LS("继续"), role: .cancel) {}
+    }
+
+    private func lifecycle(_ v: AnyView) -> some View {
+        v.onAppear {
             OrientationLock.set(true)
             if let r = game.requestedSheet { game.requestedSheet = nil; sheet = r; return }
             if let e = game.engine, !e.state.seenTutorial {
@@ -121,40 +151,46 @@ struct GamePlayView: View {
         }
     }
 
-    @ViewBuilder
-    private func hud(_ e: GameEngine) -> some View {
+    private func hud(_ e: GameEngine) -> AnyView {
+        AnyView(ZStack {
+            AnyView(hudMain(e))
+            AnyView(hudOverlays(e))
+        })
+    }
+
+    private func hudMain(_ e: GameEngine) -> some View {
         GlassGroup(spacing: 14) {
             VStack(spacing: 10) {
-                topBar(e)
+                AnyView(topBar(e))
                 if let n = e.state.news.last {
-                    newsTicker(n)
+                    AnyView(newsTicker(n))
                 }
                 // 1.10：点了城市、港口、机场或自己的建筑，左上角显示城市名和国旗
                 if let pl = game.selectedPlace {
-                    CityTag(game: game, engine: e, place: pl, open: { sheet = $0 })
-                        .gameGlassID("citytag", in: glassNS)
+                    AnyView(CityTag(game: game, engine: e, place: pl, open: { sheet = $0 })
+                        .gameGlassID("citytag", in: glassNS))
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .transition(.move(edge: .leading).combined(with: .opacity))
                 }
                 if e.state.isSpectator {
-                    Button { sheet = .empire(.rivals) } label: {
+                    AnyView(Button { sheet = .empire(.rivals) } label: {
                         StandingsCard(e: e, compact: true).frame(maxWidth: 380)
                     }
                     .buttonStyle(.plain)
                     .gameGlassID("standings", in: glassNS)
-                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .frame(maxWidth: .infinity, alignment: .leading))
                 }
                 Spacer(minLength: 0)
                 if let rid = game.selectedRoute, let r = e.state.routes.first(where: { $0.id == rid }) {
-                    RoutePanel(game: game, engine: e, route: r, open: { sheet = $0 })
-                        .gameGlassID("panel", in: glassNS)
+                    AnyView(RoutePanel(game: game, engine: e, route: r, open: { sheet = $0 })
+                        .gameGlassID("panel", in: glassNS))
                         .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
                 } else if let sel = game.selectedCountry, let d = e.world.country(sel) {
-                    CountryPanel(game: game, engine: e, country: d, open: { sheet = $0 })
-                        .gameGlassID("panel", in: glassNS)
+                    AnyView(CountryPanel(game: game, engine: e, country: d, open: { sheet = $0 })
+                        .gameGlassID("panel", in: glassNS))
                         .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
                 }
-                bottomBar(e)
+                AnyView(bottomBar(e))
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 8)
@@ -162,7 +198,10 @@ struct GamePlayView: View {
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedCountry)
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedRoute)
         .animation(.spring(response: 0.42, dampingFraction: 0.82), value: game.selectedPlace)
+    }
 
+    @ViewBuilder
+    private func hudOverlays(_ e: GameEngine) -> some View {
         if let p = e.state.pending, !e.autoHandles("events") {
             Color.black.opacity(0.35).ignoresSafeArea()
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
@@ -185,15 +224,6 @@ struct GamePlayView: View {
                     .padding(.bottom, 120)
             }
             .transition(.move(edge: .bottom).combined(with: .opacity))
-        }
-        if let m = game.medal {
-            VStack {
-                MedalToast(a: m).frame(maxWidth: 420).padding(.horizontal, 16).padding(.top, 70)
-                Spacer()
-            }
-            .transition(.move(edge: .top).combined(with: .opacity))
-            .allowsHitTesting(false)
-            .zIndex(8)
         }
     }
 
