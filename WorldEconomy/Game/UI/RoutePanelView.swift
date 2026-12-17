@@ -21,7 +21,7 @@ struct RoutePanel: View {
                 Image(systemName: r.mode.symbol).font(.subheadline.weight(.bold)).glassText(tint)
                     .frame(width: 36, height: 36).gameGlass(Circle(), tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(e.name(r.origin)) → \(e.name(r.dest))").font(.headline).lineLimit(1).glassText()
+                    Text("\(LD(e.name(r.origin))) → \(LD(e.name(r.dest)))").font(.headline).lineLimit(1).glassText()
                     Text(LS("{0} {1} · {2} · {3} 公里{4}", g?.emoji ?? "", g?.name ?? r.goodID, r.mode.name, Int(r.lengthKm), r.smuggling ? LS(" · 走私") : ""))
                         .font(.caption).lineLimit(1).glassText(.white.opacity(0.7))
                 }
@@ -47,7 +47,7 @@ struct RoutePanel: View {
                         action(LS("掉头"), "arrow.left.arrow.right", GameColor.sky, disabled: e.canReverseRoute(r.id) != nil) {
                             Task {
                                 working = true
-                                if let err = await game.reverseRoute(r.id) { game.showToast(err) } else { game.showToast(LS("掉头了：从{0}发往{1}", e.name(r.dest), e.name(r.origin))) }
+                                if let err = await game.reverseRoute(r.id) { game.showToast(err) } else { game.showToast(LS("掉头了：从{0}发往{1}", LD(e.name(r.dest)), LD(e.name(r.origin)))) }
                                 working = false
                             }
                         }

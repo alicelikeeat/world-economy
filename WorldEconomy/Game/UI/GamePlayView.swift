@@ -291,7 +291,7 @@ struct GamePlayView: View {
         return HStack(spacing: 2) {
             VStack(alignment: .leading, spacing: 1) {
                 Text(LS("第")).font(.caption2).glassText(.white.opacity(0.7))
-                Text(LS("{0} 天", e.state.dayInt)).font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit()
+                Text(L10n.shared.code == "zh" || L10n.shared.code == "ja" ? LS("{0} 天", e.state.dayInt) : "\(e.state.dayInt)").font(.system(.footnote, design: .rounded).weight(.bold)).monospacedDigit()
                     .lineLimit(1).fixedSize().glassText()
             }
             .padding(.leading, 10).padding(.trailing, 4)
@@ -705,12 +705,12 @@ struct CountryPanel: View {
                 ForEach(engine.safehouseCities(id), id: \.name) { c in
                     if kind == "house" {
                         let n = engine.houses(inCity: c.name, country: id).count
-                        Button("\(c.name)\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.safehouseCost(city: c.name, country: id)))\(cityNote(c.name))\(n > 0 ? LS(" · 已有 {0} 间", n) : "")") {
+                        Button("\(LD(c.name))\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.safehouseCost(city: c.name, country: id)))\(LD(cityNote(c.name)))\(n > 0 ? LS(" · 已有 {0} 间", n) : "")") {
                             if let r = engine.canBuildSafehouse(id, city: c.name) { game.showToast(r) }
                             else { game.act { _ = $0.buildSafehouse(id, city: c.name) } }
                         }
                     } else {
-                        Button("\(c.name)\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.facilityCost(kind, city: c.name, country: id)))\(cityNote(c.name))") {
+                        Button("\(LD(c.name))\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.facilityCost(kind, city: c.name, country: id)))\(LD(cityNote(c.name)))") {
                             if let r = engine.canBuildFacility(kind, country: id, city: c.name) { game.showToast(r) }
                             else { game.act { _ = $0.buildFacility(kind, country: id, city: c.name) } }
                         }
@@ -731,7 +731,7 @@ struct CountryPanel: View {
             Button(LS("取消"), role: .cancel) {}
         } message: {
             Text(LD(engine.facilities(in: id).isEmpty ? LS("这个国家还没有设施。每座城市每种设施只能开一处。")
-                 : LS("已有：") + engine.facilities(in: id).map { "\($0.city)\(engine.cfg.business.facility($0.kind)?.name ?? "")" }.joined(separator: LS("、"))))
+                 : LS("已有：") + engine.facilities(in: id).map { "\(LD($0.city))\(LD(engine.cfg.business.facility($0.kind)?.name ?? ""))" }.joined(separator: LS("、"))))
         }
     }
 

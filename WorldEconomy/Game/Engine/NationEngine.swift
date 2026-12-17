@@ -742,7 +742,7 @@ extension GameEngine {
         guard let k = pool.isEmpty ? nil : pool[state.rng.int(pool.count)] else { return }
         let foe = conflictFoe()
         let stake = (k.stake * (1 + Double(state.dayInt) / 1500)).rounded()
-        let text = k.text.replacingOccurrences(of: "{foe}", with: foe.name).replacingOccurrences(of: "{capital}", with: n.capitalName)
+        let text = L10n.shared.t(k.text).replacingOccurrences(of: "{foe}", with: LD(foe.name)).replacingOccurrences(of: "{capital}", with: LD(n.capitalName))
         let esc = escalateChance(k.foePower)
         var choices = [
             ChoiceDef(label: LS("调兵顶住"), effects: [EffectDef(type: "conflict", value: 0)],
@@ -758,7 +758,7 @@ extension GameEngine {
             choices.append(ChoiceDef(label: LS("请盟国出面"), effects: [EffectDef(type: "conflict", value: 4)],
                                      hint: LS("承认你的国家替你说话，大约 75% 能压下去"), symbol: "person.3.fill"))
         }
-        state.pending = PendingEvent(eventID: "conflict:\(k.id):\(foe.id)", title: "\(k.name) · \(n.name)", text: text,
+        state.pending = PendingEvent(eventID: "conflict:\(k.id):\(foe.id)", title: "\(LD(k.name)) · \(LD(n.name))", text: text,
                                      concept: nil, choices: choices, country: n.host, region: nil, cost: stake, symbol: k.symbol)
     }
 

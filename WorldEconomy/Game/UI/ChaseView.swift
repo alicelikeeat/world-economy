@@ -94,7 +94,7 @@ struct ChaseView: View {
                 .gameGlass(Circle(), tint: GameColor.coral)
             VStack(alignment: .leading, spacing: 1) {
                 Text(LD(chase.reason == .ring ? LS("街头追击") : LS("安全屋被突袭"))).font(.headline).glassText()
-                Text("\(chase.city) · \(engine.name(chase.country))\(modeNote)").font(.caption).lineLimit(1).glassText(.white.opacity(0.75))
+                Text("\(LD(chase.city)) · \(LD(engine.name(chase.country)))\(modeNote)").font(.caption).lineLimit(1).glassText(.white.opacity(0.75))
             }
             Spacer(minLength: 6)
             if chase.result == nil {

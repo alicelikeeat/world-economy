@@ -186,7 +186,7 @@ struct OfflineMapsView: View {
                 let est = OfflineMapSource.estimate(center: p.point, radiusKm: radius.rawValue)
                 HStack {
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(p.name) · \(radius.name)").font(.subheadline.weight(.semibold)).glassText()
+                        Text("\(LD(p.name)) · \(LD(radius.name))").font(.subheadline.weight(.semibold)).glassText()
                         Text(LS("约 {0} 块地图 · 约 {1}", est.tiles, mb(est.megabytes * 1_048_576))).font(.caption2).monospacedDigit()
                             .glassText(est.allowed ? .white.opacity(0.75) : GameColor.coral)
                     }
@@ -241,7 +241,7 @@ struct OfflineMapsView: View {
                 Image(systemName: p.status == .complete ? "checkmark.seal.fill" : "map.fill").font(.subheadline.weight(.bold))
                     .glassText(color).frame(width: 34, height: 34).gameGlass(Circle(), tint: color)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(p.context.city) · \(WorldData.shared.country(p.context.country)?.name ?? p.context.country)").font(.subheadline.weight(.semibold)).glassText()
+                    Text("\(LD(p.context.city)) · \(WorldData.shared.country(p.context.country)?.name ?? p.context.country)").font(.subheadline.weight(.semibold)).glassText()
                     Text(LS("半径 {0} 公里 · {1} · {2}", Int(p.context.radiusKm), mb(Double(p.bytes)), txt)).font(.caption2).monospacedDigit().glassText(.white.opacity(0.75))
                 }
                 Spacer()

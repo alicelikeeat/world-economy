@@ -224,7 +224,7 @@ private struct OperativesPane: View {
                 ForEach(e.missions(for: o)) { m in
                     let target = missionTarget(o, m.id)
                     let reason = e.canSend(o.id, m.id, target: target)
-                    Button(LS("{0} · {1} · 成功率 {2}%{3}", m.name, e.name(target), Int(e.missionChance(o, m.id, target: target) * 100), reason.map { LS("（{0}）", $0) } ?? "")) {
+                    Button(LS("{0} · {1} · 成功率 {2}%{3}", m.name, LD(e.name(target)), Int(e.missionChance(o, m.id, target: target) * 100), reason.map { LS("（{0}）", $0) } ?? "")) {
                         if let reason { game.showToast(reason) } else { game.act { _ = $0.send(o.id, m.id, target: target, rival: rivalFor(o, m.id)) } }
                     }
                 }
@@ -261,12 +261,12 @@ private struct OperativesPane: View {
 
     private func statusText(_ o: Operative) -> (String, Color) {
         switch o.status {
-        case .idle: return (LS("待命 · {0}", e.name(o.country)), GameColor.mint)
+        case .idle: return (LS("待命 · {0}", LD(e.name(o.country))), GameColor.mint)
         case .mission:
             let m = o.mission.flatMap { e.opDef.mission($0.kind) }
             let left = max(0, (o.mission?.endsDay ?? 0) - e.state.dayInt)
             return (LS("{0}中 · 还有 {1} 天", m?.name ?? LS("任务"), left), GameColor.amber)
-        case .arrested: return (LS("被捕 · {0}", e.name(o.country)), GameColor.coral)
+        case .arrested: return (LS("被捕 · {0}", LD(e.name(o.country))), GameColor.coral)
         case .defected: return (LS("已叛变"), GameColor.coral)
         }
     }
@@ -381,11 +381,11 @@ private struct OperativesPane: View {
                         .frame(width: 30, height: 30).gameGlass(Circle(), tint: GameColor.amber)
                     VStack(alignment: .leading, spacing: 1) {
                         HStack(spacing: 5) {
-                            Text("\(o.codename) · \(s.name)").font(.footnote.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : .white)
+                            Text("\(LD(o.codename)) · \(LD(s.name))").font(.footnote.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : .white)
                             if let f = e.faithDef(o.faith) { Image(systemName: f.symbol).font(.caption2).glassText(FaithPane.color(f.color)) }
                             if (o.ambition ?? 0) > 0.5 { Image(systemName: "flame.fill").font(.caption2).glassText(GameColor.amber) }
                         }
-                        Text(LS("{0} · 身手 {1} · 日薪 {2}", e.name(o.country), Int(o.skill * 100), Money.format(o.salary))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
+                        Text(LS("{0} · 身手 {1} · 日薪 {2}", LD(e.name(o.country)), Int(o.skill * 100), Money.format(o.salary))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
                     }
                     Spacer(minLength: 4)
                     MiniGlassButton(title: LS("雇 {0}", Money.format(e.hireCost(o))), enabled: reason == nil, tint: GameColor.amber) {
@@ -434,7 +434,7 @@ struct FaithPane: View {
         .confirmationDialog(shrineFor.map { LS("给{0}在哪里建圣所？", $0.name) } ?? "", isPresented: Binding(get: { shrineFor != nil }, set: { if !$0 { shrineFor = nil } }), titleVisibility: .visible) {
             if let f = shrineFor {
                 ForEach(shrineCountries(f), id: \.self) { c in
-                    Button("\(e.name(c))\(memberCount(f, c) > 0 ? LS(" · 有 {0} 个信众", memberCount(f, c)) : "")") { game.act { $0.buildShrine(f.id, in: c) } }
+                    Button("\(LD(e.name(c)))\(memberCount(f, c) > 0 ? LS(" · 有 {0} 个信众", memberCount(f, c)) : "")") { game.act { $0.buildShrine(f.id, in: c) } }
                 }
                 Button(LS("取消"), role: .cancel) {}
             }
@@ -618,7 +618,7 @@ struct RivalsPane: View {
                 VStack(alignment: .leading, spacing: 6) {
                     PaneHeader(title: LS("已经出局"), symbol: "xmark.seal.fill", color: .white.opacity(0.6))
                     ForEach(gone) { r in
-                        Text("\(r.name) · \(r.relation == .acquired ? LS("被你收购") : LS("倒闭了"))").font(.caption).glassText(.white.opacity(0.6))
+                        Text("\(LD(r.name)) · \(r.relation == .acquired ? LS("被你收购") : LS("倒闭了"))").font(.caption).glassText(.white.opacity(0.6))
                     }
                 }
                 .empireCard()
@@ -642,7 +642,7 @@ struct RivalsPane: View {
                         Text(LD(r.name)).font(.subheadline.weight(.bold)).glassText()
                         if r.relation == .allied { Pill(text: LS("盟友"), symbol: "hands.clap.fill", color: GameColor.mint) }
                     }
-                    Text(LS("总部 {0} · {1} · {2} 个分部", e.name(r.hq), Self.personality(r.personality), e.rivalShare(r))).font(.caption2).glassText(.white.opacity(0.7))
+                    Text(LS("总部 {0} · {1} · {2} 个分部", LD(e.name(r.hq)), Self.personality(r.personality), e.rivalShare(r))).font(.caption2).glassText(.white.opacity(0.7))
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) {
@@ -732,8 +732,8 @@ private struct CitiesPane: View {
 
     private var groups: [(key: String, country: String, city: String, houses: [Safehouse], facilities: [Facility])] {
         var keys: [String: (String, String)] = [:]
-        for h in e.state.safehouses { let c = h.city ?? e.name(h.country); keys["\(h.country)|\(c)"] = (h.country, c) }
-        for f in e.facilities { keys["\(f.country)|\(f.city)"] = (f.country, f.city) }
+        for h in e.state.safehouses { let c = h.city ?? LD(e.name(h.country)); keys["\(h.country)|\(c)"] = (h.country, c) }
+        for f in e.facilities { keys["\(f.country)|\(LD(f.city))"] = (f.country, f.city) }
         return keys.map { k, v in
             (k, v.0, v.1, e.state.safehouses.filter { $0.country == v.0 && ($0.city ?? e.name($0.country)) == v.1 },
              e.facilities.filter { $0.country == v.0 && $0.city == v.1 })
@@ -800,7 +800,7 @@ private struct CitiesPane: View {
                 HStack(spacing: 6) {
                     ForEach(facs) { f in
                         let d = e.cfg.business.facility(f.kind)
-                        Pill(text: d?.name ?? f.kind, symbol: d?.symbol, color: GameColor.amber)
+                        Pill(text: LD(d?.name ?? f.kind), symbol: d?.symbol, color: GameColor.amber)
                     }
                 }
             }
@@ -858,9 +858,9 @@ private struct UnderworldPane: View {
                 Text(LS("还没有打点任何关系。在地图上点一个国家，可以打点海关、请地方势力保护，或者和政府部门签合作。腐败越重的国家，打点越便宜，但也更容易踩到钓鱼执法。"))
                     .font(.caption).glassText(.white.opacity(0.75))
             }
-            ForEach(deals, id: \.key) { kv in line("building.columns.fill", "\(kv.value.name) · \(e.name(kv.key))", LS("合规货物关税减半"), kv.value.endsDay - day, GameColor.mint) }
-            ForEach(powers, id: \.key) { kv in line("shield.lefthalf.filled", "\(kv.value.name) · \(e.name(kv.key))", LS("少被查扣、少被劫、追捕时有人掩护"), kv.value.endsDay - day, GameColor.amber) }
-            ForEach(bribes, id: \.key) { kv in line("banknote.fill", LS("{0} 海关", e.name(kv.key)), LS("这里的海关睁一只眼闭一只眼"), kv.value - day, GameColor.purple) }
+            ForEach(deals, id: \.key) { kv in line("building.columns.fill", "\(LD(kv.value.name)) · \(LD(e.name(kv.key)))", LS("合规货物关税减半"), kv.value.endsDay - day, GameColor.mint) }
+            ForEach(powers, id: \.key) { kv in line("shield.lefthalf.filled", "\(LD(kv.value.name)) · \(LD(e.name(kv.key)))", LS("少被查扣、少被劫、追捕时有人掩护"), kv.value.endsDay - day, GameColor.amber) }
+            ForEach(bribes, id: \.key) { kv in line("banknote.fill", LS("{0} 海关", LD(e.name(kv.key))), LS("这里的海关睁一只眼闭一只眼"), kv.value - day, GameColor.purple) }
         }
         .empireCard(tint: GameColor.sky)
     }
@@ -889,7 +889,7 @@ private struct UnderworldPane: View {
                 Text(LS("现在世界还算太平。")).font(.caption2).glassText(.white.opacity(0.6))
             }
             ForEach(e.ex.wars, id: \.id) { z in
-                line("flame.fill", "\(z.title) · \(e.name(z.country))", LS("去这里的航线按战区算"), max(0, z.endsDay - day), GameColor.coral)
+                line("flame.fill", "\(LD(z.title)) · \(LD(e.name(z.country)))", LS("去这里的航线按战区算"), max(0, z.endsDay - day), GameColor.coral)
             }
         }
         .empireCard(tint: e.ex.wars.isEmpty ? nil : GameColor.coral)

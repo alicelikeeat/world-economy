@@ -44,7 +44,7 @@ struct AIStrengthCard: View {
                 GlassDivider()
             }
             ForEach(alive) { r in
-                row(title: r.name, color: RivalsPane.color(r.color), current: e.rivalLevel(r), symbol: nil, trend: r.trend) { lv in
+                row(title: LD(r.name), color: RivalsPane.color(r.color), current: e.rivalLevel(r), symbol: nil, trend: r.trend) { lv in
                     request(lowering: lv < e.rivalLevel(r), text: LS("把{0}调成「{1}」", r.name, name(lv))) { $0.setRivalLevel(r.id, lv) }
                 }
             }

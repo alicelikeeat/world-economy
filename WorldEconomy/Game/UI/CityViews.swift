@@ -116,7 +116,7 @@ struct CityTag: View {
     }
 
     private func subtitle(_ e: GameEngine, _ p: CityProfile?) -> String {
-        var parts = [e.name(place.country)]
+        var parts = [LD(e.name(place.country))]
         if place.city != nil { parts.append(LS("靠近{0}", place.cityName)) }
         else if let p { parts.append(p.sizeName) }
         if let p, let tag = p.tags.first.flatMap({ e.citiesDef?.tag($0) }) { parts.append(tag.name) }
@@ -168,7 +168,7 @@ struct CitySheet: View {
                 .gameGlass(Circle(), tint: GameColor.sky)
             VStack(alignment: .leading, spacing: 4) {
                 Text(LD(city)).font(.title2.bold()).glassText()
-                Text("\(e.name(country)) · \(p.sizeName)\(p.capital ? LS(" · 首都") : "")").font(.footnote).glassText(.white.opacity(0.75))
+                Text("\(LD(e.name(country))) · \(p.sizeName)\(p.capital ? LS(" · 首都") : "")").font(.footnote).glassText(.white.opacity(0.75))
                 HStack(spacing: 6) {
                     if p.port { pill(LS("港口"), "ferry.fill", GameColor.sky) }
                     if p.airport { pill(LS("机场"), "airplane", GameColor.mint) }
@@ -181,7 +181,11 @@ struct CitySheet: View {
     }
 
     private func population(_ k: Int) -> String {
-        k >= 10 ? LS("{0} 万", k / 10) : LS("{0} 千", k)
+        let c = L10n.shared.code
+        if c == "en" || c == "es" {   // 英文、西班牙文用 K / M
+            return k >= 1000 ? String(format: "%.1fM", Double(k) / 1000) : "\(k)K"
+        }
+        return k >= 10 ? LS("{0} 万", k / 10) : LS("{0} 千", k)
     }
 
     private func conditions(_ p: CityProfile) -> some View {
@@ -258,7 +262,7 @@ struct CitySheet: View {
             }
             let hot = e.cfg.playableGoods.filter { e.glutLevel(country, $0.id) >= 0.7 }
             if !hot.isEmpty {
-                Label(LS("{0}快饱和的货：{1}", e.name(country), hot.map(\.name).joined(separator: LS("、"))), systemImage: "chart.bar.fill")
+                Label(LS("{0}快饱和的货：{1}", LD(e.name(country)), hot.map(\.name).joined(separator: LS("、"))), systemImage: "chart.bar.fill")
                     .font(.caption).glassText(GameColor.coral)
             }
         }
@@ -271,7 +275,7 @@ struct CitySheet: View {
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(ids, id: \.self) { id in
                     let g = e.cfg.good(id)
-                    Text("\(g?.emoji ?? "") \(g?.name ?? id)").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).glassText()
+                    Text("\(g?.emoji ?? "") \(LD(g?.name ?? id))").font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).glassText()
                         .padding(.horizontal, 9).padding(.vertical, 5).gameCapsule(tint: c)
                 }
             }

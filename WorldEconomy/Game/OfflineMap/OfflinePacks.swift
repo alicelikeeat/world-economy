@@ -148,7 +148,7 @@ final class OfflinePackManager: ObservableObject {
 
     private static func key(_ p: MLNOfflinePack) -> String? {
         guard let c = context(p) else { return nil }
-        return "\(c.country)-\(c.city)-\(Int(c.radiusKm))-\(Int(c.created.timeIntervalSince1970))"
+        return "\(c.country)-\(LD(c.city))-\(Int(c.radiusKm))-\(Int(c.created.timeIntervalSince1970))"
     }
 
     private static func context(_ p: MLNOfflinePack) -> PackContext? {

@@ -119,7 +119,7 @@ final class GameAnnotation: NSObject, MKAnnotation {
 final class PlaceAnnotation: NSObject, MKAnnotation {
     let place: PlaceDef
     let coordinate: CLLocationCoordinate2D
-    var title: String? { place.name }
+    var title: String? { LD(place.name) }
     init(_ p: PlaceDef) {
         place = p
         coordinate = p.point.coordinate
@@ -340,7 +340,7 @@ final class PlaceMarkerView: MKAnnotationView {
         case .airport: tint = GamePalette.sky
         }
         let h: CGFloat = 20
-        text.attributedText = GlassMarkerView.shadowed(p.name, font: text.font)
+        text.attributedText = GlassMarkerView.shadowed(LD(p.name), font: text.font)
         let tw = min(150, text.intrinsicContentSize.width)
         frame = CGRect(x: 0, y: 0, width: h + tw + 8, height: h)
         glass.frame = bounds
@@ -662,7 +662,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         for (id, a) in countryMarks where want[id] == nil { v.removeAnnotation(a); countryMarks[id] = nil }
         for (id, w) in want {
             guard let d = e.world.country(id) else { continue }
-            let label = id == selected ? "\(d.name) \(Int(w.0 * 100))%" : nil
+            let label = id == selected ? "\(LD(d.name)) \(Int(w.0 * 100))%" : nil
             if let a = countryMarks[id] {
                 let changed = a.tint != w.1 || a.symbol != w.2 || abs((a.progress ?? 0) - w.0) > 0.005 || a.label != label
                 if changed {
@@ -805,11 +805,11 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         // 1.9：国家的旗帜
         if let n = e.myNation {
             agentMarks.append(GameAnnotation(kind: .safehouse(n.host), coordinate: n.capital.coordinate, symbol: "flag.fill",
-                                             tint: GamePalette.mint, label: n.name, size: 30))
+                                             tint: GamePalette.mint, label: LD(n.name), size: 30))
         }
         for rn in e.rivalNations {
             agentMarks.append(GameAnnotation(kind: .safehouse(rn.host), coordinate: rn.capital.coordinate, symbol: "flag.fill",
-                                             tint: rivalTints[rn.color % rivalTints.count], label: selected == rn.host ? rn.name : nil, size: 26))
+                                             tint: rivalTints[rn.color % rivalTints.count], label: selected == rn.host ? LD(rn.name) : nil, size: 26))
         }
         agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
         v.addAnnotations(agentMarks)

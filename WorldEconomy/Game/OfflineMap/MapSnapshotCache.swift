@@ -118,7 +118,7 @@ final class MapSnapshotCache: ObservableObject {
         let here = e.state.agent.houseID
         let houses = e.state.safehouses.sorted { ($0.id == here ? 0 : 1, $0.id) < ($1.id == here ? 0 : 1, $1.id) }
         for h in houses {
-            let city = h.city ?? e.name(h.country)
+            let city = h.city ?? LD(e.name(h.country))
             let k = Self.cityKey(country: h.country, city: city)
             guard !seen.contains(k) else { continue }
             seen.insert(k)
@@ -129,7 +129,7 @@ final class MapSnapshotCache: ObservableObject {
             let k = Self.routeKey(r)
             guard !seen.contains(k), r.path.count > 1 else { continue }
             seen.insert(k)
-            out.append((k, .route(title: "\(e.name(r.origin)) → \(e.name(r.dest))", country: r.origin, path: r.path)))
+            out.append((k, .route(title: "\(LD(e.name(r.origin))) → \(LD(e.name(r.dest)))", country: r.origin, path: r.path)))
         }
         return out
     }

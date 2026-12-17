@@ -86,7 +86,7 @@ struct FlowSheet: View {
         .confirmationDialog(LS("转运到哪里？"), isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
             if let lot = moving, let e = game.engine {
                 ForEach(e.transferTargets(lot.id), id: \.country) { t in
-                    Button(LS("{0} · 运费 {1}", e.name(t.country), Money.format(t.fee))) {
+                    Button(LS("{0} · 运费 {1}", LD(e.name(t.country)), Money.format(t.fee))) {
                         var msg: String?
                         game.act { eng in
                             switch eng.transferStock(lot.id, to: t.country) {
@@ -181,7 +181,7 @@ struct FlowSheet: View {
                     Text(LD(g?.emoji ?? "📦")).font(.system(size: 20))
                         .frame(width: 36, height: 36).gameGlass(Circle(), tint: b.smuggling ? GameColor.purple : GameColor.mode(b.mode))
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("\(g?.name ?? b.good) · \(e.name(b.origin)) → \(b.city ?? e.name(b.dest))").font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
+                        Text("\(LD(g?.name ?? b.good)) · \(LD(e.name(b.origin))) → \(LD(b.city ?? LD(e.name(b.dest))))").font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
                         Text(LS("第 {0} 天 · {1}{2} · 货值 {3}", b.day, b.mode.name, b.smuggling ? LS(" · 走私") : "", Money.format(b.value))).font(.caption).glassText(.white.opacity(0.7))
                     }
                     Spacer(minLength: 4)
@@ -238,8 +238,8 @@ struct FlowSheet: View {
             HStack(spacing: 10) {
                 Text(LD(g?.emoji ?? "📦")).font(.system(size: 20)).frame(width: 36, height: 36).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("\(g?.name ?? lot.good) · \(lot.city ?? e.name(lot.country))").font(.subheadline.weight(.semibold)).glassText()
-                    Text(LS("{0} · {1} · 每天 {2}", e.name(lot.country), own ? LS("自己的仓库") : LS("租的仓库"), Money.format(fee))).font(.caption).glassText(.white.opacity(0.7))
+                    Text("\(LD(g?.name ?? lot.good)) · \(lot.city ?? LD(e.name(lot.country)))").font(.subheadline.weight(.semibold)).glassText()
+                    Text(LS("{0} · {1} · 每天 {2}", LD(e.name(lot.country)), own ? LS("自己的仓库") : LS("租的仓库"), Money.format(fee))).font(.caption).glassText(.white.opacity(0.7))
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 2) {
@@ -329,7 +329,7 @@ struct FlowSheet: View {
             let c: Color = r.2 >= 1 ? GameColor.coral : r.2 >= 0.7 ? GameColor.amber : GameColor.mint
             VStack(alignment: .leading, spacing: 6) {
                 HStack {
-                    Text("\(Flags.emoji(r.0)) \(e.name(r.0)) · \(g?.emoji ?? "") \(g?.name ?? r.1)").font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
+                    Text("\(Flags.emoji(r.0)) \(LD(e.name(r.0))) · \(g?.emoji ?? "") \(LD(g?.name ?? r.1))").font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
                     Spacer()
                     Text(LD(r.2 >= 1 ? LS("下批卖 {0}%", Int((e.sellShare(r.0, r.1) * 100).rounded())) : LS("还卖得动"))).font(.caption.weight(.semibold)).glassText(c)
                 }

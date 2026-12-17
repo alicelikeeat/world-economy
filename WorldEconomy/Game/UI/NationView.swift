@@ -63,7 +63,7 @@ struct NationPane: View {
                     ScrollView(.horizontal, showsIndicators: false) {
                         HStack(spacing: 6) {
                             ForEach(e.nationHosts, id: \.self) { h in
-                                MiniGlassButton(title: e.name(h), tint: h == chosenHost ? GameColor.mint : nil) { host = h }
+                                MiniGlassButton(title: LD(e.name(h)), tint: h == chosenHost ? GameColor.mint : nil) { host = h }
                             }
                         }
                     }
@@ -114,11 +114,11 @@ struct NationPane: View {
                 if let o = e.proxyFigure(chosenHost) {
                     Label(LS("靠「{0}」夺权，大约 {1}% 能成", o.codename, Int(e.proxyChance(chosenHost) * 100)), systemImage: "person.badge.key.fill").font(.caption2.weight(.semibold)).glassText(GameColor.amber)
                 } else {
-                    Label(LS("要在{0}有一个三级以上的代理人", e.name(chosenHost)), systemImage: "person.badge.key").font(.caption2).glassText(.white.opacity(0.6))
+                    Label(LS("要在{0}有一个三级以上的代理人", LD(e.name(chosenHost))), systemImage: "person.badge.key").font(.caption2).glassText(.white.opacity(0.6))
                 }
             }
             if m.id == "seastead", let s = e.nearestSeastead(chosenHost) {
-                Label(LS("离{0}最近的公海礁盘：{1}", e.name(chosenHost), s.name), systemImage: "water.waves").font(.caption2).glassText(GameColor.sky)
+                Label(LS("离{0}最近的公海礁盘：{1}", LD(e.name(chosenHost)), s.name), systemImage: "water.waves").font(.caption2).glassText(GameColor.sky)
             }
             HStack {
                 if let block { Text(LD(block)).font(.caption2).glassText(GameColor.coral.opacity(0.9)).lineLimit(2) }
@@ -260,7 +260,7 @@ struct NationPane: View {
                     HStack(spacing: 10) {
                         Image(systemName: u.symbol).font(.subheadline.weight(.bold)).glassText(GameColor.coral).frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("\(u.name)\(mine + merc > 0 ? " × \(mine + merc)" : "")").font(.footnote.weight(.semibold)).glassText()
+                            Text("\(LD(u.name))\(mine + merc > 0 ? " × \(mine + merc)" : "")").font(.footnote.weight(.semibold)).glassText()
                             Text(LS("军力 {0} · 每天 {1}{2}", Int(u.power), Money.format(u.upkeep), merc > 0 ? LS(" · 其中 {0} 支雇佣兵", merc) : "")).font(.caption2).glassText(.white.opacity(0.65))
                         }
                         Spacer()
@@ -320,7 +320,7 @@ struct NationPane: View {
         }
         .confirmationDialog(LS("去救谁？"), isPresented: $rescueOpen, titleVisibility: .visible) {
             ForEach(e.arrestedOperatives) { o in
-                Button(LS("「{0}」· 关在{1}", o.codename, e.name(o.country))) { game.act { $0.specialRescue(o.id) } }
+                Button(LS("「{0}」· 关在{1}", o.codename, LD(e.name(o.country)))) { game.act { $0.specialRescue(o.id) } }
             }
             Button(LS("取消"), role: .cancel) {}
         }
@@ -338,10 +338,10 @@ struct NationPane: View {
             Text(LS("每十天各国会重新掂量你：正统越高、在当地渗透越深、是你盟友，越容易承认；警觉高的大国可能制裁你。拿到 {0} 个国家的承认就赢了。", d?.recognizeWin ?? 12))
                 .font(.caption2).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             if !n.recognized.isEmpty {
-                Text(LS("承认你的：") + n.recognized.map { e.name($0) }.joined(separator: LS("、"))).font(.caption).glassText(GameColor.mint)
+                Text(LS("承认你的：") + n.recognized.map { LD(e.name($0)) }.joined(separator: LS("、"))).font(.caption).glassText(GameColor.mint)
             }
             if !n.sanctions.isEmpty {
-                Text(LS("在制裁你的：") + n.sanctions.map { e.name($0) }.joined(separator: LS("、"))).font(.caption).glassText(GameColor.coral)
+                Text(LS("在制裁你的：") + n.sanctions.map { LD(e.name($0)) }.joined(separator: LS("、"))).font(.caption).glassText(GameColor.coral)
             }
             HStack {
                 let cd = e.lobbyCooldownLeft
@@ -354,7 +354,7 @@ struct NationPane: View {
         .empireCard(tint: GameColor.mint.opacity(0.4))
         .confirmationDialog(LS("去哪国游说？"), isPresented: $lobbyOpen, titleVisibility: .visible) {
             ForEach(e.lobbyTargets, id: \.self) { c in
-                Button("\(e.name(c))\(n.sanctions.contains(c) ? LS(" · 劝它解除制裁") : "") · \(Int(e.lobbyChance(c) * 100))%") { game.act { $0.lobby(c) } }
+                Button("\(LD(e.name(c)))\(n.sanctions.contains(c) ? LS(" · 劝它解除制裁") : "") · \(Int(e.lobbyChance(c) * 100))%") { game.act { $0.lobby(c) } }
             }
             Button(LS("取消"), role: .cancel) {}
         }
@@ -401,7 +401,7 @@ struct NationPane: View {
                         HStack(spacing: 10) {
                             Image(systemName: "eye.trianglebadge.exclamationmark.fill").glassText(GameColor.amber)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(LS("{0}在{1}筹备建国", r?.name ?? LS("某集团"), e.name(p.host))).font(.footnote.weight(.semibold)).glassText()
+                                Text(LS("{0}在{1}筹备建国", r?.name ?? LS("某集团"), LD(e.name(p.host)))).font(.footnote.weight(.semibold)).glassText()
                                 Text(LS("还有 {0} 天", max(0, p.day - e.state.dayInt))).font(.caption2).glassText(.white.opacity(0.7))
                             }
                             Spacer()

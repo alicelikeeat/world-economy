@@ -100,7 +100,7 @@ struct BasesPane: View {
                                 .frame(width: 28, height: 28).gameGlass(Circle(), tint: GameColor.purple)
                             VStack(alignment: .leading, spacing: 0) {
                                 Text(LD(e.houseName(h))).font(.caption.weight(.semibold)).glassText()
-                                Text(LS("{0} · 渗透 {1}%", e.name(h.country), Int(((e.cstate(h.country)?.penetration ?? 0) * 100).rounded()))).font(.caption2).glassText(.white.opacity(0.65))
+                                Text(LS("{0} · 渗透 {1}%", LD(e.name(h.country)), Int(((e.cstate(h.country)?.penetration ?? 0) * 100).rounded()))).font(.caption2).glassText(.white.opacity(0.65))
                             }
                             Spacer()
                             let reason = e.state.isSpectator ? LS("旁观模式") : e.canMakeBase(house: h.id)
@@ -245,7 +245,7 @@ struct BaseSheet: View {
                     .frame(width: 62, height: 62).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 4) {
                     Text(LD(e.baseName(b))).font(.title2.bold()).glassText()
-                    Text(LS("{0} · 第 {1} 天建立", e.name(b.country), b.founded)).font(.footnote).glassText(.white.opacity(0.75))
+                    Text(LS("{0} · 第 {1} 天建立", LD(e.name(b.country)), b.founded)).font(.footnote).glassText(.white.opacity(0.75))
                     HStack(spacing: 8) {
                         BaseLevelDots(level: b.level)
                         Text(LS("{0} 级", b.level)).font(.caption.weight(.bold)).glassText(GameColor.amber)
@@ -353,7 +353,7 @@ struct BaseSheet: View {
                 Spacer()
                 ForEach(d.cuts) { c in
                     Button { guarded(nil) { $0.setBaseCut(b.id, c.id) } } label: {
-                        Text("\(c.name) \(Int(c.share * 100))%").font(.caption.weight(.semibold)).lineLimit(1)
+                        Text("\(LD(c.name)) \(Int(c.share * 100))%").font(.caption.weight(.semibold)).lineLimit(1)
                             .glassText(b.cut == c.id ? GameColor.amber : .white.opacity(0.7))
                             .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
                     }
@@ -413,7 +413,7 @@ struct BaseSheet: View {
             if let t = turf, let r = e.rival(t.rival) {
                 HStack(spacing: 8) {
                     Image(systemName: "flag.2.crossed.fill").font(.caption.weight(.bold)).glassText(RivalTint.color(r.color))
-                    Text(LS("{0}在{1}有地盘", r.name, e.name(t.country))).font(.caption).glassText(.white.opacity(0.8))
+                    Text(LS("{0}在{1}有地盘", r.name, LD(e.name(t.country)))).font(.caption).glassText(.white.opacity(0.8))
                     Spacer()
                     let reason = e.canTurf(b.id)
                     MiniGlassButton(title: LS("去抢"), enabled: reason == nil && !locked, tint: GameColor.coral) {
@@ -440,7 +440,7 @@ struct BaseSheet: View {
                     Image(systemName: k?.symbol ?? "person.fill").font(.caption.weight(.bold)).glassText(GameColor.purple)
                         .frame(width: 30, height: 30).gameGlass(Circle(), tint: GameColor.purple)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text("\(c.name) · \(Flags.emoji(c.country)) \(e.name(c.country))").font(.caption.weight(.semibold)).lineLimit(1).glassText()
+                        Text("\(LD(c.name)) · \(Flags.emoji(c.country)) \(LD(e.name(c.country)))").font(.caption.weight(.semibold)).lineLimit(1).glassText()
                         Text(LD(k?.text ?? "")).font(.caption2).lineLimit(1).glassText(.white.opacity(0.6))
                     }
                     Spacer(minLength: 4)
@@ -487,7 +487,7 @@ struct BaseSheet: View {
                 Text(LS("从代理人里提拔")).font(.caption.weight(.bold)).glassText(GameColor.purple)
                 ForEach(ops.prefix(4)) { o in
                     let boss = e.bossFrom(o)
-                    candidate(e, boss, subtitle: "\(e.opDef.specialty(o.specialty).name) · \(e.name(o.country))", button: LS("提拔")) {
+                    candidate(e, boss, subtitle: "\(LD(e.opDef.specialty(o.specialty).name)) · \(LD(e.name(o.country)))", button: LS("提拔")) {
                         guarded(nil) { _ = $0.promoteBoss(b.id, operative: o.id) }
                     }
                 }

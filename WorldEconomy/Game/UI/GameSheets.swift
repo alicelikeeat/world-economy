@@ -142,7 +142,7 @@ struct RoutesSheet: View {
                 Image(systemName: r.mode.symbol).glassText(tint)
                     .frame(width: 32, height: 32).gameGlass(Circle(), tint: tint)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("\(e.name(r.origin)) → \(e.name(r.dest))").font(.headline).glassText()
+                    Text("\(LD(e.name(r.origin))) → \(LD(e.name(r.dest)))").font(.headline).glassText()
                     Text(LS("{0} {1} · {2} · {3} 公里", g?.emoji ?? "", g?.name ?? r.goodID, r.mode.name, Int(r.lengthKm))).font(.caption).glassText(.white.opacity(0.7))
                 }
                 Spacer()
@@ -194,7 +194,7 @@ struct RoutesSheet: View {
             let c: Color = lv >= 1 ? GameColor.coral : lv >= 0.7 ? GameColor.amber : GameColor.mint
             HStack(spacing: 6) {
                 Image(systemName: "chart.bar.fill").font(.caption2).glassText(c)
-                Text(LD(lv >= 1 ? LS("{0}的这种货饱和了，下批只能卖 {1}%", e.name(r.dest), Int((e.sellShare(r.dest, r.goodID) * 100).rounded())) : LS("{0}的市场 {1}% 满", e.name(r.dest), Int((min(1, lv) * 100).rounded()))))
+                Text(LD(lv >= 1 ? LS("{0}的这种货饱和了，下批只能卖 {1}%", LD(e.name(r.dest)), Int((e.sellShare(r.dest, r.goodID) * 100).rounded())) : LS("{0}的市场 {1}% 满", LD(e.name(r.dest)), Int((min(1, lv) * 100).rounded()))))
                     .font(.caption).lineLimit(1).minimumScaleFactor(0.8).glassText(c)
                 Spacer()
                 Text(LD([LS("流量小"), LS("流量中"), LS("流量大"), LS("主干线")][tier])).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.7))
@@ -301,7 +301,7 @@ struct NewRouteSheet: View {
                                 Button {
                                     origin = r.dest; dest = r.origin
                                 } label: {
-                                    Label(LS("掉个头：从{0}发往{1}", e.name(r.dest), e.name(r.origin)), systemImage: "arrow.left.arrow.right")
+                                    Label(LS("掉个头：从{0}发往{1}", LD(e.name(r.dest)), LD(e.name(r.origin))), systemImage: "arrow.left.arrow.right")
                                         .font(.subheadline.weight(.semibold)).glassText(GameColor.sky)
                                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                                 }
@@ -416,7 +416,7 @@ struct NewRouteSheet: View {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(originChoices(e), id: \.self) { o in
-                        chip(e.name(o) + (o == e.state.hq ? LS(" · 总部") : ""), selected: origin == o, tint: GameColor.mint) { origin = o }
+                        chip(LD(e.name(o)) + (o == e.state.hq ? LS(" · 总部") : ""), selected: origin == o, tint: GameColor.mint) { origin = o }
                     }
                 }
                 .padding(2)
@@ -760,7 +760,7 @@ struct AgentSheet: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(LD(e.protagonist.bio)).font(.footnote).lineSpacing(2).glassText(.white.opacity(0.85))
                 HStack(spacing: 6) {
-                    pill(LS("藏身 {0}", e.name(e.agent.location)), "mappin.and.ellipse", GameColor.amber)
+                    pill(LS("藏身 {0}", LD(e.name(e.agent.location))), "mappin.and.ellipse", GameColor.amber)
                     pill(LS("假死 {0} 次", e.agent.fakeDeaths), "theatermasks.fill", .white)
                     pill(LS("脱身 {0} 次", e.agent.escapes), "figure.run", GameColor.mint)
                 }
@@ -900,7 +900,7 @@ struct AgentSheet: View {
             Text(LS("在地图上点一个国家，选「暗中资助」，或者在灾难发生时出手相救。声望越高，各国海关越手下留情；受助的国家会暗中帮灯塔通风报信，让包围圈收得更慢。"))
                 .font(.caption).glassText(.white.opacity(0.75))
             if !a.allies.isEmpty {
-                AllyChips(items: a.allies.map { e.name($0) })
+                AllyChips(items: a.allies.map { LD(e.name($0)) })
             }
             Text(LS("善举 {0} 次 · 盟友 {1} 个", a.heroActs, a.allies.count)).font(.caption2).glassText(.white.opacity(0.6))
         }

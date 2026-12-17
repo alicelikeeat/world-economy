@@ -949,10 +949,10 @@ struct GameEngine {
     }
 
     func fill(_ s: String, country: String? = nil, a: String? = nil, b: String? = nil, region: String? = nil, cost: Double = 0) -> String {
-        var t = s
-        if let country { t = t.replacingOccurrences(of: "{country}", with: name(country)) }
-        if let a { t = t.replacingOccurrences(of: "{a}", with: name(a)) }
-        if let b { t = t.replacingOccurrences(of: "{b}", with: name(b)) }
+        var t = L10n.shared.t(s)
+        if let country { t = t.replacingOccurrences(of: "{country}", with: LD(name(country))) }
+        if let a { t = t.replacingOccurrences(of: "{a}", with: LD(name(a))) }
+        if let b { t = t.replacingOccurrences(of: "{b}", with: LD(name(b))) }
         if let region { t = t.replacingOccurrences(of: "{region}", with: regionName(region)) }
         t = t.replacingOccurrences(of: "{cost}", with: Money.format(cost))
         t = t.replacingOccurrences(of: "{cash}", with: Money.format(max(1, netWorth * 0.15)))
