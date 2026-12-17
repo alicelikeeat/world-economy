@@ -232,14 +232,14 @@ struct GamePlayView: View {
     private func topBar(_ e: GameEngine) -> some View {
         VStack(spacing: 8) {
             HStack(alignment: .top, spacing: 8) {
-                statsCapsule(e)
+                AnyView(statsCapsule(e))
                 Spacer(minLength: 4)
-                timeCapsule(e)
+                AnyView(timeCapsule(e))
             }
-            enforcementBar(e)
-            agentChip(e)
-            if e.isAutoManaged { AutoManageBanner(game: game, engine: e, open: { sheet = $0 }).gameGlassID("auto", in: glassNS) }
-            if e.ex.wanted { wantedBanner(e) }
+            AnyView(enforcementBar(e))
+            AnyView(agentChip(e))
+            if e.isAutoManaged { AnyView(AutoManageBanner(game: game, engine: e, open: { sheet = $0 }).gameGlassID("auto", in: glassNS)) }
+            if e.ex.wanted { AnyView(wantedBanner(e)) }
         }
     }
 
@@ -405,6 +405,13 @@ struct GamePlayView: View {
 
     private func bottomBar(_ e: GameEngine) -> some View {
         HStack(spacing: 10) {
+            AnyView(navButtons(e))
+            AnyView(actionButtons(e))
+        }
+        .frame(maxWidth: 560)
+    }
+
+    private func navButtons(_ e: GameEngine) -> some View {
             HStack(spacing: 2) {
                 navButton(LS("航线"), "point.topleft.down.to.point.bottomright.curvepath", badge: e.state.routes.count) { sheet = .routes }
                 navButton(LS("升级"), "sparkles", dot: hasAffordableUpgrade(e)) { sheet = .upgrades }
@@ -415,7 +422,10 @@ struct GamePlayView: View {
             .padding(4)
             .gameCapsule(interactive: true)
             .gameGlassID("nav", in: glassNS)
+    }
 
+    private func actionButtons(_ e: GameEngine) -> some View {
+        HStack(spacing: 10) {
             if e.state.isSpectator {
                 if e.canMeddleAtAll, let m = e.meddle {
                     Button { sheet = .meddle } label: {
@@ -455,7 +465,6 @@ struct GamePlayView: View {
                 .gameGlassID("autoBtn", in: glassNS)
             }
         }
-        .frame(maxWidth: 560)
     }
 
     private func navButton(_ title: String, _ symbol: String, badge: Int? = nil, dot: Bool = false, action: @escaping () -> Void) -> some View {

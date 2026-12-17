@@ -46,19 +46,20 @@ struct ChaseView: View {
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
+            // 1.13.1：每块用 AnyView 隔开，免得类型套得太深（iOS 27 真机上会把主线程栈用完）
             switch mode {
-            case .apple: streetMap.ignoresSafeArea()
-            case .pack: packMap.ignoresSafeArea()
-            case .snapshot: snapshotMap.ignoresSafeArea()
-            case .schematic: schematic.ignoresSafeArea()
+            case .apple: AnyView(streetMap.ignoresSafeArea())
+            case .pack: AnyView(packMap.ignoresSafeArea())
+            case .snapshot: AnyView(snapshotMap.ignoresSafeArea())
+            case .schematic: AnyView(schematic.ignoresSafeArea())
             }
             LinearGradient(colors: [.black.opacity(0.55), .clear, .clear, .black.opacity(0.65)], startPoint: .top, endPoint: .bottom)
                 .ignoresSafeArea().allowsHitTesting(false)
             GlassGroup(spacing: 12) {
                 VStack(spacing: 10) {
-                    header
+                    AnyView(header)
                     Spacer(minLength: 0)
-                    if let r = chase.result { resultCard(r) } else { exitList }
+                    if let r = chase.result { AnyView(resultCard(r)) } else { AnyView(exitList) }
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8)
                 .frame(maxWidth: 560)
