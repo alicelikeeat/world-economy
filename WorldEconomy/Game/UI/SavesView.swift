@@ -100,36 +100,36 @@ struct SavesView: View {
         ScrollView {
             GlassGroup(spacing: 10) {
                 VStack(alignment: .leading, spacing: 12) {
-                    SheetTitle(title: "存档", subtitle: "每一局都有自己的存档，自动存档会留最近 3 份，坏了能往回退。")
+                    SheetTitle(title: LS("存档"), subtitle: LS("每一局都有自己的存档，自动存档会留最近 3 份，坏了能往回退。"))
                     actions
                     if let note {
-                        Text(note).font(.caption).glassText(GameColor.amber)
+                        Text(LD(note)).font(.caption).glassText(GameColor.amber)
                             .padding(.horizontal, 12).padding(.vertical, 8).gameCapsule(tint: GameColor.amber.opacity(0.3))
                     }
                     if saves.isEmpty {
-                        Text("还没有存档。开一局，游戏会自动存。")
+                        Text(LS("还没有存档。开一局，游戏会自动存。"))
                             .font(.callout).glassText(.white.opacity(0.75))
                             .padding(16).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
                     }
                     ForEach(saves) { m in card(m) }
-                    Text("存档只保存在这台设备上。想换手机或者留个备份，用「导出」存到「文件」里，再在新手机上「导入」。")
+                    Text(LS("存档只保存在这台设备上。想换手机或者留个备份，用「导出」存到「文件」里，再在新手机上「导入」。"))
                         .font(.caption).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 30)
             }
         }
         .onAppear(perform: reload)
-        .alert("重命名存档", isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
-            TextField("名字", text: $newName)
-            Button("取消", role: .cancel) { renaming = nil }
-            Button("保存") {
+        .alert(LS("重命名存档"), isPresented: Binding(get: { renaming != nil }, set: { if !$0 { renaming = nil } })) {
+            TextField(LS("名字"), text: $newName)
+            Button(LS("取消"), role: .cancel) { renaming = nil }
+            Button(LS("保存")) {
                 if let m = renaming { SaveSlots.rename(m.id, to: newName) }
                 renaming = nil
                 reload()
             }
         }
-        .confirmationDialog(deleting.map { "删除「\($0.name)」？" } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
-            Button("删除，连同自动备份", role: .destructive) {
+        .confirmationDialog(deleting.map { LS("删除「{0}」？", $0.name) } ?? "", isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), titleVisibility: .visible) {
+            Button(LS("删除，连同自动备份"), role: .destructive) {
                 if let m = deleting {
                     if m.id == game.activeSlotID { game.quitToMenu() }
                     SaveSlots.delete(m.id)
@@ -137,27 +137,27 @@ struct SavesView: View {
                 deleting = nil
                 reload()
             }
-            Button("取消", role: .cancel) { deleting = nil }
+            Button(LS("取消"), role: .cancel) { deleting = nil }
         } message: {
-            Text("删掉以后找不回来。想留着的话，先导出一份到「文件」。")
+            Text(LS("删掉以后找不回来。想留着的话，先导出一份到「文件」。"))
         }
-        .confirmationDialog("回到较早的自动存档", isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(LS("回到较早的自动存档"), isPresented: Binding(get: { restoring != nil }, set: { if !$0 { restoring = nil } }), titleVisibility: .visible) {
             if let m = restoring {
                 ForEach(Array(SaveSlots.backups(m.id).enumerated()), id: \.offset) { _, b in
-                    Button("第 \(b.day) 天（\(b.date.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))))）") {
+                    Button(LS("第 {0} 天（{1}）", b.day, b.date.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))))) {
                         if m.id == game.activeSlotID { game.quitToMenu() }
-                        note = SaveSlots.restore(m.id, backup: b.n) ? "已回到第 \(b.day) 天，现在的进度留成了备份" : "这份备份读不出来"
+                        note = SaveSlots.restore(m.id, backup: b.n) ? LS("已回到第 {0} 天，现在的进度留成了备份", b.day) : LS("这份备份读不出来")
                         restoring = nil
                         reload()
                     }
                 }
             }
-            Button("取消", role: .cancel) { restoring = nil }
+            Button(LS("取消"), role: .cancel) { restoring = nil }
         }
         .fileExporter(isPresented: $showExport, document: exportDoc, contentType: .json, defaultFilename: exportName) { r in
             switch r {
-            case .success: note = "已导出到「文件」"
-            case .failure(let e): note = "导出没成功：\(e.localizedDescription)"
+            case .success: note = LS("已导出到「文件」")
+            case .failure(let e): note = LS("导出没成功：{0}", e.localizedDescription)
             }
         }
         .fileImporter(isPresented: $showImport, allowedContentTypes: [.json]) { r in
@@ -168,12 +168,12 @@ struct SavesView: View {
                 do {
                     let d = try Data(contentsOf: url)
                     let m = try SaveSlots.importData(d)
-                    note = "已导入「\(m.name)」，第 \(m.day) 天"
+                    note = LS("已导入「{0}」，第 {1} 天", m.name, m.day)
                 } catch {
-                    note = (error as? SaveError)?.errorDescription ?? "导入没成功：\(error.localizedDescription)"
+                    note = (error as? SaveError)?.errorDescription ?? LS("导入没成功：{0}", error.localizedDescription)
                 }
                 reload()
-            case .failure(let e): note = "没能打开文件：\(e.localizedDescription)"
+            case .failure(let e): note = LS("没能打开文件：{0}", e.localizedDescription)
             }
         }
     }
@@ -185,19 +185,19 @@ struct SavesView: View {
     private var actions: some View {
         HStack(spacing: 8) {
             if game.engine != nil {
-                pill("另存一份", "square.and.arrow.down.on.square", GameColor.mint) {
+                pill(LS("另存一份"), "square.and.arrow.down.on.square", GameColor.mint) {
                     _ = game.saveCopy()
                     reload()
                 }
             }
-            pill("导入", "square.and.arrow.down", .cyan) { showImport = true }
+            pill(LS("导入"), "square.and.arrow.down", .cyan) { showImport = true }
             Spacer(minLength: 0)
         }
     }
 
     private func pill(_ t: String, _ sym: String, _ c: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(t, systemImage: sym).font(.subheadline.weight(.semibold)).glassText(c)
+            Label(LD(t), systemImage: sym).font(.subheadline.weight(.semibold)).glassText(c)
                 .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -220,41 +220,41 @@ struct SavesView: View {
                 .frame(width: 124, height: 62).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(.white.opacity(0.18), lineWidth: 0.6))
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(m.name).font(.headline).lineLimit(1).glassText()
-                    Text("第 \(m.day) 天 · 总部\(country) · \(diff)").font(.caption).glassText(.white.opacity(0.75)).lineLimit(1)
-                    Text(m.updated.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN")))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.6))
+                    Text(LD(m.name)).font(.headline).lineLimit(1).glassText()
+                    Text(LS("第 {0} 天 · 总部{1} · {2}", m.day, country, diff)).font(.caption).glassText(.white.opacity(0.75)).lineLimit(1)
+                    Text(LD(m.updated.formatted(.dateTime.year().month().day().hour().minute().locale(Locale(identifier: "zh_CN"))))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.6))
                 }
                 Spacer(minLength: 0)
             }
             HStack(spacing: 6) {
                 chip(m.mode.name, m.mode == .spectator ? GameColor.amber : GameColor.purple)
                 chip(m.kindName, .white)
-                if current { chip("正在玩", GameColor.mint) }
-                if m.finished { chip(m.won ? "已获胜" : "已结束", m.won ? GameColor.mint : GameColor.coral) }
+                if current { chip(LS("正在玩"), GameColor.mint) }
+                if m.finished { chip(m.won ? LS("已获胜") : LS("已结束"), m.won ? GameColor.mint : GameColor.coral) }
                 Spacer(minLength: 0)
-                Text("\(m.routes) 条航线 · \(m.houses) 间安全屋").font(.caption2).glassText(.white.opacity(0.6)).lineLimit(1)
+                Text(LS("{0} 条航线 · {1} 间安全屋", m.routes, m.houses)).font(.caption2).glassText(.white.opacity(0.6)).lineLimit(1)
             }
             HStack(spacing: 6) {
                 if !m.finished && !current {
-                    smallButton("读档", "play.fill", GameColor.mint) {
-                        if game.load(slot: m.id) { onLoaded?(); dismiss() } else { note = "这个存档读不出来"; reload() }
+                    smallButton(LS("读档"), "play.fill", GameColor.mint) {
+                        if game.load(slot: m.id) { onLoaded?(); dismiss() } else { note = LS("这个存档读不出来"); reload() }
                     }
                 }
-                smallButton("改名", "pencil", .white) { newName = m.name; renaming = m }
-                smallButton("复制", "plus.square.on.square", .white) { _ = SaveSlots.duplicate(m.id); reload() }
-                smallButton("导出", "square.and.arrow.up", .cyan) {
+                smallButton(LS("改名"), "pencil", .white) { newName = m.name; renaming = m }
+                smallButton(LS("复制"), "plus.square.on.square", .white) { _ = SaveSlots.duplicate(m.id); reload() }
+                smallButton(LS("导出"), "square.and.arrow.up", .cyan) {
                     if current { game.save() }
                     do {
                         exportDoc = SaveFileDocument(data: try SaveSlots.exportData(m.id))
                         exportName = SaveSlots.exportFilename(m.id)
                         showExport = true
-                    } catch { note = "导出没成功：\(error.localizedDescription)" }
+                    } catch { note = LS("导出没成功：{0}", error.localizedDescription) }
                 }
                 Menu {
                     if m.backups > 0 {
-                        Button { restoring = m } label: { Label("回到较早的自动存档", systemImage: "clock.arrow.circlepath") }
+                        Button { restoring = m } label: { Label(LS("回到较早的自动存档"), systemImage: "clock.arrow.circlepath") }
                     }
-                    Button(role: .destructive) { deleting = m } label: { Label("删除", systemImage: "trash") }
+                    Button(role: .destructive) { deleting = m } label: { Label(LS("删除"), systemImage: "trash") }
                 } label: {
                     Image(systemName: "ellipsis").font(.subheadline.weight(.bold)).glassText()
                         .frame(width: 36, height: 32).contentShape(Capsule())
@@ -267,13 +267,13 @@ struct SavesView: View {
     }
 
     private func chip(_ t: String, _ c: Color) -> some View {
-        Text(t).font(.caption2.weight(.semibold)).glassText(c)
+        Text(LD(t)).font(.caption2.weight(.semibold)).glassText(c)
             .padding(.horizontal, 8).padding(.vertical, 3).gameCapsule(tint: c.opacity(0.2))
     }
 
     private func smallButton(_ t: String, _ sym: String, _ c: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(t, systemImage: sym).font(.caption.weight(.semibold)).lineLimit(1).glassText(c)
+            Label(LD(t), systemImage: sym).font(.caption.weight(.semibold)).lineLimit(1).glassText(c)
                 .padding(.horizontal, 10).frame(height: 32).contentShape(Capsule())
         }
         .buttonStyle(.plain)

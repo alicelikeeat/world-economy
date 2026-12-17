@@ -29,7 +29,9 @@ struct DarkCurrentRoot: View {
     private let shot: DarkShot? = {
         let args = ProcessInfo.processInfo.arguments
         guard let i = args.firstIndex(of: "-shot"), i + 1 < args.count else { return nil }
-        return DarkShot(rawValue: args[i + 1])
+        var name = args[i + 1]
+        for l in ["_en", "_ja", "_es", "_zh"] where name.hasSuffix(l) { name.removeLast(l.count) }
+        return DarkShot(rawValue: name)
     }()
 
     var body: some View {
@@ -124,12 +126,12 @@ struct DarkShotHost: View {
         g.demo(days: 90)
         g.stop()
         guard let s = g.engine?.state else { return }
-        SaveSlots.create(s, name: "第一局 · 中国 · 普通", kind: .manual)
+        SaveSlots.create(s, name: LS("第一局 · 中国 · 普通"), kind: .manual)
         var s2 = s
         s2.hq = "BRA"
         s2.day = 263
         s2.spectator = true
-        SaveSlots.create(s2, name: "巴西 · AI 旁观", kind: .imported)
+        SaveSlots.create(s2, name: LS("巴西 · AI 旁观"), kind: .imported)
         SaveSlots.activeID = nil
     }
 
@@ -139,9 +141,9 @@ struct DarkShotHost: View {
             PlacesData.shared.all.first { $0.kind == .city && $0.name == name && $0.country == c }?.point ?? GeoPoint(lat: 31.23, lon: 121.47)
         }
         OfflinePackManager.shared.useDemo([
-            ("上海", "CHN", p("上海", "CHN"), .city, .complete, 1),
-            ("新加坡", "SGP", p("新加坡", "SGP"), .district, .complete, 1),
-            ("鹿特丹", "NLD", p("鹿特丹", "NLD"), .district, .downloading, 0.62),
+            (LS("上海"), "CHN", p(LS("上海"), "CHN"), .city, .complete, 1),
+            (LS("新加坡"), "SGP", p(LS("新加坡"), "SGP"), .district, .complete, 1),
+            (LS("鹿特丹"), "NLD", p(LS("鹿特丹"), "NLD"), .district, .downloading, 0.62),
         ])
     }
 }

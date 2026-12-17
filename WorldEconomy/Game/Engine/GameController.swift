@@ -79,7 +79,7 @@ final class GameController: ObservableObject {
         applyRate()
         objectWillChange.send()
         if wasForced && engine != nil {
-            showToast(m.lowPower ? "低电量模式：画面已切到省电" : "手机有点热，画面已自动切到省电")
+            showToast(m.lowPower ? LS("低电量模式：画面已切到省电") : LS("手机有点热，画面已自动切到省电"))
         }
     }
 
@@ -151,7 +151,7 @@ final class GameController: ObservableObject {
         guard let loaded = SaveStore.loadActive(), !loaded.state.outcome.isOver else { return false }
         let s = loaded.state
         if loaded.usedBackup > 0 {
-            showToast("存档读不出来，已回到第 \(s.dayInt) 天的自动存档")
+            showToast(LS("存档读不出来，已回到第 {0} 天的自动存档", s.dayInt))
             SaveStore.save(s)
         }
         var e = GameEngine(state: s, world: world, cfg: cfg)
@@ -201,8 +201,8 @@ final class GameController: ObservableObject {
     func saveCopy(name: String? = nil) -> SaveMeta? {
         guard let e = engine else { return nil }
         SaveStore.save(e.state)
-        let m = SaveSlots.create(e.state, name: name ?? "\(SaveSlots.defaultName(e.state)) · 第 \(e.state.dayInt) 天", kind: .manual)
-        if m != nil { showToast("已另存一份：第 \(e.state.dayInt) 天") }
+        let m = SaveSlots.create(e.state, name: name ?? LS("{0} · 第 {1} 天", SaveSlots.defaultName(e.state), e.state.dayInt), kind: .manual)
+        if m != nil { showToast(LS("已另存一份：第 {0} 天", e.state.dayInt)) }
         return m
     }
 
@@ -286,7 +286,7 @@ final class GameController: ObservableObject {
         guard let e = engine else { return }
         SaveStore.finish(e.state)
         if e.state.cheated == true || e.state.isSpectator { return }
-        let entry = ScoreEntry(week: e.state.weekly, player: "我", score: e.score, stars: e.state.stars,
+        let entry = ScoreEntry(week: e.state.weekly, player: LS("我"), score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
         Task { await cloud.submit(entry) }
     }
@@ -296,7 +296,7 @@ final class GameController: ObservableObject {
     /// 玩家亲手做的操作。AI 旁观时不让动手（界面都能看），只提示用干预点
     func act(_ f: (inout GameEngine) -> Void) {
         if isSpectating {
-            showToast(engine?.canMeddleAtAll == true ? "旁观模式只能看，想插手请用「干预」" : "旁观模式只能看，这局选的是纯旁观")
+            showToast(engine?.canMeddleAtAll == true ? LS("旁观模式只能看，想插手请用「干预」") : LS("旁观模式只能看，这局选的是纯旁观"))
             return
         }
         mutate(f)
@@ -305,7 +305,7 @@ final class GameController: ObservableObject {
     /// AI 旁观时花干预点
     @discardableResult
     func meddle(_ k: MeddleKind, group: String?, country: String?) -> String? {
-        guard let e = engine else { return "游戏还没开始" }
+        guard let e = engine else { return LS("游戏还没开始") }
         if let err = e.canMeddle(k, group: group, country: country) { return err }
         mutate { $0.applyMeddle(k, group: group, country: country) }
         notify.notificationOccurred(.success)
@@ -372,13 +372,13 @@ final class GameController: ObservableObject {
     }
 
     func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String? = nil, byPilot: Bool = false) async -> String? {
-        guard let e = engine else { return "游戏还没开始" }
-        if e.state.isSpectator && !byPilot { return "旁观模式里航线由 AI 来开" }
+        guard let e = engine else { return LS("游戏还没开始") }
+        if e.state.isSpectator && !byPilot { return LS("旁观模式里航线由 AI 来开") }
         if let err = e.canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
         var path: [GeoPoint]? = nil
         var cps = Set<String>(), closed = Set<String>()
         if mode == .sea {
-            guard let res = await seaPath(from: origin, to: dest) else { return "这两个港口之间暂时找不到能走的航道" }
+            guard let res = await seaPath(from: origin, to: dest) else { return LS("这两个港口之间暂时找不到能走的航道") }
             path = res.path; cps = res.chokepoints; closed = res.closed
         }
         var err: String?
@@ -405,14 +405,14 @@ final class GameController: ObservableObject {
 
     /// 改一条航线：起点、终点、运输方式、货物、报关方式、护航
     func editRoute(_ id: Int, origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, escort: String?) async -> String? {
-        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
-        if e.state.isSpectator { return "旁观模式里航线由 AI 来管" }
+        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return LS("这条航线已经不在了") }
+        if e.state.isSpectator { return LS("旁观模式里航线由 AI 来管") }
         let changed = !(r.origin == origin && r.dest == dest && r.mode == mode && r.goodID == goodID && r.smuggling == smuggling)
         if changed, let err = e.canEditRoute(id, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
         var path: [GeoPoint]? = nil
         var cps = Set<String>(), closed = Set<String>()
         if changed && mode == .sea && e.editNeedsReroute(r, origin: origin, dest: dest, mode: mode) {
-            guard let res = await seaPath(from: origin, to: dest) else { return "这两个港口之间暂时找不到能走的航道" }
+            guard let res = await seaPath(from: origin, to: dest) else { return LS("这两个港口之间暂时找不到能走的航道") }
             path = res.path; cps = res.chokepoints; closed = res.closed
         }
         var err: String?
@@ -428,7 +428,7 @@ final class GameController: ObservableObject {
 
     /// 掉个头
     func reverseRoute(_ id: Int) async -> String? {
-        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
+        guard let e = engine, let r = e.state.routes.first(where: { $0.id == id }) else { return LS("这条航线已经不在了") }
         if let err = e.canReverseRoute(id) { return err }
         return await editRoute(id, origin: r.dest, dest: r.origin, mode: r.mode, goodID: r.goodID, smuggling: r.smuggling, escort: r.escort)
     }
@@ -442,7 +442,7 @@ final class GameController: ObservableObject {
         mutate { $0.setAutoManage(on) }
         pilot = on ? (pilot ?? AutoPilot(seed: UInt64(e.state.dayInt * 31 + 11))) : nil
         notify.notificationOccurred(on ? .success : .warning)
-        showToast(on ? "AI 接手了。随时点「接管」拿回来" : "你接回了集团")
+        showToast(on ? LS("AI 接手了。随时点「接管」拿回来") : LS("你接回了集团"))
     }
 
     func setAutoScope(_ area: String, _ on: Bool) {
@@ -493,7 +493,7 @@ final class GameController: ObservableObject {
         if isSpectating { return }
         var reward: Int?
         mutate { reward = $0.collectBubble(id) }
-        if let reward { showToast("影响力 +\(reward)") }
+        if let reward { showToast(LS("影响力 +{0}", reward)) }
     }
 
     // MARK: 截图用的演示局
@@ -561,7 +561,7 @@ final class GameController: ObservableObject {
         for o in pool.prefix(3) { e.state.cash = max(e.state.cash, 200); _ = e.hire(o.id) }
         // 1.6：一处战区、外星信号、几处关系网
         let d = e.state.dayInt
-        e.state.ex.wars = [WarZone(id: 1, country: "SDN", title: "苏丹内战", endsDay: d + 70)]
+        e.state.ex.wars = [WarZone(id: 1, country: "SDN", title: LS("苏丹内战"), endsDay: d + 70)]
         e.state.ex.alienContact = true
         e.state.ex.alienTrades = 1
         e.state.ex.boons = e.exDef.alien.boons.prefix(1).map(\.id)
@@ -613,7 +613,7 @@ final class GameController: ObservableObject {
     func demoCity(mode: String) {
         guard var e = engine else { return }
         let id = "IND"
-        let city = e.safehouseCities(id).first?.name ?? "孟买"
+        let city = e.safehouseCities(id).first?.name ?? LS("孟买")
         e.state.cash = max(e.state.cash, 600)
         if let i = e.idx(id), e.state.countries[i].penetration < 0.6 { e.state.countries[i].penetration = 0.6 }
         for k in ["warehouse", "front", "estate", "depot"] where e.canBuildFacility(k, country: id, city: city) == nil {
@@ -623,7 +623,7 @@ final class GameController: ObservableObject {
         e.state.pending = nil
         engine = e
         selectedRoute = nil
-        selectedPlace = PlaceRef(name: city, country: id, kindName: e.city(city, in: id)?.capital == true ? "首都" : nil)
+        selectedPlace = PlaceRef(name: city, country: id, kindName: e.city(city, in: id)?.capital == true ? LS("首都") : nil)
         if let p = e.city(city, in: id)?.point { pendingFocus = (p, 90_000) }
         if mode == "citysheet" { requestedSheet = .city(city, id) }
     }
@@ -647,14 +647,14 @@ final class GameController: ObservableObject {
             for _ in 0..<n { e.flowArrive(r.dest); _ = e.flowDeliver(route: r, revenue: max(8, rev)) }
         }
         if let r = e.state.routes.first(where: { $0.smuggling }) ?? e.state.routes.first {
-            e.flowLost(route: r, value: 26, status: "seized", note: "\(r.mode.name)从\(e.name(r.origin))出发，被\(e.name(r.dest))海关查扣")
+            e.flowLost(route: r, value: 26, status: "seized", note: LS("{0}从{1}出发，被{2}海关查扣", r.mode.name, e.name(r.origin), e.name(r.dest)))
         }
         // 几批有代表性的库存：快过期的、能拆解的、走私的
         let d = e.state.dayInt
         var f = e.state.flow ?? FlowState()
         let city = cities.first
         f.stock.append(StockLot(id: 9001, batch: 0, good: "electronics", country: id, city: city, value: 18.4, arrivedDay: d - 40, expiresDay: d + 6, smuggling: false))
-        f.stock.append(StockLot(id: 9002, batch: 0, good: "wine", country: "NGA", city: "拉各斯", value: 9.6, arrivedDay: d - 12, expiresDay: nil, smuggling: true))
+        f.stock.append(StockLot(id: 9002, batch: 0, good: "wine", country: "NGA", city: LS("拉各斯"), value: 9.6, arrivedDay: d - 12, expiresDay: nil, smuggling: true))
         f.stock.append(StockLot(id: 9003, batch: 0, good: "coffee", country: "BRA", city: nil, value: 6.2, arrivedDay: d - 3, expiresDay: d + 38, smuggling: false, transitUntil: d + 4))
         f.queue[id] = 5.6
         f.queue["NLD"] = 1.8
@@ -690,10 +690,10 @@ extension GameController {
             let nb = e.def("IND")?.neighbors ?? []
             let f0 = e.faiths.first?.id
             let cnames = kinds.map { e.basesDef?.contact($0)?.name ?? $0 }
-            let nbName = nb.first.map { e.name($0) } ?? "邻国"
+            let nbName = nb.first.map { e.name($0) } ?? LS("邻国")
             e.withBase(b.id) {
                 $0.level = 3
-                $0.boss = BaseBoss(name: "老秤", origin: "promoted", business: 0.78, stealth: 0.52, network: 0.66, ambition: 0.42, loyalty: 72, faith: f0, since: d - 70)
+                $0.boss = BaseBoss(name: LS("老秤"), origin: "promoted", business: 0.78, stealth: 0.52, network: 0.66, ambition: 0.42, loyalty: 72, faith: f0, since: d - 70)
                 $0.stance = "expand"
                 $0.treasury = 118
                 $0.heat = 41
@@ -704,21 +704,21 @@ extension GameController {
                 $0.contacts = kinds.prefix(4).enumerated().map { i, k in
                     BaseContact(id: 9100 + i, kind: k, name: cnames[i], country: i == 3 && !nb.isEmpty ? nb[0] : "IND", strength: 0.55 + 0.1 * Double(i), since: d - 60 + i * 9)
                 }
-                $0.log = ["第 \(d - 90) 天：安全屋改建成基地", "第 \(d - 70) 天：代理人「老秤」升为头目", "第 \(d - 61) 天：在印度结交了一位地方官员",
-                          "第 \(d - 40) 天：升到 3 级", "第 \(d - 22) 天：「老秤」在印度铺开了生意", "第 \(d - 9) 天：在\(nbName)和对手抢地盘，赢了",
-                          "第 \(d - 3) 天：「老秤」在印度铺开了生意"]
+                $0.log = [LS("第 {0} 天：安全屋改建成基地", d - 90), LS("第 {0} 天：代理人「老秤」升为头目", d - 70), LS("第 {0} 天：在印度结交了一位地方官员", d - 61),
+                          LS("第 {0} 天：升到 3 级", d - 40), LS("第 {0} 天：「老秤」在印度铺开了生意", d - 22), LS("第 {0} 天：在{1}和对手抢地盘，赢了", d - 9, nbName),
+                          LS("第 {0} 天：「老秤」在印度铺开了生意", d - 3)]
                 $0.candidates = nil
             }
         }
         if let h = h2, let b = e.base(house: h.id) {
             e.withBase(b.id) {
                 $0.level = 2
-                $0.boss = BaseBoss(name: "白鹭", origin: "local", business: 0.61, stealth: 0.3, network: 0.48, ambition: 0.81, loyalty: 31, since: d - 40, warned: true)
+                $0.boss = BaseBoss(name: LS("白鹭"), origin: "local", business: 0.61, stealth: 0.3, network: 0.48, ambition: 0.81, loyalty: 31, since: d - 40, warned: true)
                 $0.stance = "steady"; $0.cut = "high"
                 $0.treasury = 64; $0.heat = 66; $0.earned = 140; $0.paid = 70
                 $0.founded = d - 50
-                $0.contacts = [BaseContact(id: 9201, kind: "trader", name: "批发商", country: "BRA", strength: 0.5, since: d - 30)]
-                $0.log = ["第 \(d - 50) 天：安全屋改建成基地", "第 \(d - 40) 天：请来当地的「白鹭」当头目", "第 \(d - 20) 天：分成改成「多拿」"]
+                $0.contacts = [BaseContact(id: 9201, kind: "trader", name: LS("批发商"), country: "BRA", strength: 0.5, since: d - 30)]
+                $0.log = [LS("第 {0} 天：安全屋改建成基地", d - 50), LS("第 {0} 天：请来当地的「白鹭」当头目", d - 40), LS("第 {0} 天：分成改成「多拿」", d - 20)]
                 $0.candidates = nil
             }
         }
@@ -732,11 +732,11 @@ extension GameController {
                 guard let dc = e.def(c) else { continue }
                 let pl = e.landingCities(c).first
                 w.rivalBases.append(RivalBase(id: 9300 + i * 10 + j, rival: r.id, country: c, city: pl?.name ?? dc.name, point: pl?.point ?? dc.labelPoint,
-                                              level: 1 + (i + j) % 3, boss: e.basesDef?.bossNames[(i * 3 + j) % 20] ?? "对手", stance: "steady", founded: d - 30))
+                                              level: 1 + (i + j) % 3, boss: e.basesDef?.bossNames[(i * 3 + j) % 20] ?? LS("对手"), stance: "steady", founded: d - 30))
             }
         }
         if let r = rs.first, let pl = e.landingCities("PAK").first {
-            w.rivalBases.append(RivalBase(id: 9399, rival: r.id, country: "PAK", city: pl.name, point: pl.point, level: 2, boss: "铁扇", stance: "expand", founded: d - 20))
+            w.rivalBases.append(RivalBase(id: 9399, rival: r.id, country: "PAK", city: pl.name, point: pl.point, level: 2, boss: LS("铁扇"), stance: "expand", founded: d - 20))
             if var all = e.state.rivals, let k = all.firstIndex(where: { $0.id == r.id }) { all[k].presence["PAK"] = max(all[k].presence["PAK"] ?? 0, 0.22); e.state.rivals = all }
         }
         w.bases = e.baseWorld.bases
@@ -760,11 +760,11 @@ extension GameController {
         let d = e.state.dayInt
         let rivalID = e.rivals.first { $0.relation == .rival }?.id
         let people: [(String, String, String, Double, String?, Double)] = [
-            ("金雕", "president", "NGA", 66, "orbit", 0.8),
-            ("鲸鲨", "minister", "IND", 74, "ledger", 0.55),
-            ("苍鹭", "ceo", "BRA", 41, "tide", 0.7),
-            ("雨燕", "techMogul", "NLD", 58, nil, 0.5),
-            ("赤狐", "cityOfficial", "IND", 33, "hush", 0.3),
+            (LS("金雕"), "president", "NGA", 66, "orbit", 0.8),
+            (LS("鲸鲨"), "minister", "IND", 74, "ledger", 0.55),
+            (LS("苍鹭"), "ceo", "BRA", 41, "tide", 0.7),
+            (LS("雨燕"), "techMogul", "NLD", 58, nil, 0.5),
+            (LS("赤狐"), "cityOfficial", "IND", 33, "hush", 0.3),
         ]
         var ops = e.state.operatives ?? []
         for (n, sp, c, loy, f, amb) in people {
@@ -811,7 +811,7 @@ extension GameController {
         if let i = e.idx(host) { e.state.countries[i].penetration = max(e.state.countries[i].penetration, 0.86) }
         let h = e.houses(in: host).first
         let cap = h?.point ?? e.world.country(host).map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 19, lon: 73)
-        var n = Nation(name: "潮汐联邦", method: "zone", host: host, capital: cap, capitalName: "\(h?.city ?? "孟买")特区",
+        var n = Nation(name: LS("潮汐联邦"), method: "zone", host: host, capital: cap, capitalName: LS("{0}特区", h?.city ?? LS("孟买")),
                        foundedDay: max(0, d - 70), radiusKm: e.nationDef?.method("zone").radiusKm ?? 260,
                        support: 68, legitimacy: 52, leverage: 41, nextConflictDay: d + 30)
         n.treasury = 186
@@ -833,9 +833,9 @@ extension GameController {
         if let r = groups.first {
             let rh = r.presence.filter { $0.key != host }.max { $0.value < $1.value }?.key ?? r.hq
             let c = e.world.country(rh)
-            w.rivals.append(RivalNation(id: r.id, name: "\(r.short)·北辰共和国", group: r.name, method: "proxy", host: rh,
+            w.rivals.append(RivalNation(id: r.id, name: LS("{0}·北辰共和国", r.short), group: r.name, method: "proxy", host: rh,
                                         capital: c.map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 50, lon: 10),
-                                        capitalName: "\(e.name(rh))首都", foundedDay: d - 40, radiusKm: 420, power: 4, color: r.color))
+                                        capitalName: LS("{0}首都", e.name(rh)), foundedDay: d - 40, radiusKm: 420, power: 4, color: r.color))
         }
         if groups.count > 1 {
             let r = groups[1]

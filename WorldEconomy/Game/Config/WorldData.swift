@@ -44,13 +44,13 @@ struct CountryDef: Codable, Identifiable, Hashable {
 
     var regionName: String {
         switch region {
-        case "East Asia & Pacific": return "东亚和太平洋"
-        case "Europe & Central Asia": return "欧洲和中亚"
-        case "Latin America & Caribbean": return "拉美和加勒比"
-        case "Middle East & North Africa": return "中东和北非"
-        case "North America": return "北美"
-        case "South Asia": return "南亚"
-        case "Sub-Saharan Africa": return "撒哈拉以南非洲"
+        case "East Asia & Pacific": return LS("东亚和太平洋")
+        case "Europe & Central Asia": return LS("欧洲和中亚")
+        case "Latin America & Caribbean": return LS("拉美和加勒比")
+        case "Middle East & North Africa": return LS("中东和北非")
+        case "North America": return LS("北美")
+        case "South Asia": return LS("南亚")
+        case "Sub-Saharan Africa": return LS("撒哈拉以南非洲")
         default: return region
         }
     }
@@ -126,7 +126,7 @@ final class WorldData {
 
     private static func resource(_ name: String, _ ext: String) -> Data {
         guard let url = gameResourceURL(name, ext),
-              let d = try? Data(contentsOf: url) else { fatalError("缺少游戏资源 \(name).\(ext)") }
+              let d = try? Data(contentsOf: url) else { fatalError(LS("缺少游戏资源 {0}.{1}", name, ext)) }
         return d
     }
 
@@ -134,7 +134,7 @@ final class WorldData {
         let dec = JSONDecoder()
         guard let cf = try? dec.decode(CountriesFile.self, from: resource("world_countries", "json")),
               let lf = try? dec.decode(SeaLanesFile.self, from: resource("sea_lanes", "json")) else {
-            fatalError("世界数据格式错误")
+            fatalError(LS("世界数据格式错误"))
         }
         let grid = [UInt8](resource("sea_grid", "bin"))
         var ports: [String: (Int, Int)] = [:]

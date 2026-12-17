@@ -62,7 +62,7 @@ extension GameEngine {
             let drift = (g + 2.0) / 100 / 365        // 增速加上分红和通胀
             let vol = rich ? 0.009 : 0.014
             let p0 = (100 + Double(c.index % 7) * 15).rounded()
-            m.stocks.append(Stock(id: c.id, name: "\(c.name)指数", price: p0, history: [p0], drift: drift, vol: vol))
+            m.stocks.append(Stock(id: c.id, name: LS("{0}指数", c.name), price: p0, history: [p0], drift: drift, vol: vol))
         }
         state.market = m
         for r in rivals { listRival(r) }
@@ -85,8 +85,8 @@ extension GameEngine {
     // MARK: 交易
 
     func canTrade(_ id: String, amount: Double) -> String? {
-        guard let s = stock(id), !s.delisted else { return "这只股票已经退市" }
-        if amount > 0 && state.cash < amount * (1 + tradeFee) { return "资金不够" }
+        guard let s = stock(id), !s.delisted else { return LS("这只股票已经退市") }
+        if amount > 0 && state.cash < amount * (1 + tradeFee) { return LS("资金不够") }
         return nil
     }
 
@@ -119,10 +119,10 @@ extension GameEngine {
 
     /// 做空 amount 百万美元：借股票卖掉，钱进账，以后要买回来还
     func canShort(_ id: String, amount: Double) -> String? {
-        guard let s = stock(id), !s.delisted else { return "这只股票已经退市" }
-        if let p = position(id), p.shares > 0 { return "先把持有的卖掉才能做空" }
+        guard let s = stock(id), !s.delisted else { return LS("这只股票已经退市") }
+        if let p = position(id), p.shares > 0 { return LS("先把持有的卖掉才能做空") }
         let exposure = -(position(id)?.shares ?? 0) * s.price + amount
-        if exposure > max(10, netWorth * 0.5) { return "空头太大了，券商不肯再借" }
+        if exposure > max(10, netWorth * 0.5) { return LS("空头太大了，券商不肯再借") }
         return nil
     }
 
@@ -163,9 +163,9 @@ extension GameEngine {
     var launderFee: Double { hasIdleFinance ? marketDef.launderFinanceFee : marketDef.launderFee }
 
     func canLaunder(_ amount: Double) -> String? {
-        if launderCooldownLeft > 0 { return "资金流动太频繁会被盯上，\(launderCooldownLeft) 天后再来" }
-        if state.cash < amount { return "资金不够" }
-        if state.enforcement < 1 { return "现在没有执法压力，不用洗" }
+        if launderCooldownLeft > 0 { return LS("资金流动太频繁会被盯上，{0} 天后再来", launderCooldownLeft) }
+        if state.cash < amount { return LS("资金不够") }
+        if state.enforcement < 1 { return LS("现在没有执法压力，不用洗") }
         return nil
     }
 
@@ -184,7 +184,7 @@ extension GameEngine {
         state.ex.stats.laundered += amount
         m.lastLaunderDay = state.dayInt
         state.market = m
-        news("一笔 \(Money.format(amount)) 的资金在股市里转了几圈，干净了", .info)
+        news(LS("一笔 {0} 的资金在股市里转了几圈，干净了", Money.format(amount)), .info)
         return true
     }
 
@@ -225,7 +225,7 @@ extension GameEngine {
         for p in m.positions {
             guard let s = m.stocks.first(where: { $0.id == p.id }), s.delisted else { continue }
             if p.shares > 0 { state.cash += p.shares * s.price * 0.2 } else { state.cash += 0 }
-            news("\(s.name)退市，你的仓位已经结算", p.shares < 0 ? .good : .bad)
+            news(LS("{0}退市，你的仓位已经结算", s.name), p.shares < 0 ? .good : .bad)
         }
         m.positions.removeAll { p in m.stocks.first { $0.id == p.id }?.delisted ?? true }
         state.market = m

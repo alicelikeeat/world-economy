@@ -46,7 +46,7 @@ struct PlaceRef: Hashable {
 
     /// 港口、机场找离它最近的城市
     static func from(_ p: PlaceDef) -> PlaceRef {
-        if p.kind == .city { return PlaceRef(name: p.name, country: p.country, kindName: p.capital ? "首都" : nil) }
+        if p.kind == .city { return PlaceRef(name: p.name, country: p.country, kindName: p.capital ? LS("首都") : nil) }
         let near = (PlacesData.shared.byCountry[p.country] ?? []).filter { $0.kind == .city }
             .min { a, b in dist(a.point, p.point) < dist(b.point, p.point) }
         return PlaceRef(name: p.name, country: p.country, kindName: p.kindName, city: near?.name)
@@ -74,20 +74,20 @@ struct CityTag: View {
         HStack(spacing: 10) {
             Button { open(.city(city, place.country)) } label: {
                 HStack(spacing: 10) {
-                    Text(Flags.emoji(place.country)).font(.system(size: 26))
+                    Text(LD(Flags.emoji(place.country))).font(.system(size: 26))
                     VStack(alignment: .leading, spacing: 2) {
                         HStack(spacing: 6) {
-                            Text(place.name).font(.headline).lineLimit(1).glassText()
+                            Text(LD(place.name)).font(.headline).lineLimit(1).glassText()
                             if let k = place.kindName {
-                                Text(k).font(.caption2.weight(.bold)).glassText(GameColor.amber)
+                                Text(LD(k)).font(.caption2.weight(.bold)).glassText(GameColor.amber)
                                     .padding(.horizontal, 6).padding(.vertical, 2).gameCapsule(tint: GameColor.amber)
                             }
                         }
                         HStack(spacing: 5) {
-                            Text(subtitle(e, prof)).font(.caption2).lineLimit(1).glassText(.white.opacity(0.72))
+                            Text(LD(subtitle(e, prof))).font(.caption2).lineLimit(1).glassText(.white.opacity(0.72))
                             if let n = nation {
                                 Image(systemName: "flag.fill").font(.caption2.weight(.bold)).glassText(GameColor.mint)
-                                Text(n.name).font(.caption2.weight(.semibold)).lineLimit(1).glassText(GameColor.mint)
+                                Text(LD(n.name)).font(.caption2.weight(.semibold)).lineLimit(1).glassText(GameColor.mint)
                             }
                         }
                         if !built.isEmpty {
@@ -117,7 +117,7 @@ struct CityTag: View {
 
     private func subtitle(_ e: GameEngine, _ p: CityProfile?) -> String {
         var parts = [e.name(place.country)]
-        if place.city != nil { parts.append("靠近\(place.cityName)") }
+        if place.city != nil { parts.append(LS("靠近{0}", place.cityName)) }
         else if let p { parts.append(p.sizeName) }
         if let p, let tag = p.tags.first.flatMap({ e.citiesDef?.tag($0) }) { parts.append(tag.name) }
         return parts.joined(separator: " · ")
@@ -163,16 +163,16 @@ struct CitySheet: View {
 
     private func header(_ e: GameEngine, _ p: CityProfile) -> some View {
         HStack(alignment: .center, spacing: 14) {
-            Text(Flags.emoji(country)).font(.system(size: 40))
+            Text(LD(Flags.emoji(country))).font(.system(size: 40))
                 .frame(width: 62, height: 62)
                 .gameGlass(Circle(), tint: GameColor.sky)
             VStack(alignment: .leading, spacing: 4) {
-                Text(city).font(.title2.bold()).glassText()
-                Text("\(e.name(country)) · \(p.sizeName)\(p.capital ? " · 首都" : "")").font(.footnote).glassText(.white.opacity(0.75))
+                Text(LD(city)).font(.title2.bold()).glassText()
+                Text("\(e.name(country)) · \(p.sizeName)\(p.capital ? LS(" · 首都") : "")").font(.footnote).glassText(.white.opacity(0.75))
                 HStack(spacing: 6) {
-                    if p.port { pill("港口", "ferry.fill", GameColor.sky) }
-                    if p.airport { pill("机场", "airplane", GameColor.mint) }
-                    pill("人口 \(population(p.populationK))", "person.3.fill", .white)
+                    if p.port { pill(LS("港口"), "ferry.fill", GameColor.sky) }
+                    if p.airport { pill(LS("机场"), "airplane", GameColor.mint) }
+                    pill(LS("人口 {0}", population(p.populationK)), "person.3.fill", .white)
                 }
             }
             Spacer(minLength: 0)
@@ -181,24 +181,24 @@ struct CitySheet: View {
     }
 
     private func population(_ k: Int) -> String {
-        k >= 10 ? "\(k / 10) 万" : "\(k) 千"
+        k >= 10 ? LS("{0} 万", k / 10) : LS("{0} 千", k)
     }
 
     private func conditions(_ p: CityProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "城市条件", symbol: "building.2.fill", color: GameColor.sky)
+            PaneHeader(title: LS("城市条件"), symbol: "building.2.fill", color: GameColor.sky)
             LazyVGrid(columns: [GridItem(.flexible()), GridItem(.flexible())], spacing: 8) {
-                meter("富裕", p.wealth, GameColor.mint)
-                meter("警力", p.police, GameColor.coral)
-                meter("腐败", p.corruption, GameColor.amber)
-                meter("地下势力", p.underworld, GameColor.purple)
+                meter(LS("富裕"), p.wealth, GameColor.mint)
+                meter(LS("警力"), p.police, GameColor.coral)
+                meter(LS("腐败"), p.corruption, GameColor.amber)
+                meter(LS("地下势力"), p.underworld, GameColor.purple)
             }
             HStack(spacing: 6) {
                 Image(systemName: "house.lodge.fill").font(.caption.weight(.bold)).glassText(GameColor.amber)
-                Text("房价\(p.rentName)，这里买安全屋、开设施的价格是平均的 \(Int((pow(p.rent, game.engine?.citiesDef?.rentCostPower ?? 0.5) * 100).rounded()))%")
+                Text(LS("房价{0}，这里买安全屋、开设施的价格是平均的 {1}%", p.rentName, Int((pow(p.rent, game.engine?.citiesDef?.rentCostPower ?? 0.5) * 100).rounded())))
                     .font(.caption).glassText(.white.opacity(0.8))
             }
-            Text("警力高，设施更容易被查抄；腐败高，打点更管用；地下势力大，走私货更好出手。")
+            Text(LS("警力高，设施更容易被查抄；腐败高，打点更管用；地下势力大，走私货更好出手。"))
                 .font(.caption2).glassText(.white.opacity(0.6))
         }
         .sheetCard(tint: GameColor.sky.opacity(0.2))
@@ -207,9 +207,9 @@ struct CitySheet: View {
     private func meter(_ title: String, _ v: Double, _ c: Color) -> some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack {
-                Text(title).font(.caption.weight(.semibold)).glassText(.white.opacity(0.85))
+                Text(LD(title)).font(.caption.weight(.semibold)).glassText(.white.opacity(0.85))
                 Spacer()
-                Text(CityProfile.level(v)).font(.caption.weight(.bold)).glassText(c)
+                Text(LD(CityProfile.level(v))).font(.caption.weight(.bold)).glassText(c)
             }
             GeometryReader { g in
                 ZStack(alignment: .leading) {
@@ -225,40 +225,40 @@ struct CitySheet: View {
 
     private func tagsCard(_ e: GameEngine, _ p: CityProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "城市特色", symbol: "sparkles", color: GameColor.amber)
+            PaneHeader(title: LS("城市特色"), symbol: "sparkles", color: GameColor.amber)
             ForEach(p.tags, id: \.self) { id in
                 if let t = e.citiesDef?.tag(id) {
                     HStack(alignment: .top, spacing: 10) {
                         Image(systemName: t.symbol).font(.subheadline.weight(.bold)).glassText(GameColor.amber)
                             .frame(width: 34, height: 34).gameGlass(Circle(), tint: GameColor.amber)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text(t.name).font(.subheadline.weight(.semibold)).glassText()
-                            Text(t.text).font(.caption).lineSpacing(2).glassText(.white.opacity(0.75))
+                            Text(LD(t.name)).font(.subheadline.weight(.semibold)).glassText()
+                            Text(LD(t.text)).font(.caption).lineSpacing(2).glassText(.white.opacity(0.75))
                         }
                     }
                 }
             }
-            Text("在有特色的城市里有建筑，整个国家都沾光。").font(.caption2).glassText(.white.opacity(0.6))
+            Text(LS("在有特色的城市里有建筑，整个国家都沾光。")).font(.caption2).glassText(.white.opacity(0.6))
         }
         .sheetCard(tint: GameColor.amber.opacity(0.18))
     }
 
     private func goodsCard(_ e: GameEngine, _ p: CityProfile) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "货", symbol: "shippingbox.fill", color: GameColor.mint)
-            goodsRow("想要", p.demand, e, GameColor.mint)
-            goodsRow("特产", p.supply, e, GameColor.sky)
-            Text("你在这里有建筑时，送来这里想要的货，收入多 \(Int(((e.citiesDef?.demandBonus ?? 0) * 100).rounded()))%。")
+            PaneHeader(title: LS("货"), symbol: "shippingbox.fill", color: GameColor.mint)
+            goodsRow(LS("想要"), p.demand, e, GameColor.mint)
+            goodsRow(LS("特产"), p.supply, e, GameColor.sky)
+            Text(LS("你在这里有建筑时，送来这里想要的货，收入多 {0}%。", Int(((e.citiesDef?.demandBonus ?? 0) * 100).rounded())))
                 .font(.caption2).glassText(.white.opacity(0.6))
             // 1.11：这座城市仓库里的库存、这个国家饱和的货
             let lots = e.flow.stock.filter { $0.country == country && $0.city == city }
             if !lots.isEmpty {
-                Label("仓库里压着 \(lots.count) 批货，价值 \(Money.format(lots.reduce(0) { $0 + $1.value }))。在「航线 › 货物流动」里处理。", systemImage: "archivebox.fill")
+                Label(LS("仓库里压着 {0} 批货，价值 {1}。在「航线 › 货物流动」里处理。", lots.count, Money.format(lots.reduce(0) { $0 + $1.value })), systemImage: "archivebox.fill")
                     .font(.caption).glassText(GameColor.amber)
             }
             let hot = e.cfg.playableGoods.filter { e.glutLevel(country, $0.id) >= 0.7 }
             if !hot.isEmpty {
-                Label("\(e.name(country))快饱和的货：\(hot.map(\.name).joined(separator: "、"))", systemImage: "chart.bar.fill")
+                Label(LS("{0}快饱和的货：{1}", e.name(country), hot.map(\.name).joined(separator: LS("、"))), systemImage: "chart.bar.fill")
                     .font(.caption).glassText(GameColor.coral)
             }
         }
@@ -267,7 +267,7 @@ struct CitySheet: View {
 
     private func goodsRow(_ title: String, _ ids: [String], _ e: GameEngine, _ c: Color) -> some View {
         HStack(alignment: .top, spacing: 8) {
-            Text(title).font(.caption.weight(.bold)).glassText(c).frame(width: 34, alignment: .leading).padding(.top, 6)
+            Text(LD(title)).font(.caption.weight(.bold)).glassText(c).frame(width: 34, alignment: .leading).padding(.top, 6)
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 104), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(ids, id: \.self) { id in
                     let g = e.cfg.good(id)
@@ -282,29 +282,29 @@ struct CitySheet: View {
         let houses = e.houses(inCity: city, country: country)
         let facs = e.facilities.filter { $0.country == country && $0.city == city }
         return VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "你在这里的建筑", symbol: "mappin.and.ellipse", color: GameColor.purple, trailing: "\(houses.count + facs.count) 处")
+            PaneHeader(title: LS("你在这里的建筑"), symbol: "mappin.and.ellipse", color: GameColor.purple, trailing: LS("{0} 处", houses.count + facs.count))
             if houses.isEmpty && facs.isEmpty {
-                Text("还没有。每样建筑都会在地图上有自己的标记。").font(.caption).glassText(.white.opacity(0.7))
+                Text(LS("还没有。每样建筑都会在地图上有自己的标记。")).font(.caption).glassText(.white.opacity(0.7))
             }
             ForEach(houses) { h in
                 if let b = e.base(house: h.id) {
                     Button { game.requestedSheet = .base(b.id) } label: {
                         HStack(spacing: 0) {
-                            row("house.lodge.fill", "基地 \(b.level) 级", b.boss.map { "头目「\($0.name)」" } ?? "还没有头目")
+                            row("house.lodge.fill", LS("基地 {0} 级", b.level), b.boss.map { LS("头目「{0}」", $0.name) } ?? LS("还没有头目"))
                             Image(systemName: "chevron.right").font(.caption.weight(.bold)).glassText(.white.opacity(0.4)).padding(.leading, 6)
                         }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 } else {
-                    row("house.fill", h.label ?? "安全屋", e.agent.houseID == h.id ? "灯塔在这里" : "第 \(h.builtDay) 天买下")
+                    row("house.fill", h.label ?? LS("安全屋"), e.agent.houseID == h.id ? LS("灯塔在这里") : LS("第 {0} 天买下", h.builtDay))
                 }
             }
             ForEach(facs) { f in
                 let d = e.cfg.business.facility(f.kind)
                 row(d?.symbol ?? "building.fill", d?.name ?? f.kind, f.kind == "estate"
-                    ? "每天收租 \(Money.format((d?.effects["passive"] ?? 0) * e.estateIncomeMult(city, country)))"
-                    : "第 \(f.builtDay) 天开张")
+                    ? LS("每天收租 {0}", Money.format((d?.effects["passive"] ?? 0) * e.estateIncomeMult(city, country)))
+                    : LS("第 {0} 天开张", f.builtDay))
             }
         }
         .sheetCard(tint: GameColor.purple.opacity(0.18))
@@ -314,29 +314,29 @@ struct CitySheet: View {
         HStack(spacing: 10) {
             Image(systemName: symbol).font(.caption.weight(.bold)).glassText(CityColors.building(symbol))
                 .frame(width: 30, height: 30).gameGlass(Circle(), tint: CityColors.building(symbol))
-            Text(title).font(.subheadline.weight(.semibold)).glassText()
+            Text(LD(title)).font(.subheadline.weight(.semibold)).glassText()
             Spacer(minLength: 4)
-            Text(detail).font(.caption).glassText(.white.opacity(0.7))
+            Text(LD(detail)).font(.caption).glassText(.white.opacity(0.7))
         }
     }
 
     private func buildCard(_ e: GameEngine, _ p: CityProfile) -> some View {
         let spectator = e.state.isSpectator
         return VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "在\(city)建", symbol: "hammer.fill", color: GameColor.amber, trailing: "现金 \(Money.format(e.state.cash))")
+            PaneHeader(title: LS("在{0}建", city), symbol: "hammer.fill", color: GameColor.amber, trailing: LS("现金 {0}", Money.format(e.state.cash)))
             if spectator {
-                Text("旁观模式里只能看，不能建").font(.caption).glassText(GameColor.amber)
+                Text(LS("旁观模式里只能看，不能建")).font(.caption).glassText(GameColor.amber)
             }
-            buildButton("安全屋", "house.badge.plus", e.safehouseCost(city: city, country: country),
-                        reason: spectator ? "旁观模式" : e.canBuildSafehouse(country, city: city)) {
+            buildButton(LS("安全屋"), "house.badge.plus", e.safehouseCost(city: city, country: country),
+                        reason: spectator ? LS("旁观模式") : e.canBuildSafehouse(country, city: city)) {
                 game.act { _ = $0.buildSafehouse(country, city: city) }
-                game.showToast("在\(city)买下了一间安全屋")
+                game.showToast(LS("在{0}买下了一间安全屋", city))
             }
             // 1.12：把这座城的安全屋改建成基地
             if let d = e.basesDef {
                 ForEach(e.houses(inCity: city, country: country).filter { e.base(house: $0.id) == nil }.prefix(1)) { h in
-                    buildButton("改建成基地", "house.lodge.fill", d.cost(toLevel: 1),
-                                reason: spectator ? "旁观模式" : e.canMakeBase(house: h.id)) {
+                    buildButton(LS("改建成基地"), "house.lodge.fill", d.cost(toLevel: 1),
+                                reason: spectator ? LS("旁观模式") : e.canMakeBase(house: h.id)) {
                         game.act { _ = $0.makeBase(house: h.id) }
                         if let b = game.engine?.base(house: h.id) { game.requestedSheet = .base(b.id) }
                     }
@@ -344,9 +344,9 @@ struct CitySheet: View {
             }
             ForEach(e.cfg.business.facilities) { f in
                 buildButton(f.name, f.symbol, e.facilityCost(f.id, city: city, country: country),
-                            reason: spectator ? "旁观模式" : e.canBuildFacility(f.id, country: country, city: city)) {
+                            reason: spectator ? LS("旁观模式") : e.canBuildFacility(f.id, country: country, city: city)) {
                     game.act { _ = $0.buildFacility(f.id, country: country, city: city) }
-                    game.showToast("在\(city)开了\(f.name)")
+                    game.showToast(LS("在{0}开了{1}", city, f.name))
                 }
             }
         }
@@ -361,11 +361,11 @@ struct CitySheet: View {
                 Image(systemName: symbol).font(.subheadline.weight(.bold)).glassText(reason == nil ? CityColors.building(symbol) : .white.opacity(0.45))
                     .frame(width: 30)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(title).font(.subheadline.weight(.semibold)).glassText(reason == nil ? .white : .white.opacity(0.55))
-                    if let reason { Text(reason).font(.caption2).lineLimit(1).glassText(.white.opacity(0.5)) }
+                    Text(LD(title)).font(.subheadline.weight(.semibold)).glassText(reason == nil ? .white : .white.opacity(0.55))
+                    if let reason { Text(LD(reason)).font(.caption2).lineLimit(1).glassText(.white.opacity(0.5)) }
                 }
                 Spacer(minLength: 4)
-                Text(Money.format(cost)).font(.subheadline.weight(.bold)).monospacedDigit().glassText(reason == nil ? GameColor.amber : .white.opacity(0.45))
+                Text(LD(Money.format(cost))).font(.subheadline.weight(.bold)).monospacedDigit().glassText(reason == nil ? GameColor.amber : .white.opacity(0.45))
             }
             .padding(.horizontal, 12).padding(.vertical, 9).contentShape(Rectangle())
         }
@@ -374,7 +374,7 @@ struct CitySheet: View {
     }
 
     private func pill(_ t: String, _ s: String, _ c: Color) -> some View {
-        Label(t, systemImage: s).font(.caption2.weight(.semibold)).lineLimit(1).glassText(c)
+        Label(LD(t), systemImage: s).font(.caption2.weight(.semibold)).lineLimit(1).glassText(c)
             .padding(.horizontal, 8).padding(.vertical, 4).gameCapsule(tint: c == .white ? nil : c)
     }
 }

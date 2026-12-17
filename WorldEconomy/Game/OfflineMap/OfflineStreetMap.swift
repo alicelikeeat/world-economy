@@ -164,7 +164,7 @@ struct OfflineStreetMap: UIViewRepresentable {
 /// 离线地图的署名（开源许可要求一直显示）
 struct OSMAttribution: View {
     var body: some View {
-        Text(OfflineMapSource.attribution).font(.system(size: 9, weight: .medium))
+        Text(LD(OfflineMapSource.attribution)).font(.system(size: 9, weight: .medium))
             .glassText(.white.opacity(0.75))
             .padding(.horizontal, 8).padding(.vertical, 3)
             .gameCapsule()

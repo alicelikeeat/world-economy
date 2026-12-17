@@ -76,40 +76,40 @@ extension GameEngine {
             let key = parts[0], arg = parts.count > 1 ? parts[1] : ""
             switch key {
             case "safehouseHere":
-                if safehouse(in: here) == nil { return "在\(place)没有安全屋" }
+                if safehouse(in: here) == nil { return LS("在{0}没有安全屋", place) }
             case "otherSafehouse":
-                if !state.safehouses.contains(where: { $0.country != here }) { return "没有别的安全屋可以去" }
+                if !state.safehouses.contains(where: { $0.country != here }) { return LS("没有别的安全屋可以去") }
             case "agentHere":
-                if state.agent.location != here { return "灯塔不在\(place)" }
+                if state.agent.location != here { return LS("灯塔不在{0}", place) }
             case "agentAway":
-                if state.agent.location == here { return "灯塔就在\(place)" }
+                if state.agent.location == here { return LS("灯塔就在{0}", place) }
             case "ally":
-                if !isAlly(here) { return "\(place)没有暗中帮灯塔的人" }
+                if !isAlly(here) { return LS("{0}没有暗中帮灯塔的人", place) }
             case "notBurned":
-                if state.agent.identity == nil { return "灯塔现在没有掩护身份" }
+                if state.agent.identity == nil { return LS("灯塔现在没有掩护身份") }
             case "identity":
-                if state.agent.identity != arg { return "要用「\(cfg.identity(arg).name)」身份" }
+                if state.agent.identity != arg { return LS("要用「{0}」身份", cfg.identity(arg).name) }
             case "spareIdentity":
                 let spare = cfg.identities.contains { $0.id != state.agent.identity && identityAvailable($0.id) }
-                if !spare { return "没有能马上换上的备用身份" }
+                if !spare { return LS("没有能马上换上的备用身份") }
             case "reputation":
                 let n = Double(arg) ?? 0
-                if state.agent.reputation < n { return "民间声望要到 \(Int(n))" }
+                if state.agent.reputation < n { return LS("民间声望要到 {0}", Int(n)) }
             case "influence":
                 let n = Double(arg) ?? 0
-                if state.influence < n { return "影响力要到 \(Int(n))" }
+                if state.influence < n { return LS("影响力要到 {0}", Int(n)) }
             case "branch":
-                if !isBranch(here) { return "\(place)还不是你的分部" }
+                if !isBranch(here) { return LS("{0}还不是你的分部", place) }
             case "notHQ":
-                if here == state.hq { return "这里是总部，走不了" }
+                if here == state.hq { return LS("这里是总部，走不了") }
             case "smuggling":
-                if !state.routes.contains(where: { $0.dest == here && $0.smuggling }) { return "没有走私货运往\(place)" }
+                if !state.routes.contains(where: { $0.dest == here && $0.smuggling }) { return LS("没有走私货运往{0}", place) }
             case "routes":
-                if !state.routes.contains(where: { $0.dest == here }) { return "没有航线通往\(place)" }
+                if !state.routes.contains(where: { $0.dest == here }) { return LS("没有航线通往{0}", place) }
             case "fakeDeathReady":
                 if let why = canFakeDeath { return why }
             case "notBanned":
-                if isTravelBanned { return "灯塔被限制出境" }
+                if isTravelBanned { return LS("灯塔被限制出境") }
             default:
                 break
             }
@@ -122,10 +122,10 @@ extension GameEngine {
             if let s = ef.scaleNetWorth { v *= max(1, netWorth * s) }
             need += v
         }
-        if need > 0 && state.cash < need { return "资金不够（要 \(Money.format(need))）" }
+        if need > 0 && state.cash < need { return LS("资金不够（要 {0}）", Money.format(need)) }
         if c.effects.contains(where: { $0.type == "influenceCost" }) {
             let n = c.effects.filter { $0.type == "influenceCost" }.reduce(0) { $0 + $1.amount }
-            if state.influence < n { return "影响力不够（要 \(Int(n))）" }
+            if state.influence < n { return LS("影响力不够（要 {0}）", Int(n)) }
         }
         return nil
     }
@@ -141,22 +141,22 @@ extension GameEngine {
         case "influenceCost":
             state.influence = max(0, state.influence - ef.amount)
         case "tariffHike":
-            addTimedEffect("tariffHike", days, here, ef.amount, "\(place)对你的货加征 \(Int(ef.amount)) 点关税")
+            addTimedEffect("tariffHike", days, here, ef.amount, LS("{0}对你的货加征 {1} 点关税", place, Int(ef.amount)))
         case "localSeizure":
-            addTimedEffect("localSeizure", days, here, ef.amount, "\(place)海关重点盯你的货")
+            addTimedEffect("localSeizure", days, here, ef.amount, LS("{0}海关重点盯你的货", place))
         case "localSmugglePause":
-            addTimedEffect("localSmugglePause", days, here, 0, "暂停往\(place)走私")
+            addTimedEffect("localSmugglePause", days, here, 0, LS("暂停往{0}走私", place))
         case "localPause":
-            addTimedEffect("localPause", days, here, 0, "\(place)暂停你的货进港")
+            addTimedEffect("localPause", days, here, 0, LS("{0}暂停你的货进港", place))
         case "profitShare":
-            addTimedEffect("profitShare", days, here, ef.amount, "\(place)要分走 \(Int(ef.amount * 100))% 的收入")
+            addTimedEffect("profitShare", days, here, ef.amount, LS("{0}要分走 {1}% 的收入", place, Int(ef.amount * 100)))
         case "travelBan":
-            addTimedEffect("travelBan", days, here, 0, "\(place)限制灯塔出境")
+            addTimedEffect("travelBan", days, here, 0, LS("{0}限制灯塔出境", place))
         case "freeze":
             let amt = max(0, state.cash) * ef.amount
             guard amt > 0 else { break }
             state.cash -= amt
-            addTimedEffect("frozen", days, here, amt, "\(place)冻结了 \(Money.format(amt))")
+            addTimedEffect("frozen", days, here, amt, LS("{0}冻结了 {1}", place, Money.format(amt)))
         case "penetration":
             if let ci {
                 let floor = here == state.hq ? balance.branchThreshold : 0
@@ -166,7 +166,7 @@ extension GameEngine {
             if let i = state.safehouses.firstIndex(where: { $0.country == here }) {
                 let lost = state.safehouses[i].stash * ef.amount
                 state.safehouses[i].stash -= lost
-                if lost > 0 { news("\(place)没收了藏在安全屋里的 \(Money.format(lost))", .bad) }
+                if lost > 0 { news(LS("{0}没收了藏在安全屋里的 {1}", place, Money.format(lost)), .bad) }
             }
         case "stashMove":
             // 把这里安全屋的钱转到别的安全屋
@@ -182,7 +182,7 @@ extension GameEngine {
                     state.agent.location = to.country
                     state.agent.houseID = to.id
                 }
-                news("灯塔放弃了\(place)的安全屋", .warn)
+                news(LS("灯塔放弃了{0}的安全屋", place), .warn)
             }
         case "agentFlee":
             agentFlee(from: here)
@@ -194,7 +194,7 @@ extension GameEngine {
                 if let old = state.agent.identity { state.agent.burned[old] = state.dayInt + Int(cfg.identityRules.burnDays) }
                 state.agent.identity = fresh[state.rng.int(fresh.count)]
                 state.agent.exposure = 0
-                news("灯塔连夜换上了「\(cfg.identity(state.agent.identity!).name)」的身份", .info)
+                news(LS("灯塔连夜换上了「{0}」的身份", cfg.identity(state.agent.identity!).name), .info)
             }
         case "exposureCut":
             state.agent.exposure = max(0, state.agent.exposure - ef.amount)
@@ -228,7 +228,7 @@ extension GameEngine {
             state.agent.huntCenter = agentPoint
             state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.moveBonusKm * 0.6)
         }
-        news("灯塔从\(name(here))紧急撤离，躲进了\(name(to))的安全屋", .info)
+        news(LS("灯塔从{0}紧急撤离，躲进了{1}的安全屋", name(here), name(to)), .info)
     }
 
     /// 某国正在生效的政府措施（给国家面板显示）
@@ -244,16 +244,16 @@ extension GameEngine {
         var id: String { rawValue }
         var title: String {
             switch self {
-            case .cash: return "资金 +$500M"
-            case .influence: return "影响力 +20"
-            case .calmCountry: return "灯塔所在国家警觉清零"
-            case .calmWorld: return "全世界警觉清零"
-            case .clearEnforcement: return "全球执法归零，追捕解除"
-            case .invincible: return "灯塔无敌（不会被捕）"
-            case .unlockAll: return "解锁全部升级和货物"
-            case .spread: return "所有已进入国家渗透 +20%"
-            case .clearMeasures: return "取消所有政府措施"
-            case .clearOversight: return "各地警察、海关、税务、情报监管清零"
+            case .cash: return LS("资金 +$500M")
+            case .influence: return LS("影响力 +20")
+            case .calmCountry: return LS("灯塔所在国家警觉清零")
+            case .calmWorld: return LS("全世界警觉清零")
+            case .clearEnforcement: return LS("全球执法归零，追捕解除")
+            case .invincible: return LS("灯塔无敌（不会被捕）")
+            case .unlockAll: return LS("解锁全部升级和货物")
+            case .spread: return LS("所有已进入国家渗透 +20%")
+            case .clearMeasures: return LS("取消所有政府措施")
+            case .clearOversight: return LS("各地警察、海关、税务、情报监管清零")
             }
         }
         var symbol: String {
@@ -305,6 +305,6 @@ extension GameEngine {
                 state.countries[i].oversightLevels = nil
             }
         }
-        news("（作弊）\(c.title)", .info)
+        news(LS("（作弊）{0}", c.title), .info)
     }
 }

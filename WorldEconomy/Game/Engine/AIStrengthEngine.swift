@@ -61,7 +61,7 @@ extension GameEngine {
         rivalUpdate(id) { $0.level = level }
         let name = aiDef?.level(level).name ?? "\(level)"
         if !state.isSpectator && level < old { markLowered() }
-        news("\(r.name)的强度调成了「\(name)」", .info)
+        news(LS("{0}的强度调成了「{1}」", r.name, name), .info)
     }
 
     mutating func setAllRivalLevels(_ level: Int) {
@@ -72,19 +72,19 @@ extension GameEngine {
             state.rivals = rs
         }
         if !state.isSpectator && lowered { markLowered() }
-        news("所有对手的强度都调成了「\(aiDef?.level(level).name ?? "\(level)")」", .info)
+        news(LS("所有对手的强度都调成了「{0}」", aiDef?.level(level).name ?? "\(level)"), .info)
     }
 
     mutating func setPilotLevel(_ level: Int) {
         guard state.isSpectator, (1...5).contains(level), level != pilotLevel else { return }
         state.pilotLevel = level
-        news("暗流 AI 的强度调成了「\(aiDef?.level(level).name ?? "\(level)")」", .info)
+        news(LS("暗流 AI 的强度调成了「{0}」", aiDef?.level(level).name ?? "\(level)"), .info)
     }
 
     mutating func setRubberBand(_ on: Bool) {
         guard rubberBandOn != on else { return }
         state.rubberBand = on
-        news(on ? "动态平衡开了：落后的会被扶一把，领头的跑得慢一点" : "动态平衡关了，各凭本事", .info)
+        news(on ? LS("动态平衡开了：落后的会被扶一把，领头的跑得慢一点") : LS("动态平衡关了，各凭本事"), .info)
         if on && !state.isSpectator { markLowered() }
     }
 
@@ -92,7 +92,7 @@ extension GameEngine {
         if state.aiLowered != true {
             state.aiLowered = true
             state.cheated = true
-            news("你调低了对手，这一局不再上排行榜，也不拿勋章", .warn)
+            news(LS("你调低了对手，这一局不再上排行榜，也不拿勋章"), .warn)
         }
     }
 
@@ -107,8 +107,8 @@ extension GameEngine {
                 if let from = rs[i].trendFrom, from > 1 {
                     let t = (v - from) / from
                     rs[i].trend = t
-                    if t >= d.surge && state.dayInt > 60 { news("\(rs[i].name)势头正猛，十天涨了 \(Int(t * 100))%", .info) }
-                    else if t <= -d.surge && state.dayInt > 60 { news("\(rs[i].name)一路下滑，十天跌了 \(Int(-t * 100))%", .info) }
+                    if t >= d.surge && state.dayInt > 60 { news(LS("{0}势头正猛，十天涨了 {1}%", rs[i].name, Int(t * 100)), .info) }
+                    else if t <= -d.surge && state.dayInt > 60 { news(LS("{0}一路下滑，十天跌了 {1}%", rs[i].name, Int(-t * 100)), .info) }
                 }
                 rs[i].trendFrom = v
             }
@@ -119,7 +119,7 @@ extension GameEngine {
         state.pilotTrendFrom = me
         if let lead = leaderName {
             if let old = state.lastLeader, old != lead, state.dayInt > 60 {
-                news(state.isSpectator ? "领先易主：\(lead)超过了\(old)" : "排名变了：现在领头的是\(lead)", state.isSpectator ? .warn : .info)
+                news(state.isSpectator ? LS("领先易主：{0}超过了{1}", lead, old) : LS("排名变了：现在领头的是{0}", lead), state.isSpectator ? .warn : .info)
             }
             state.lastLeader = lead
         }

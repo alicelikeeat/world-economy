@@ -531,7 +531,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             }
         case .house(let id):
             if let h = e.state.safehouses.first(where: { $0.id == id }) {
-                if let city = h.city { c.selectedPlace = PlaceRef(name: city, country: h.country, kindName: "安全屋") }
+                if let city = h.city { c.selectedPlace = PlaceRef(name: city, country: h.country, kindName: LS("安全屋")) }
                 else { c.selectedCountry = h.country }
             }
         case .hq:
@@ -546,10 +546,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             c.requestedSheet = .base(id)
         case .rivalBase(let id):
             if let rb = e.rivalBases.first(where: { $0.id == id }) {
-                c.selectedPlace = PlaceRef(name: rb.city, country: rb.country, kindName: "\(e.rival(rb.rival)?.short ?? "对手")的基地")
+                c.selectedPlace = PlaceRef(name: rb.city, country: rb.country, kindName: LS("{0}的基地", e.rival(rb.rival)?.short ?? LS("对手")))
             }
         case .station:
-            c.showToast("\(e.exDef.alien.stationName)：在「帝国 · 江湖」里和它做生意")
+            c.showToast(LS("{0}：在「帝国 · 江湖」里和它做生意", e.exDef.alien.stationName))
         case .vehicle(let rid):
             if e.state.routes.contains(where: { $0.id == rid }) { c.selectedRoute = rid }
         }
@@ -728,7 +728,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         if let hq = e.world.country(e.state.hq) {
             let pen = e.cstate(hq.id)?.penetration ?? 0
             agentMarks.append(GameAnnotation(kind: .hq, coordinate: hq.labelPoint.coordinate, symbol: "star.fill", tint: GamePalette.mint,
-                                             label: selected == hq.id ? "\(hq.name) 总部" : nil, progress: pen, size: 32))
+                                             label: selected == hq.id ? LS("{0} 总部", hq.name) : nil, progress: pen, size: 32))
         }
         // 对手总部（旁观和商战时一眼看到谁在哪）
         let rivalTints = [GamePalette.coral, GamePalette.sky, GamePalette.amber, GamePalette.purple,
@@ -758,7 +758,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         for p in e.customsPoints.prefix(12) {
             agentMarks.append(GameAnnotation(kind: .customs(p.country), coordinate: p.point.coordinate, symbol: p.jammed ? "exclamationmark.triangle.fill" : "building.columns.fill",
                                              tint: p.jammed ? GamePalette.coral : GamePalette.purple,
-                                             label: p.jammed ? "海关堵了" : (selected == p.country ? "海关排队" : nil), size: 24))
+                                             label: p.jammed ? LS("海关堵了") : (selected == p.country ? LS("海关排队") : nil), size: 24))
         }
         // 1.11：国内分销线
         v.removeOverlays(distOverlays)
@@ -776,13 +776,13 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         for b in e.bases {
             let p = GeoPoint(lat: b.point.lat + 0.012, lon: b.point.lon + 0.016)
             agentMarks.append(GameAnnotation(kind: .base(b.id), coordinate: p.coordinate, symbol: b.boss == nil ? "house.lodge" : "house.lodge.fill",
-                                             tint: GamePalette.amber, label: selected == b.country ? "\(b.city)基地 \(b.level) 级" : "\(b.level) 级", size: 26 + CGFloat(b.level) * 2))
+                                             tint: GamePalette.amber, label: selected == b.country ? LS("{0}基地 {1} 级", b.city, b.level) : LS("{0} 级", b.level), size: 26 + CGFloat(b.level) * 2))
         }
         for rb in e.rivalBases {
             guard let r = e.rival(rb.rival) else { continue }
             let p = GeoPoint(lat: rb.point.lat - 0.012, lon: rb.point.lon - 0.016)
             agentMarks.append(GameAnnotation(kind: .rivalBase(rb.id), coordinate: p.coordinate, symbol: "shield.lefthalf.filled",
-                                             tint: rivalTints[r.color % rivalTints.count], label: selected == rb.country ? "\(r.short) \(rb.level) 级" : nil, size: 24))
+                                             tint: rivalTints[r.color % rivalTints.count], label: selected == rb.country ? LS("{0} {1} 级", r.short, rb.level) : nil, size: 24))
         }
         for h in e.state.safehouses where h.id != e.state.agent.houseID && !baseHouses.contains(h.id) {
             let p: GeoPoint

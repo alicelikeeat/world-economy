@@ -10,8 +10,8 @@ import CoreLocation
 
 enum OfflineMapSource {
     static let styleURL = URL(string: "https://tiles.openfreemap.org/styles/dark")!
-    static let attribution = "© OpenFreeMap · © OpenMapTiles · 地图数据 © OpenStreetMap 贡献者"
-    static let license = "OpenStreetMap 数据按开放数据库许可（ODbL）提供。"
+    static let attribution = LS("© OpenFreeMap · © OpenMapTiles · 地图数据 © OpenStreetMap 贡献者")
+    static let license = LS("OpenStreetMap 数据按开放数据库许可（ODbL）提供。")
     static let maxTiles = 3_000
     static let maxBytes: UInt64 = 50 * 1_024 * 1_024
     static let parallel = 4
@@ -78,9 +78,9 @@ enum PackRadius: Double, CaseIterable, Identifiable {
     var id: Double { rawValue }
     var name: String {
         switch self {
-        case .block: return "街区 3 公里"
-        case .district: return "城区 8 公里"
-        case .city: return "全城 15 公里"
+        case .block: return LS("街区 3 公里")
+        case .district: return LS("城区 8 公里")
+        case .city: return LS("全城 15 公里")
         }
     }
 }
@@ -138,7 +138,7 @@ final class OfflinePackManager: ObservableObject {
         })
         observers.append(nc.addObserver(forName: .MLNOfflinePackError, object: nil, queue: .main) { n in
             guard let p = n.object as? MLNOfflinePack else { return }
-            let err = (n.userInfo?[MLNOfflinePackUserInfoKey.error] as? NSError)?.localizedDescription ?? "下载出错"
+            let err = (n.userInfo?[MLNOfflinePackUserInfoKey.error] as? NSError)?.localizedDescription ?? LS("下载出错")
             MainActor.assumeIsolated { OfflinePackManager.shared.failed(p, err) }
         })
         kvo = MLNOfflineStorage.shared.observe(\.packs, options: [.initial, .new]) { _, _ in
@@ -221,12 +221,12 @@ final class OfflinePackManager: ObservableObject {
     /// 玩家点「下载」：先查上限，同一时间只下载一个城市
     func download(city: String, country: String, center: GeoPoint, radius: PackRadius) -> String? {
         start()
-        guard NetworkStatus.shared.online else { return "现在没有网络，连上网再下载" }
-        guard active == nil else { return "一次只下载一个城市，等这一个下完" }
+        guard NetworkStatus.shared.online else { return LS("现在没有网络，连上网再下载") }
+        guard active == nil else { return LS("一次只下载一个城市，等这一个下完") }
         let est = OfflineMapSource.estimate(center: center, radiusKm: radius.rawValue)
-        guard est.allowed else { return "这个范围太大了，换小一点的范围" }
+        guard est.allowed else { return LS("这个范围太大了，换小一点的范围") }
         if packs.contains(where: { $0.context.country == country && $0.context.city == city && $0.context.radiusKm >= radius.rawValue && $0.status == .complete }) {
-            return "\(city)已经有这么大的离线地图了"
+            return LS("{0}已经有这么大的离线地图了", city)
         }
         let region = MLNTilePyramidOfflineRegion(styleURL: OfflineMapSource.styleURL,
                                                  bounds: OfflineMapSource.bounds(center: center, radiusKm: radius.rawValue),
@@ -234,7 +234,7 @@ final class OfflinePackManager: ObservableObject {
         region.includesIdeographicGlyphs = false   // 中日韩文字用手机自带字体画，不用下载
         let ctx = PackContext(city: city, country: country, lat: center.lat, lon: center.lon,
                               radiusKm: radius.rawValue, tiles: est.tiles, created: Date())
-        guard let data = try? JSONEncoder().encode(ctx) else { return "下载没能开始" }
+        guard let data = try? JSONEncoder().encode(ctx) else { return LS("下载没能开始") }
         MLNOfflineStorage.shared.addPack(for: region, withContext: data) { pack, error in
             Task { @MainActor in
                 if let pack { pack.resume() } else if error != nil { OfflinePackManager.shared.reload() }
@@ -246,8 +246,8 @@ final class OfflinePackManager: ObservableObject {
     func pause(_ id: String) { raw[id]?.suspend(); refresh(id) }
 
     func resume(_ id: String) -> String? {
-        guard NetworkStatus.shared.online else { return "现在没有网络" }
-        guard active == nil || active?.id == id else { return "一次只下载一个城市" }
+        guard NetworkStatus.shared.online else { return LS("现在没有网络") }
+        guard active == nil || active?.id == id else { return LS("一次只下载一个城市") }
         errors[id] = nil
         raw[id]?.resume()
         refresh(id)

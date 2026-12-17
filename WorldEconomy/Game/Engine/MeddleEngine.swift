@@ -14,23 +14,23 @@ enum MeddleKind: String, Codable, CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .report: return "举报"
-        case .fund: return "送一笔钱"
-        case .intel: return "送情报"
-        case .raid: return "海关突袭"
-        case .taxUp: return "让一国加税"
-        case .taxDown: return "让一国减税"
+        case .report: return LS("举报")
+        case .fund: return LS("送一笔钱")
+        case .intel: return LS("送情报")
+        case .raid: return LS("海关突袭")
+        case .taxUp: return LS("让一国加税")
+        case .taxDown: return LS("让一国减税")
         }
     }
 
     var note: String {
         switch self {
-        case .report: return "向一个国家举报某个集团：它在那里被查，份额掉一截"
-        case .fund: return "悄悄给某个集团一笔钱，帮它撑过难关或加速扩张"
-        case .intel: return "把一个国家的门路告诉某个集团，它在那里站稳脚跟"
-        case .raid: return "让一个国家的海关突击检查，所有在那里的集团都受影响"
-        case .taxUp: return "那个国家 60 天里进口关税加 8 个百分点"
-        case .taxDown: return "那个国家 60 天里进口关税减 8 个百分点"
+        case .report: return LS("向一个国家举报某个集团：它在那里被查，份额掉一截")
+        case .fund: return LS("悄悄给某个集团一笔钱，帮它撑过难关或加速扩张")
+        case .intel: return LS("把一个国家的门路告诉某个集团，它在那里站稳脚跟")
+        case .raid: return LS("让一个国家的海关突击检查，所有在那里的集团都受影响")
+        case .taxUp: return LS("那个国家 60 天里进口关税加 8 个百分点")
+        case .taxDown: return LS("那个国家 60 天里进口关税减 8 个百分点")
         }
     }
 
@@ -64,23 +64,23 @@ enum MeddleLevel: Int, Codable, CaseIterable, Identifiable {
     var id: Int { rawValue }
     var name: String {
         switch self {
-        case .none: return "纯旁观"
-        case .light: return "适度"
-        case .more: return "较多"
+        case .none: return LS("纯旁观")
+        case .light: return LS("适度")
+        case .more: return LS("较多")
         }
     }
     var note: String {
         switch self {
-        case .none: return "只看不插手"
-        case .light: return "偶尔推一把"
-        case .more: return "经常插手"
+        case .none: return LS("只看不插手")
+        case .light: return LS("偶尔推一把")
+        case .more: return LS("经常插手")
         }
     }
     var detail: String {
         switch self {
-        case .none: return "只看不插手"
-        case .light: return "最多 3 点，25 天回 1 点"
-        case .more: return "最多 6 点，12 天回 1 点"
+        case .none: return LS("只看不插手")
+        case .light: return LS("最多 3 点，25 天回 1 点")
+        case .more: return LS("最多 6 点，12 天回 1 点")
         }
     }
     var maxPoints: Double { [0, 3, 6][rawValue] }
@@ -122,28 +122,28 @@ extension GameEngine {
 
     /// 干预前的检查：返回不能干预的原因
     func canMeddle(_ k: MeddleKind, group: String?, country: String?) -> String? {
-        guard state.isSpectator else { return "只有 AI 旁观模式能干预" }
-        guard let m = state.meddle, m.level != .none else { return "这局选的是纯旁观" }
-        if state.outcome.isOver { return "这局已经结束了" }
-        if m.points + 0.0001 < Double(k.cost) { return "干预点不够（要 \(k.cost) 点）" }
+        guard state.isSpectator else { return LS("只有 AI 旁观模式能干预") }
+        guard let m = state.meddle, m.level != .none else { return LS("这局选的是纯旁观") }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        if m.points + 0.0001 < Double(k.cost) { return LS("干预点不够（要 {0} 点）", k.cost) }
         if k.needsGroup {
-            guard let g = group else { return "先选一个集团" }
-            if g != meddleSelfID && !rivalsAlive.contains(where: { $0.id == g }) { return "这个集团已经不在了" }
+            guard let g = group else { return LS("先选一个集团") }
+            if g != meddleSelfID && !rivalsAlive.contains(where: { $0.id == g }) { return LS("这个集团已经不在了") }
         }
         if k.needsCountry {
-            guard let c = country, idx(c) != nil else { return "先选一个国家" }
+            guard let c = country, idx(c) != nil else { return LS("先选一个国家") }
             if k == .report, let g = group {
                 if g == meddleSelfID {
-                    if let i = idx(c), state.countries[i].penetration < 0.02 { return "暗流在\(name(c))还没有生意" }
+                    if let i = idx(c), state.countries[i].penetration < 0.02 { return LS("暗流在{0}还没有生意", name(c)) }
                 } else if (rival(g)?.presence[c] ?? 0) < 0.02 {
-                    return "\(rival(g)?.short ?? "它")在\(name(c))还没有生意"
+                    return LS("{0}在{1}还没有生意", rival(g)?.short ?? LS("它"), name(c))
                 }
             }
         }
         return nil
     }
 
-    func groupName(_ g: String) -> String { g == meddleSelfID ? "暗流" : (rival(g)?.name ?? g) }
+    func groupName(_ g: String) -> String { g == meddleSelfID ? LS("暗流") : (rival(g)?.name ?? g) }
 
     @discardableResult
     mutating func applyMeddle(_ k: MeddleKind, group: String?, country: String?) -> Bool {
@@ -166,22 +166,22 @@ extension GameEngine {
                 rivalUpdate(g) { r in
                     r.heat = min(100, r.heat + 18)
                     r.presence[c] = max(0, (r.presence[c] ?? 0) - 0.10)
-                    r.lastMove = "在\(cn)被人举报"
+                    r.lastMove = LS("在{0}被人举报", cn)
                 }
                 shockStock(g, -0.05)
             }
-            line = "你匿名向\(name(c))举报了\(groupName(g))"
+            line = LS("你匿名向{0}举报了{1}", name(c), groupName(g))
 
         case .fund:
             guard let g = group else { return false }
             if g == meddleSelfID {
                 let amt = max(15, (netWorth * 0.08).rounded())
                 state.cash += amt
-                line = "你悄悄给暗流送去 \(Money.format(amt))"
+                line = LS("你悄悄给暗流送去 {0}", Money.format(amt))
             } else if let r = rival(g) {
                 let amt = max(15, (rivalValuation(r) * 0.12).rounded())
-                rivalUpdate(g) { $0.cash += amt; $0.lastMove = "收到一笔来路不明的钱" }
-                line = "你悄悄给\(r.name)送去 \(Money.format(amt))"
+                rivalUpdate(g) { $0.cash += amt; $0.lastMove = LS("收到一笔来路不明的钱") }
+                line = LS("你悄悄给{0}送去 {1}", r.name, Money.format(amt))
             }
 
         case .intel:
@@ -191,9 +191,9 @@ extension GameEngine {
                 state.countries[ci].alert = max(0, state.countries[ci].alert - 5)
             } else {
                 boostRival(g, in: c, by: 0.08)
-                rivalUpdate(g) { $0.lastMove = "摸清了\(cn)的门路" }
+                rivalUpdate(g) { $0.lastMove = LS("摸清了{0}的门路", cn) }
             }
-            line = "你把\(name(c))的门路告诉了\(groupName(g))"
+            line = LS("你把{0}的门路告诉了{1}", name(c), groupName(g))
 
         case .raid:
             guard let ci else { return false }
@@ -208,12 +208,12 @@ extension GameEngine {
                     x.presence[c] = (x.presence[c] ?? 0) * 0.85
                 }
             }
-            line = "\(name(c))海关突然大查，所有在那里的集团都挨了一刀"
+            line = LS("{0}海关突然大查，所有在那里的集团都挨了一刀", name(c))
 
         case .taxUp, .taxDown:
             let up = k == .taxUp
             state.effects.append(ActiveEffect(id: state.nextID, kind: "tariffHike", endsDay: state.day + 60, target: c,
-                                              value: up ? 8 : -8, title: "\(name(c))\(up ? "临时加税" : "临时减税")"))
+                                              value: up ? 8 : -8, title: "\(name(c))\(up ? LS("临时加税") : LS("临时减税"))"))
             state.nextID += 1
             for r in rivalsIn(c) {
                 rivalUpdate(r.id) { x in
@@ -221,13 +221,13 @@ extension GameEngine {
                     x.presence[c] = up ? p * 0.95 : min(1, p + 0.02)
                 }
             }
-            line = "\(name(c))\(up ? "宣布加征" : "宣布下调")进口关税 8 个百分点，60 天"
+            line = LS("{0}{1}进口关税 8 个百分点，60 天", name(c), up ? LS("宣布加征") : LS("宣布下调"))
         }
 
-        m.log.append("第 \(state.dayInt) 天：\(line)")
+        m.log.append(LS("第 {0} 天：{1}", state.dayInt, line))
         if m.log.count > 30 { m.log.removeFirst(m.log.count - 30) }
         state.meddle = m
-        news("【你的干预】\(line)", .info)
+        news(LS("【你的干预】{0}", line), .info)
         return true
     }
 }

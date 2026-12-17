@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DarkCurrentTab: View {
     @StateObject private var game = GameController()
+    @ObservedObject private var lang = LangState.shared
     @EnvironmentObject private var router: AppRouter
     @Environment(\.scenePhase) private var phase
     var autoDemo = false
@@ -26,6 +27,7 @@ struct DarkCurrentTab: View {
                         .toolbar(.hidden, for: .navigationBar)
                 }
             }
+            .id(lang.applied)   // 换了语言，整个界面按新语言重画
         }
         .environment(\.inDarkCurrent, true)
         .onChange(of: phase) { _, p in
@@ -75,27 +77,27 @@ struct GameMenuView: View {
             VStack(spacing: 14) {
                 Spacer()
                 VStack(spacing: 6) {
-                    Text("暗流").font(.system(size: 56, weight: .heavy, design: .serif)).glassText()
+                    Text(LS("暗流")).font(.system(size: 56, weight: .heavy, design: .serif)).glassText()
                         .shadow(color: GameColor.purple.opacity(0.6), radius: 18)
-                    Text("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭").font(.subheadline).glassText(.white.opacity(0.8))
+                    Text(LS("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭")).font(.subheadline).glassText(.white.opacity(0.8))
                 }
                 .padding(.horizontal, 26).padding(.vertical, 16)
                 .gamePanel(28)
                 GlassGroup(spacing: 10) {
                     VStack(spacing: 10) {
                         if hasSave {
-                            menuButton("继续游戏", "play.fill", tint: GameColor.mint, id: "continue") { game.continueGame() }
+                            menuButton(LS("继续游戏"), "play.fill", tint: GameColor.mint, id: "continue") { game.continueGame() }
                         }
-                        menuButton("新游戏", "plus", tint: hasSave ? nil : GameColor.mint, id: "new") { showNew = true }
+                        menuButton(LS("新游戏"), "plus", tint: hasSave ? nil : GameColor.mint, id: "new") { showNew = true }
                         weeklyButton
                         HStack(spacing: 10) {
-                            menuButton("排行榜", "list.number", tint: nil, id: "board") { showBoard = true }
-                            menuButton("怎么玩", "questionmark", tint: nil, id: "how") { showHow = true }
+                            menuButton(LS("排行榜"), "list.number", tint: nil, id: "board") { showBoard = true }
+                            menuButton(LS("怎么玩"), "questionmark", tint: nil, id: "how") { showHow = true }
                         }
-                        menuButton("勋章墙 · \(AchievementStore.shared.count().got)/\(AchievementStore.shared.count().total)", "medal.fill", tint: GameColor.amber, id: "medals") { showMedals = true }
+                        menuButton(LS("勋章墙 · {0}/{1}", AchievementStore.shared.count().got, AchievementStore.shared.count().total), "medal.fill", tint: GameColor.amber, id: "medals") { showMedals = true }
                     }
                 }
-                Text(game.cloud.statusText).font(.caption2).multilineTextAlignment(.center).glassText(.white.opacity(0.6))
+                Text(LD(game.cloud.statusText)).font(.caption2).multilineTextAlignment(.center).glassText(.white.opacity(0.6))
                     .padding(.horizontal, 14).padding(.vertical, 6).gameCapsule()
             }
             .padding(.horizontal, 22)
@@ -124,8 +126,8 @@ struct GameMenuView: View {
                 Image(systemName: "calendar.badge.clock").font(.title3).glassText(GameColor.amber)
                     .frame(width: 40, height: 40).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("每周挑战 · \(weekly.title)").font(.headline).glassText()
-                    Text("总部固定在\(game.world.country(weekly.hq)?.name ?? weekly.hq)，所有人同一个随机种子").font(.caption).glassText(.white.opacity(0.75))
+                    Text(LS("每周挑战 · {0}", weekly.title)).font(.headline).glassText()
+                    Text(LS("总部固定在{0}，所有人同一个随机种子", game.world.country(weekly.hq)?.name ?? weekly.hq)).font(.caption).glassText(.white.opacity(0.75))
                 }
                 Spacer()
                 Image(systemName: "chevron.right").font(.caption).glassText(.white.opacity(0.6))
@@ -140,7 +142,7 @@ struct GameMenuView: View {
 
     private func menuButton(_ title: String, _ symbol: String, tint: Color?, id: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Label(title, systemImage: symbol).font(.headline).glassText()
+            Label(LD(title), systemImage: symbol).font(.headline).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -172,9 +174,9 @@ struct NewGameSheet: View {
     }
 
     private let picks: [(String, String)] = [
-        ("CHN", "超大市场，起步收入高"), ("SGP", "航运枢纽，但本国市场小"), ("NLD", "欧洲门户，关税低"),
-        ("ARE", "航空枢纽，连接亚非欧"), ("USA", "最大经济体，海关严格"), ("BRA", "南美大国，关税高"),
-        ("NGA", "非洲人口大国，难度高"), ("IND", "高关税，走私诱惑大"), ("TUR", "横跨欧亚的陆路枢纽")
+        ("CHN", LS("超大市场，起步收入高")), ("SGP", LS("航运枢纽，但本国市场小")), ("NLD", LS("欧洲门户，关税低")),
+        ("ARE", LS("航空枢纽，连接亚非欧")), ("USA", LS("最大经济体，海关严格")), ("BRA", LS("南美大国，关税高")),
+        ("NGA", LS("非洲人口大国，难度高")), ("IND", LS("高关税，走私诱惑大")), ("TUR", LS("横跨欧亚的陆路枢纽"))
     ]
 
     var body: some View {
@@ -182,7 +184,7 @@ struct NewGameSheet: View {
             ScrollView {
                 VStack(spacing: 14) {
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("难度").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+                        Text(LS("难度")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
                         GlassGroup(spacing: 8) {
                             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                                 ForEach(cfg.difficulties) { d in
@@ -192,9 +194,9 @@ struct NewGameSheet: View {
                                         VStack(spacing: 2) {
                                             HStack(spacing: 4) {
                                                 if !open { Image(systemName: "lock.fill").font(.caption2) }
-                                                Text(d.name).font(.subheadline.weight(.semibold))
+                                                Text(LD(d.name)).font(.subheadline.weight(.semibold))
                                             }
-                                            Text(open ? "目标 \(Money.format(d.targetNetWorth)) · \(d.targetCountries) 国" : "拿到一枚传说勋章解锁").font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                                            Text(LD(open ? LS("目标 {0} · {1} 国", Money.format(d.targetNetWorth), d.targetCountries) : LS("拿到一枚传说勋章解锁"))).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
                                         }
                                         .glassText(difficulty == d.id ? tint : .white.opacity(open ? 1 : 0.45))
                                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
@@ -205,7 +207,7 @@ struct NewGameSheet: View {
                             }
                         }
                         if !medals.startOptions.isEmpty && mode != 2 {
-                            Text("开局选项（勋章奖励）").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
+                            Text(LS("开局选项（勋章奖励）")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
                             ForEach(medals.startOptions) { o in
                                 Button {
                                     if startPicks.contains(o.id) { startPicks.remove(o.id) } else { startPicks.insert(o.id) }
@@ -213,8 +215,8 @@ struct NewGameSheet: View {
                                     HStack(spacing: 8) {
                                         Image(systemName: startPicks.contains(o.id) ? "checkmark.circle.fill" : "circle").glassText(startPicks.contains(o.id) ? GameColor.amber : .white.opacity(0.6))
                                         VStack(alignment: .leading, spacing: 1) {
-                                            Text(o.name).font(.footnote.weight(.semibold)).glassText()
-                                            Text(o.text).font(.caption2).glassText(.white.opacity(0.7))
+                                            Text(LD(o.name)).font(.footnote.weight(.semibold)).glassText()
+                                            Text(LD(o.text)).font(.caption2).glassText(.white.opacity(0.7))
                                         }
                                         Spacer()
                                     }
@@ -224,16 +226,16 @@ struct NewGameSheet: View {
                                 .gameCapsule(tint: startPicks.contains(o.id) ? GameColor.amber : nil, interactive: true)
                             }
                         }
-                        Text("模式").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
+                        Text(LS("模式")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7)).padding(.top, 4)
                         GlassGroup(spacing: 8) {
                             HStack(spacing: 8) {
-                                modeButton("普通", "达到目标就赢", on: mode == 0) { mode = 0 }
-                                modeButton("无限模式", "压力越来越大", on: mode == 1) { mode = 1 }
-                                modeButton("AI 旁观", "看各集团互相厮杀", on: mode == 2) { mode = 2 }
+                                modeButton(LS("普通"), LS("达到目标就赢"), on: mode == 0) { mode = 0 }
+                                modeButton(LS("无限模式"), LS("压力越来越大"), on: mode == 1) { mode = 1 }
+                                modeButton(LS("AI 旁观"), LS("看各集团互相厮杀"), on: mode == 2) { mode = 2 }
                             }
                         }
                         if mode == 2 {
-                            Text("灯塔和四个对手集团都由 AI 操作，谁先称霸谁赢。所有面板都能点开看。你可以选要不要在背后推一把：")
+                            Text(LS("灯塔和四个对手集团都由 AI 操作，谁先称霸谁赢。所有面板都能点开看。你可以选要不要在背后推一把："))
                                 .font(.caption).glassText(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                             HStack(spacing: 8) {
                                 ForEach(MeddleLevel.allCases) { l in
@@ -246,15 +248,15 @@ struct NewGameSheet: View {
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
                     VStack(alignment: .leading, spacing: 8) {
-                        Text("总部设在哪里").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
-                        TextField("搜索有港口的国家", text: $search)
+                        Text(LS("总部设在哪里")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+                        TextField(LS("搜索有港口的国家"), text: $search)
                             .textFieldStyle(.plain).padding(.horizontal, 12).padding(.vertical, 9).gameCapsule()
                         ForEach(options, id: \.0) { (id, note) in
                             Button { hq = id } label: {
                                 HStack {
                                     VStack(alignment: .leading, spacing: 1) {
-                                        Text(world.country(id)?.name ?? id).font(.subheadline.weight(.semibold)).glassText()
-                                        Text(note).font(.caption).glassText(.white.opacity(0.7))
+                                        Text(LD(world.country(id)?.name ?? id)).font(.subheadline.weight(.semibold)).glassText()
+                                        Text(LD(note)).font(.caption).glassText(.white.opacity(0.7))
                                     }
                                     Spacer()
                                     if hq == id { Image(systemName: "checkmark.circle.fill").glassText(GameColor.mint) }
@@ -268,7 +270,7 @@ struct NewGameSheet: View {
                     .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
 
                     Button { start(hq, difficulty, mode, startOptions) } label: {
-                        Text(mode == 2 ? "开始观战" : "在\(world.country(hq)?.name ?? hq)开张").font(.headline).glassText()
+                        Text(LD(mode == 2 ? LS("开始观战") : LS("在{0}开张", world.country(hq)?.name ?? hq))).font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -276,7 +278,7 @@ struct NewGameSheet: View {
                 }
                 .padding(16)
             }
-            .navigationTitle("新游戏")
+            .navigationTitle(LS("新游戏"))
             .navigationBarTitleDisplayMode(.inline)
         }
     }
@@ -291,8 +293,8 @@ struct NewGameSheet: View {
     private func modeButton(_ title: String, _ note: String, on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             VStack(spacing: 2) {
-                Text(title).font(.subheadline.weight(.semibold))
-                Text(note).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
+                Text(LD(title)).font(.subheadline.weight(.semibold))
+                Text(LD(note)).font(.caption2).lineLimit(1).minimumScaleFactor(0.8)
             }
             .glassText(on ? GameColor.purple : .white)
             .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
@@ -323,12 +325,12 @@ struct LeaderboardView: View {
                 VStack(spacing: 12) {
                     GlassGroup(spacing: 8) {
                         HStack(spacing: 8) {
-                            tab("本周挑战", weeklyOnly) { weeklyOnly = true }
-                            tab("全部成绩", !weeklyOnly) { weeklyOnly = false }
+                            tab(LS("本周挑战"), weeklyOnly) { weeklyOnly = true }
+                            tab(LS("全部成绩"), !weeklyOnly) { weeklyOnly = false }
                         }
                     }
                     if entries.isEmpty {
-                        Text(weeklyOnly ? "本周还没有成绩。玩一局每周挑战试试。" : "还没有成绩。")
+                        Text(LD(weeklyOnly ? LS("本周还没有成绩。玩一局每周挑战试试。") : LS("还没有成绩。")))
                             .font(.subheadline).glassText(.white.opacity(0.8))
                             .padding(20).frame(maxWidth: .infinity).gamePanel(22)
                     } else {
@@ -339,8 +341,8 @@ struct LeaderboardView: View {
                                         .glassText(i < 3 ? GameColor.amber : .white.opacity(0.7))
                                         .frame(width: 34, height: 34).gameGlass(Circle(), tint: i < 3 ? GameColor.amber : nil)
                                     VStack(alignment: .leading, spacing: 2) {
-                                        Text("\(s.player) · 总部\(game.world.country(s.hq)?.name ?? s.hq)").font(.subheadline.weight(.semibold)).glassText()
-                                        Text("\(s.won ? "胜利" : "失败") · 第 \(s.days) 天 · \(s.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))").font(.caption).glassText(.white.opacity(0.65))
+                                        Text(LS("{0} · 总部{1}", s.player, game.world.country(s.hq)?.name ?? s.hq)).font(.subheadline.weight(.semibold)).glassText()
+                                        Text(LS("{0} · 第 {1} 天 · {2}", s.won ? LS("胜利") : LS("失败"), s.days, s.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))))).font(.caption).glassText(.white.opacity(0.65))
                                     }
                                     Spacer()
                                     VStack(alignment: .trailing, spacing: 2) {
@@ -356,13 +358,13 @@ struct LeaderboardView: View {
                         }
                         .padding(14).gamePanel(22)
                     }
-                    Text(game.cloud.statusText + "。联网排行榜和云存档要接一个服务器，接上之后这里会显示所有玩家的成绩。")
+                    Text(LD(game.cloud.statusText + LS("。联网排行榜和云存档要接一个服务器，接上之后这里会显示所有玩家的成绩。")))
                         .font(.caption2).glassText(.white.opacity(0.6))
                         .padding(12).frame(maxWidth: .infinity, alignment: .leading).gamePanel(18)
                 }
                 .padding(16)
             }
-            .navigationTitle(weeklyOnly ? "排行榜 · \(weekly.title)" : "排行榜")
+            .navigationTitle(weeklyOnly ? LS("排行榜 · {0}", weekly.title) : LS("排行榜"))
             .navigationBarTitleDisplayMode(.inline)
             .task(id: weeklyOnly) { entries = await game.cloud.leaderboard(week: weeklyOnly ? weekly.id : nil) }
         }
@@ -371,7 +373,7 @@ struct LeaderboardView: View {
 
     private func tab(_ t: String, _ on: Bool, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(t).font(.subheadline.weight(.semibold)).glassText(on ? GameColor.mint : .white.opacity(0.8))
+            Text(LD(t)).font(.subheadline.weight(.semibold)).glassText(on ? GameColor.mint : .white.opacity(0.8))
                 .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
         }
         .buttonStyle(.plain)

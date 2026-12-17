@@ -116,7 +116,7 @@ extension GameEngine {
 
     func corruptionLabel(_ id: String) -> String {
         let c = corruption(id)
-        return c >= 0.7 ? "极度腐败" : c >= 0.5 ? "腐败" : c >= 0.3 ? "一般" : "清廉"
+        return c >= 0.7 ? LS("极度腐败") : c >= 0.5 ? LS("腐败") : c >= 0.3 ? LS("一般") : LS("清廉")
     }
 
     /// 一批货的税费明细
@@ -212,10 +212,10 @@ extension GameEngine {
     }
 
     func canBribe(_ id: String) -> String? {
-        if state.outcome.isOver { return "这局已经结束了" }
-        if hasBribe(id) { return "已经打点过了" }
-        guard let c = cstate(id), c.penetration > 0.01 else { return "你的生意还没进这里" }
-        if state.cash < bribeCost(id) { return "资金不够，要 \(Money.format(bribeCost(id)))" }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        if hasBribe(id) { return LS("已经打点过了") }
+        guard let c = cstate(id), c.penetration > 0.01 else { return LS("你的生意还没进这里") }
+        if state.cash < bribeCost(id) { return LS("资金不够，要 {0}", Money.format(bribeCost(id))) }
         return nil
     }
 
@@ -231,12 +231,12 @@ extension GameEngine {
             state.countries[ci].alert = min(100, state.countries[ci].alert + d.stingAlert)
             bumpOversight(ci, .customs, 0.8)
             addExposure(10)
-            news("\(name(id))的海关官员收下了钱，转身交给了反腐调查组。这是一次钓鱼执法", .bad)
+            news(LS("{0}的海关官员收下了钱，转身交给了反腐调查组。这是一次钓鱼执法", name(id)), .bad)
             return false
         }
         state.ex.bribes[id] = state.dayInt + exDef.corruption.bribeDays
         state.ex.stats.bribes += 1
-        news("\(name(id))码头的几位关员收了好处，接下来 \(exDef.corruption.bribeDays) 天会对你的货睁一只眼闭一只眼", .info)
+        news(LS("{0}码头的几位关员收了好处，接下来 {1} 天会对你的货睁一只眼闭一只眼", name(id), exDef.corruption.bribeDays), .info)
         return true
     }
 
@@ -244,7 +244,7 @@ extension GameEngine {
 
     func powerName(_ id: String) -> String {
         let names = exDef.localPower.names
-        guard !names.isEmpty else { return "地方势力" }
+        guard !names.isEmpty else { return LS("地方势力") }
         return name(id) + names[Int(stableHash(id, salt: 37) * Double(names.count)) % names.count]
     }
 
@@ -253,11 +253,11 @@ extension GameEngine {
     }
 
     func canHirePower(_ id: String) -> String? {
-        if state.outcome.isOver { return "这局已经结束了" }
-        if hasPower(id) { return "已经在受保护了" }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        if hasPower(id) { return LS("已经在受保护了") }
         let here = (cstate(id)?.penetration ?? 0) > 0.03 || safehouse(in: id) != nil
-        if !here { return "要在这里有生意或安全屋，才谈得上话" }
-        if state.cash < powerCost(id) { return "资金不够，要 \(Money.format(powerCost(id)))" }
+        if !here { return LS("要在这里有生意或安全屋，才谈得上话") }
+        if state.cash < powerCost(id) { return LS("资金不够，要 {0}", Money.format(powerCost(id))) }
         return nil
     }
 
@@ -267,7 +267,7 @@ extension GameEngine {
         state.cash -= powerCost(id)
         let n = powerName(id)
         state.ex.powers[id] = TimedDeal(name: n, endsDay: state.dayInt + exDef.localPower.days)
-        news("\(n)收下了你的保护费：码头、仓库和街口，接下来 \(exDef.localPower.days) 天都有人照应", .info)
+        news(LS("{0}收下了你的保护费：码头、仓库和街口，接下来 {1} 天都有人照应", n, exDef.localPower.days), .info)
         return true
     }
 
@@ -275,19 +275,19 @@ extension GameEngine {
 
     func dealAgency(_ id: String) -> String {
         let a = exDef.govDeal.agencies
-        guard !a.isEmpty else { return "政府部门" }
+        guard !a.isEmpty else { return LS("政府部门") }
         return name(id) + a[Int(stableHash(id, salt: 53) * Double(a.count)) % a.count]
     }
 
     func canSignDeal(_ id: String) -> String? {
-        if state.outcome.isOver { return "这局已经结束了" }
-        if hasDeal(id) { return "合作还在进行中" }
-        guard let c = cstate(id), c.penetration > 0.05 else { return "要先在这里做出一点生意" }
-        if c.alert >= 60 { return "当地政府正在严查，谈不了合作" }
-        if c.smuggleShare > exDef.govDeal.maxSmuggleShare { return "你在这里走私太多，官方不敢跟你合作" }
-        if ex.wanted { return "你正被全球通缉，没有政府敢碰你" }
-        if state.cash < exDef.govDeal.cost { return "资金不够，要 \(Money.format(exDef.govDeal.cost))" }
-        if state.influence < exDef.govDeal.influence { return "影响力不够，要 \(Int(exDef.govDeal.influence))" }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        if hasDeal(id) { return LS("合作还在进行中") }
+        guard let c = cstate(id), c.penetration > 0.05 else { return LS("要先在这里做出一点生意") }
+        if c.alert >= 60 { return LS("当地政府正在严查，谈不了合作") }
+        if c.smuggleShare > exDef.govDeal.maxSmuggleShare { return LS("你在这里走私太多，官方不敢跟你合作") }
+        if ex.wanted { return LS("你正被全球通缉，没有政府敢碰你") }
+        if state.cash < exDef.govDeal.cost { return LS("资金不够，要 {0}", Money.format(exDef.govDeal.cost)) }
+        if state.influence < exDef.govDeal.influence { return LS("影响力不够，要 {0}", Int(exDef.govDeal.influence)) }
         return nil
     }
 
@@ -299,7 +299,7 @@ extension GameEngine {
         let a = dealAgency(id)
         state.ex.deals[id] = TimedDeal(name: a, endsDay: state.dayInt + exDef.govDeal.days)
         state.ex.stats.dealsSigned.insert(id)
-        news("你和\(a)签了合作：合规货物的关税减半，生意扩张更快", .good)
+        news(LS("你和{0}签了合作：合规货物的关税减半，生意扩张更快", a), .good)
         return true
     }
 
@@ -309,9 +309,9 @@ extension GameEngine {
     var contrabandUnlocked: Bool { state.unlockedGoods.contains(exDef.contraband.goodID) }
 
     func canUnlockContraband() -> String? {
-        if contrabandUnlocked { return "已经解锁" }
-        if !smugglingAllowed { return "你选了全面合规，不能碰违禁品" }
-        if state.influence < exDef.contraband.unlockInfluence { return "影响力不够，要 \(Int(exDef.contraband.unlockInfluence))" }
+        if contrabandUnlocked { return LS("已经解锁") }
+        if !smugglingAllowed { return LS("你选了全面合规，不能碰违禁品") }
+        if state.influence < exDef.contraband.unlockInfluence { return LS("影响力不够，要 {0}", Int(exDef.contraband.unlockInfluence)) }
         return nil
     }
 
@@ -320,7 +320,7 @@ extension GameEngine {
         guard canUnlockContraband() == nil else { return false }
         state.influence -= exDef.contraband.unlockInfluence
         state.unlockedGoods.insert(exDef.contraband.goodID)
-        news("你打开了一扇不该打开的门。违禁品的利润极高，但一旦失手，全世界都会追你", .warn)
+        news(LS("你打开了一扇不该打开的门。违禁品的利润极高，但一旦失手，全世界都会追你"), .warn)
         return true
     }
 
@@ -339,10 +339,10 @@ extension GameEngine {
         if !ex.wanted {
             state.ex.wanted = true
             state.ex.wantedSince = state.dayInt
-            news("国际刑警组织对灯塔发出红色通缉令。从今天起，全世界都在找你", .bad)
+            news(LS("国际刑警组织对灯塔发出红色通缉令。从今天起，全世界都在找你"), .bad)
         } else {
             state.ex.wantedSince = state.dayInt
-            news("又一批违禁品在\(world.countries[ci].name)被截获，通缉令的期限重新算起", .bad)
+            news(LS("又一批违禁品在{0}被截获，通缉令的期限重新算起", world.countries[ci].name), .bad)
         }
     }
 
@@ -353,11 +353,11 @@ extension GameEngine {
         state.enforcement = min(100, state.enforcement + d.deliveryEnforcement * difficulty.enforcementScale)
         state.countries[ci].alert = min(100, state.countries[ci].alert + 4)
         gainReputation(-d.reputationLoss)
-        if !state.effects.contains(where: { $0.kind == "countryDemand" && $0.target == id && $0.title.hasPrefix("毒品") }) {
+        if !state.effects.contains(where: { $0.kind == "countryDemand" && $0.target == id && $0.title.hasPrefix(LS("毒品")) }) {
             state.effects.append(ActiveEffect(id: state.nextID, kind: "countryDemand", endsDay: Double(state.dayInt + d.harmDays),
-                                              target: id, value: d.economyHarm, title: "毒品泛滥：\(world.countries[ci].name)"))
+                                              target: id, value: d.economyHarm, title: LS("毒品泛滥：{0}", world.countries[ci].name)))
             state.nextID += 1
-            news("\(world.countries[ci].name)的街头开始出现你的货。社区在崩坏，当地经济被拖累", .bad)
+            news(LS("{0}的街头开始出现你的货。社区在崩坏，当地经济被拖累", world.countries[ci].name), .bad)
         }
     }
 
@@ -367,9 +367,9 @@ extension GameEngine {
     var alienShipLeft: Int? { ex.alienShipDay.map { max(0, $0 - state.dayInt) } }
 
     func canShipAlien() -> String? {
-        if !ex.alienContact { return "还没收到信号" }
-        if ex.alienShipDay != nil { return "货船还在路上" }
-        if state.cash < exDef.alien.shipCost { return "资金不够，要 \(Money.format(exDef.alien.shipCost))" }
+        if !ex.alienContact { return LS("还没收到信号") }
+        if ex.alienShipDay != nil { return LS("货船还在路上") }
+        if state.cash < exDef.alien.shipCost { return LS("资金不够，要 {0}", Money.format(exDef.alien.shipCost)) }
         return nil
     }
 
@@ -378,7 +378,7 @@ extension GameEngine {
         guard canShipAlien() == nil else { return false }
         state.cash -= exDef.alien.shipCost
         state.ex.alienShipDay = state.dayInt + exDef.alien.shipDays
-        news("一艘没有登记的货船驶向南太平洋深处的\(exDef.alien.stationName)", .info)
+        news(LS("一艘没有登记的货船驶向南太平洋深处的{0}", exDef.alien.stationName), .info)
         return true
     }
 
@@ -390,9 +390,9 @@ extension GameEngine {
 
         // 到期
         x.bribes = x.bribes.filter { $0.value > day }
-        for (c, p) in x.powers where p.endsDay <= day { news("\(p.name)的保护期到了", .info); x.powers[c] = nil }
-        for (c, d) in x.deals where d.endsDay <= day { news("和\(d.name)的合作到期了", .info); x.deals[c] = nil }
-        for w in x.wars where w.endsDay <= day { news("\(name(w.country))的战火平息了，贸易慢慢恢复", .good) }
+        for (c, p) in x.powers where p.endsDay <= day { news(LS("{0}的保护期到了", p.name), .info); x.powers[c] = nil }
+        for (c, d) in x.deals where d.endsDay <= day { news(LS("和{0}的合作到期了", d.name), .info); x.deals[c] = nil }
+        for w in x.wars where w.endsDay <= day { news(LS("{0}的战火平息了，贸易慢慢恢复", name(w.country)), .good) }
         x.wars.removeAll { $0.endsDay <= day }
         state.expansion = x
 
@@ -407,11 +407,11 @@ extension GameEngine {
             }
             if let i = state.rng.weighted(cands) {
                 let id = world.countries[i].id
-                let t = wz.names.isEmpty ? "爆发冲突" : wz.names[state.rng.int(wz.names.count)]
+                let t = wz.names.isEmpty ? LS("爆发冲突") : wz.names[state.rng.int(wz.names.count)]
                 let len = wz.minDays + state.rng.int(max(1, wz.maxDays - wz.minDays))
                 state.ex.wars.append(WarZone(id: state.nextID, country: id, title: "\(world.countries[i].name)\(t)", endsDay: day + len))
                 state.nextID += 1
-                news("\(world.countries[i].name)\(t)。物价飞涨，海关瘫痪，进出的货随时可能毁于战火", .warn)
+                news(LS("{0}{1}。物价飞涨，海关瘫痪，进出的货随时可能毁于战火", world.countries[i].name, t), .warn)
             }
         }
 
@@ -422,7 +422,7 @@ extension GameEngine {
             state.ex.powers[c] = nil
             state.enforcement = min(100, state.enforcement + lp.exposeEnforcement * difficulty.enforcementScale)
             state.countries[ci].alert = min(100, state.countries[ci].alert + lp.exposeAlert)
-            news("\(name(c))警方扫荡了\(p.name)，账本里有你的名字", .bad)
+            news(LS("{0}警方扫荡了{1}，账本里有你的名字", name(c), p.name), .bad)
         }
 
         // 政府合作：走私太多会被翻脸
@@ -436,7 +436,7 @@ extension GameEngine {
             state.countries[ci].alert = min(100, state.countries[ci].alert + gd.betrayAlert)
             bumpOversight(ci, .tax, 1)
             bumpOversight(ci, .customs, 0.6)
-            news("\(d.name)发现你借合作的名义走私，当场翻脸，还把材料交给了海关", .bad)
+            news(LS("{0}发现你借合作的名义走私，当场翻脸，还把材料交给了海关", d.name), .bad)
         }
         // 合作国家生意扩张更快
         for (c, _) in ex.deals {
@@ -454,7 +454,7 @@ extension GameEngine {
             if !running && wantedDays >= d.liftAfterDays && state.enforcement < d.liftBelowEnforcement {
                 state.ex.wanted = false
                 state.ex.wantedSince = nil
-                news("红色通缉令悄悄撤销了。世界没有忘记，只是暂时累了", .good)
+                news(LS("红色通缉令悄悄撤销了。世界没有忘记，只是暂时累了"), .good)
             }
         }
 
@@ -462,7 +462,7 @@ extension GameEngine {
         let al = exDef.alien
         if !ex.alienContact && day >= al.minDay && state.rng.chance(al.chancePerDay) {
             state.ex.alienContact = true
-            news("南太平洋尼莫点传来一段有规律的信号。破译出来只有一句话：「我们想做生意」", .warn)
+            news(LS("南太平洋尼莫点传来一段有规律的信号。破译出来只有一句话：「我们想做生意」"), .warn)
         }
         if let back = ex.alienShipDay, day >= back {
             state.ex.alienShipDay = nil
@@ -470,11 +470,11 @@ extension GameEngine {
             let left = al.boons.filter { !ex.boons.contains($0.id) }
             if let b = left.isEmpty ? nil : left[state.rng.int(left.count)] {
                 state.ex.boons.append(b.id)
-                news("货船从\(al.stationName)回来了，带回一件说不清来历的东西：\(b.name)。\(b.text)", .good)
+                news(LS("货船从{0}回来了，带回一件说不清来历的东西：{1}。{2}", al.stationName, b.name, b.text), .good)
             } else {
                 let gain = al.shipCost * 3
                 state.cash += gain
-                news("货船从\(al.stationName)回来了，舱里是一批成色极高的稀有金属，卖了 \(Money.format(gain))", .good)
+                news(LS("货船从{0}回来了，舱里是一批成色极高的稀有金属，卖了 {1}", al.stationName, Money.format(gain)), .good)
             }
         }
 
@@ -498,7 +498,7 @@ extension GameEngine {
             case "veteranOp":
                 let names = opDef.codenames
                 let sp = ["spy", "charm", "hacker"][state.rng.int(3)]
-                let o = Operative(id: state.nextID, codename: names.isEmpty ? "老友" : names[state.rng.int(names.count)],
+                let o = Operative(id: state.nextID, codename: names.isEmpty ? LS("老友") : names[state.rng.int(names.count)],
                                   specialty: sp, country: state.hq, skill: 0.85, loyalty: 85,
                                   salary: opDef.salaryBase + opDef.salarySkill * 0.85, hiredDay: state.dayInt)
                 state.nextID += 1
@@ -519,7 +519,7 @@ extension GameEngine {
         guard achievementsEligible, !ex.earned.contains(id), exDef.achievement(id) != nil else { return }
         state.ex.earned.append(id)
         state.ex.fresh.append(id)
-        if let a = exDef.achievement(id) { news("成就解锁：\(a.name)", .good) }
+        if let a = exDef.achievement(id) { news(LS("成就解锁：{0}", a.name), .good) }
     }
 
     mutating func checkAchievements(won: Bool = false) {

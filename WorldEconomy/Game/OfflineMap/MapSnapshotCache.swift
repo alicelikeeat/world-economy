@@ -301,7 +301,7 @@ struct RouteSnapshotThumb: View {
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 0.8))
             .overlay(alignment: .bottomTrailing) {
-                Label("离线可看", systemImage: "arrow.down.circle.fill").font(.caption2.weight(.semibold)).glassText()
+                Label(LS("离线可看"), systemImage: "arrow.down.circle.fill").font(.caption2.weight(.semibold)).glassText()
                     .padding(.horizontal, 8).padding(.vertical, 4)
                     .gameCapsule(tint: nil)
                     .padding(6)

@@ -93,7 +93,7 @@ extension GameEngine {
         // 地铁：大城市才有
         let pop = PlacesData.shared.topCities(country, limit: 6).first { $0.name == city }?.populationK ?? 0
         if pop >= 800 || places.isEmpty {
-            exits.append(ChaseExit(id: nextID, kind: "metro", name: "\(city)地铁站", point: offset(center, km: 1.2, ang: state.rng.double() * 6.28),
+            exits.append(ChaseExit(id: nextID, kind: "metro", name: LS("{0}地铁站", city), point: offset(center, km: 1.2, ang: state.rng.double() * 6.28),
                                    routes: routes("metro")))
             nextID += 1
         }
@@ -119,18 +119,18 @@ extension GameEngine {
         }
         // 高速：开往一个邻国
         if let nb = def(country)?.neighbors.min(by: { (cstate($0)?.alert ?? 0) < (cstate($1)?.alert ?? 0) }) {
-            exits.append(ChaseExit(id: nextID, kind: "highway", name: "往\(name(nb))的高速", point: offset(center, km: 9, ang: state.rng.double() * 6.28),
+            exits.append(ChaseExit(id: nextID, kind: "highway", name: LS("往{0}的高速", name(nb)), point: offset(center, km: 9, ang: state.rng.double() * 6.28),
                                    dest: nb, routes: routes("highway")))
             nextID += 1
         }
         if exits.isEmpty {
-            exits.append(ChaseExit(id: nextID, kind: "metro", name: "\(city)老城区", point: offset(center, km: 1.5, ang: 1),
+            exits.append(ChaseExit(id: nextID, kind: "metro", name: LS("{0}老城区", city), point: offset(center, km: 1.5, ang: 1),
                                    routes: routes("metro")))
         }
         state.chase = ChaseState(reason: reason, country: country, city: city, center: center, exits: exits, startedDay: state.dayInt)
         state.agent.chases = (state.agent.chases ?? 0) + 1
         state.agent.lastChaseDay = state.dayInt
-        news(reason == .ring ? "追捕者在\(city)街头发现了灯塔" : "\(city)的安全屋外停满了警车", .bad)
+        news(reason == .ring ? LS("追捕者在{0}街头发现了灯塔", city) : LS("{0}的安全屋外停满了警车", city), .bad)
     }
 
     /// 玩家选好了出口和路线（exitID = nil 表示时间到了，原地躲藏）
@@ -151,25 +151,25 @@ extension GameEngine {
                 if let id = exit?.houseID, let h = state.safehouses.first(where: { $0.id == id }) {
                     state.agent.location = h.country
                     state.agent.houseID = h.id
-                    text = "灯塔穿过几条小巷，躲进了\(houseName(h))。"
+                    text = LS("灯塔穿过几条小巷，躲进了{0}。", houseName(h))
                 }
                 addExposure(6)
             case "metro":
                 // 留在这个国家，但不在安全屋里了；有别的安全屋就慢慢摸过去
                 let h = state.safehouses.first { $0.country == ch.country }
                 state.agent.houseID = h?.id
-                text = "灯塔换了三次线，在人潮里消失了。"
+                text = LS("灯塔换了三次线，在人潮里消失了。")
                 addExposure(10)
             case "port", "airport", "highway":
                 let dest = exit?.dest ?? ch.country
                 state.agent.location = dest
                 state.agent.houseID = state.safehouses.first { $0.country == dest }?.id
-                let how = kind == "port" ? "混上一艘货船" : kind == "airport" ? "用备用护照登机" : "开上高速冲过边境"
-                text = "灯塔\(how)，到了\(name(dest))。"
+                let how = kind == "port" ? LS("混上一艘货船") : kind == "airport" ? LS("用备用护照登机") : LS("开上高速冲过边境")
+                text = LS("灯塔{0}，到了{1}。", how, name(dest))
                 addExposure(kind == "airport" ? 15 : 8)
                 state.enforcement = min(100, state.enforcement + 1 * difficulty.enforcementScale)
             default:
-                text = "灯塔躲在一栋旧楼的天台水箱后面，等到天亮，搜捕的人走了。"
+                text = LS("灯塔躲在一栋旧楼的天台水箱后面，等到天亮，搜捕的人走了。")
                 addExposure(12)
             }
             // 甩掉追捕：包围圈重新撒开
@@ -180,13 +180,13 @@ extension GameEngine {
             state.agent.escapes += 1
             if risk >= 0.5 { state.ex.stats.bigEscapes += 1 }
             gainReputation(1)
-            ch.result = ChaseResult(escaped: true, title: "甩掉了", text: text, exitID: exit?.id, detour: detour)
-            news("灯塔在\(city)的追击中脱身", .good)
+            ch.result = ChaseResult(escaped: true, title: LS("甩掉了"), text: text, exitID: exit?.id, detour: detour)
+            news(LS("灯塔在{0}的追击中脱身", city), .good)
         } else {
             let fatal = ch.reason == .ring || state.agent.huntLevel >= 2
             if fatal && state.invincible != true {
                 ch.captured = true
-                ch.result = ChaseResult(escaped: false, title: "被捕了", text: "\(route?.blocked == true ? "路障后面的人" : "便衣")认出了灯塔。手铐落下的时候，城市还没醒。",
+                ch.result = ChaseResult(escaped: false, title: LS("被捕了"), text: LS("{0}认出了灯塔。手铐落下的时候，城市还没醒。", route?.blocked == true ? LS("路障后面的人") : LS("便衣")),
                                         exitID: exit?.id, detour: detour)
             } else {
                 // 只是警察突袭：没被认出来，但身份废了，丢了一笔钱
@@ -203,9 +203,9 @@ extension GameEngine {
                     state.agent.location = h.country
                     state.agent.houseID = h.id
                 }
-                ch.result = ChaseResult(escaped: true, title: "勉强脱身", text: "灯塔被拦下又趁乱跑掉，护照和 \(Money.format(loss)) 都留在了现场。身份暴露了。",
+                ch.result = ChaseResult(escaped: true, title: LS("勉强脱身"), text: LS("灯塔被拦下又趁乱跑掉，护照和 {0} 都留在了现场。身份暴露了。", Money.format(loss)),
                                         exitID: exit?.id, detour: detour)
-                news("灯塔在\(city)差点被抓，掩护身份暴露了", .bad)
+                news(LS("灯塔在{0}差点被抓，掩护身份暴露了", city), .bad)
             }
         }
         state.chase = ch
@@ -216,7 +216,7 @@ extension GameEngine {
         guard let ch = state.chase, ch.result != nil else { return }
         state.chase = nil
         if ch.captured {
-            news("灯塔在\(ch.city)被捕了", .bad)
+            news(LS("灯塔在{0}被捕了", ch.city), .bad)
             finish(.lostCaptured)
         }
     }

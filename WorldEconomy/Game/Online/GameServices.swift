@@ -69,7 +69,7 @@ struct WeeklyChallenge: Hashable {
 
     var title: String {
         let parts = id.split(separator: "-")
-        return parts.count == 2 ? "\(parts[0]) 年第 \(parts[1].dropFirst()) 周" : id
+        return parts.count == 2 ? LS("{0} 年第 {1} 周", parts[0], parts[1].dropFirst()) : id
     }
 }
 
@@ -100,7 +100,7 @@ final class OfflineCloud: CloudService {
     private let key = "darkcurrent.scores"
 
     var isOnline: Bool { false }
-    var statusText: String { "离线模式：排行榜只记本机成绩，存档保存在这台设备上" }
+    var statusText: String { LS("离线模式：排行榜只记本机成绩，存档保存在这台设备上") }
 
     private func all() -> [ScoreEntry] {
         guard let d = UserDefaults.standard.data(forKey: key),

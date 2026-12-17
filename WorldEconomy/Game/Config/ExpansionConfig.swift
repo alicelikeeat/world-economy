@@ -143,11 +143,11 @@ struct AchievementDef: Codable, Hashable, Identifiable {
     static let categories = ["empire", "shadow", "economy", "hero", "legend"]
     static func categoryName(_ c: String) -> String {
         switch c {
-        case "empire": return "帝国"
-        case "shadow": return "暗影"
-        case "economy": return "经济"
-        case "hero": return "英雄"
-        case "legend": return "传说"
+        case "empire": return LS("帝国")
+        case "shadow": return LS("暗影")
+        case "economy": return LS("经济")
+        case "hero": return LS("英雄")
+        case "legend": return LS("传说")
         default: return c
         }
     }
@@ -163,9 +163,9 @@ struct AchievementDef: Codable, Hashable, Identifiable {
     }
     var tierName: String {
         switch tier {
-        case "gold": return "金"
-        case "silver": return "银"
-        default: return "铜"
+        case "gold": return LS("金")
+        case "silver": return LS("银")
+        default: return LS("铜")
         }
     }
 }

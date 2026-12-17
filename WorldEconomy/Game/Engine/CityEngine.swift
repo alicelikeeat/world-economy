@@ -27,13 +27,13 @@ struct CityProfile: Hashable {
     /// 特色（CityTagDef 的 id）
     let tags: [String]
 
-    var sizeName: String { ["小城", "中等城市", "大城市", "特大城市", "超级都市"][max(0, min(4, size - 1))] }
+    var sizeName: String { [LS("小城"), LS("中等城市"), LS("大城市"), LS("特大城市"), LS("超级都市")][max(0, min(4, size - 1))] }
     var key: String { country + "|" + name }
 
     static func level(_ v: Double) -> String {
-        v >= 0.75 ? "很高" : v >= 0.55 ? "偏高" : v >= 0.35 ? "中等" : v >= 0.18 ? "偏低" : "很低"
+        v >= 0.75 ? LS("很高") : v >= 0.55 ? LS("偏高") : v >= 0.35 ? LS("中等") : v >= 0.18 ? LS("偏低") : LS("很低")
     }
-    var rentName: String { rent >= 1.8 ? "很贵" : rent >= 1.25 ? "偏贵" : rent >= 0.85 ? "中等" : "便宜" }
+    var rentName: String { rent >= 1.8 ? LS("很贵") : rent >= 1.25 ? LS("偏贵") : rent >= 0.85 ? LS("中等") : LS("便宜") }
 }
 
 /// 算好的城市条件缓存（只读数据算出来的，所有存档共用）
@@ -185,9 +185,9 @@ extension GameEngine {
     func buildings(inCity c: String, country: String) -> [(symbol: String, name: String)] {
         var out: [(String, String)] = []
         let n = houses(inCity: c, country: country).filter { base(house: $0.id) == nil }.count
-        if n > 0 { out.append(("house.fill", n > 1 ? "安全屋 ×\(n)" : "安全屋")) }
-        for b in bases where b.country == country && b.city == c { out.append(("house.lodge.fill", "基地 \(b.level) 级")) }
-        for rb in rivalBases where rb.country == country && rb.city == c { out.append(("shield.lefthalf.filled", "\(rival(rb.rival)?.short ?? "对手")的基地")) }
+        if n > 0 { out.append(("house.fill", n > 1 ? LS("安全屋 ×{0}", n) : LS("安全屋"))) }
+        for b in bases where b.country == country && b.city == c { out.append(("house.lodge.fill", LS("基地 {0} 级", b.level))) }
+        for rb in rivalBases where rb.country == country && rb.city == c { out.append(("shield.lefthalf.filled", LS("{0}的基地", rival(rb.rival)?.short ?? LS("对手")))) }
         for f in facilities where f.country == country && f.city == c {
             if let d = cfg.business.facility(f.kind) { out.append((d.symbol, d.name)) }
         }

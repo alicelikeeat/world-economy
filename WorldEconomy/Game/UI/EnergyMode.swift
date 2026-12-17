@@ -14,9 +14,9 @@ enum EnergyMode: String, CaseIterable, Identifiable {
 
     var name: String {
         switch self {
-        case .smooth: return "流畅"
-        case .balanced: return "均衡"
-        case .saver: return "省电"
+        case .smooth: return LS("流畅")
+        case .balanced: return LS("均衡")
+        case .saver: return LS("省电")
         }
     }
 
@@ -88,9 +88,9 @@ final class EnergyMonitor: ObservableObject {
     var label: String {
         let e = effective
         if e != chosen {
-            return "画面：\(chosen.name)（\(lowPower ? "低电量" : "手机偏热")，暂时\(e.name)）"
+            return LS("画面：{0}（{1}，暂时{2}）", chosen.name, lowPower ? LS("低电量") : LS("手机偏热"), e.name)
         }
-        return "画面：\(e.name)"
+        return LS("画面：{0}", e.name)
     }
 
     func cycle() {

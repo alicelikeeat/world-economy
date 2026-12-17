@@ -133,13 +133,13 @@ enum GameOutcome: String, Codable {
     var isOver: Bool { self != .playing }
     var title: String {
         switch self {
-        case .playing: return "进行中"
-        case .won: return "生意做成了"
-        case .lostEnforcement: return "全球联合执法收网"
-        case .lostBankrupt: return "资金链断了"
-        case .lostHQ: return "总部被查封"
-        case .lostCaptured: return "灯塔被捕"
-        case .rivalWon: return "对手集团称霸"
+        case .playing: return LS("进行中")
+        case .won: return LS("生意做成了")
+        case .lostEnforcement: return LS("全球联合执法收网")
+        case .lostBankrupt: return LS("资金链断了")
+        case .lostHQ: return LS("总部被查封")
+        case .lostCaptured: return LS("灯塔被捕")
+        case .rivalWon: return LS("对手集团称霸")
         }
     }
 }

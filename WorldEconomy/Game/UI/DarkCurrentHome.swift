@@ -79,7 +79,7 @@ struct DarkCurrentHome: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: net.online ? "wifi" : "wifi.slash").font(.caption.weight(.bold))
-                Text(net.online ? "在线 · 苹果 3D 地图" : "离线 · 用存好的地图").font(.caption.weight(.semibold))
+                Text(LD(net.online ? LS("在线 · 苹果 3D 地图") : LS("离线 · 用存好的地图"))).font(.caption.weight(.semibold))
             }
             .glassText(net.online ? .white.opacity(0.85) : GameColor.amber)
             .padding(.horizontal, 12).padding(.vertical, 8)
@@ -109,10 +109,10 @@ struct DarkCurrentHome: View {
 
     private var wordmark: some View {
         VStack(spacing: 2) {
-            Text("暗流").font(.system(size: 64, weight: .heavy, design: .serif)).glassText()
+            Text(LS("暗流")).font(.system(size: 64, weight: .heavy, design: .serif)).glassText()
                 .shadow(color: GameColor.purple.opacity(0.7), radius: 22)
             Text("DARK CURRENT").font(.system(size: 11, weight: .bold, design: .rounded)).tracking(6).glassText(.white.opacity(0.6))
-            Text("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭").font(.footnote).glassText(.white.opacity(0.8)).padding(.top, 6)
+            Text(LS("扮演神秘的「灯塔」，在贸易、关税和追捕之间穿梭")).font(.footnote).glassText(.white.opacity(0.8)).padding(.top, 6)
         }
         .padding(.bottom, 4)
     }
@@ -128,19 +128,19 @@ struct DarkCurrentHome: View {
                         Image(systemName: "play.fill").font(.title3.weight(.bold)).glassText(GameColor.mint)
                             .frame(width: 48, height: 48).gameGlass(Circle(), tint: GameColor.mint)
                         VStack(alignment: .leading, spacing: 2) {
-                            Text("继续这一局").font(.title3.weight(.bold)).glassText()
-                            Text("总部\(game.world.country(s.hq)?.name ?? s.hq) · \(cfg.difficulty(s.difficultyID).name)\(s.endless == true ? " · 无限" : "")\(s.isSpectator ? " · 观战" : "")")
+                            Text(LS("继续这一局")).font(.title3.weight(.bold)).glassText()
+                            Text(LS("总部{0} · {1}{2}{3}", game.world.country(s.hq)?.name ?? s.hq, cfg.difficulty(s.difficultyID).name, s.endless == true ? LS(" · 无限") : "", s.isSpectator ? LS(" · 观战") : ""))
                                 .font(.caption).glassText(.white.opacity(0.75))
                         }
                         Spacer()
-                        Text("第 \(Int(s.day)) 天").font(.system(.headline, design: .rounded).weight(.heavy)).monospacedDigit().glassText(GameColor.mint)
+                        Text(LS("第 {0} 天", Int(s.day))).font(.system(.headline, design: .rounded).weight(.heavy)).monospacedDigit().glassText(GameColor.mint)
                     }
                     GlassDivider()
                     HStack(spacing: 0) {
-                        stat("现金", Money.format(s.cash), GameColor.mint)
-                        stat("航线", "\(s.routes.count)")
-                        stat("安全屋", "\(s.safehouses.count)", GameColor.purple)
-                        stat("追捕", "\(s.agent.huntLevel) 级", s.agent.huntLevel >= 3 ? GameColor.coral : .white)
+                        stat(LS("现金"), Money.format(s.cash), GameColor.mint)
+                        stat(LS("航线"), "\(s.routes.count)")
+                        stat(LS("安全屋"), "\(s.safehouses.count)", GameColor.purple)
+                        stat(LS("追捕"), LS("{0} 级", s.agent.huntLevel), s.agent.huntLevel >= 3 ? GameColor.coral : .white)
                     }
                 }
                 .padding(16).contentShape(RoundedRectangle(cornerRadius: 28))
@@ -154,8 +154,8 @@ struct DarkCurrentHome: View {
                     Image(systemName: "light.beacon.max.fill").font(.title3.weight(.bold)).glassText(GameColor.amber)
                         .frame(width: 48, height: 48).gameGlass(Circle(), tint: GameColor.amber)
                     VStack(alignment: .leading, spacing: 2) {
-                        Text("开始第一局").font(.title3.weight(.bold)).glassText()
-                        Text("选一个总部，把第一批货运出去").font(.caption).glassText(.white.opacity(0.75))
+                        Text(LS("开始第一局")).font(.title3.weight(.bold)).glassText()
+                        Text(LS("选一个总部，把第一批货运出去")).font(.caption).glassText(.white.opacity(0.75))
                     }
                     Spacer()
                     Image(systemName: "chevron.right").font(.subheadline.weight(.bold)).glassText(.white.opacity(0.6))
@@ -170,8 +170,8 @@ struct DarkCurrentHome: View {
 
     private func stat(_ t: String, _ v: String, _ c: Color = .white) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).glassText(c)
-            Text(t).font(.caption2).glassText(.white.opacity(0.6))
+            Text(LD(v)).font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).glassText(c)
+            Text(LD(t)).font(.caption2).glassText(.white.opacity(0.6))
         }
         .frame(maxWidth: .infinity)
     }
@@ -180,11 +180,11 @@ struct DarkCurrentHome: View {
 
     private var tiles: some View {
         HStack(spacing: 10) {
-            tile("新的一局", save == nil ? "普通或无限" : "会覆盖当前存档", "plus", GameColor.sky, id: "t-new") { sheet = .newGame(0) }
-            tile("每周挑战", weekly.title, "calendar.badge.clock", GameColor.amber, id: "t-week") {
+            tile(LS("新的一局"), save == nil ? LS("普通或无限") : LS("会覆盖当前存档"), "plus", GameColor.sky, id: "t-new") { sheet = .newGame(0) }
+            tile(LS("每周挑战"), weekly.title, "calendar.badge.clock", GameColor.amber, id: "t-week") {
                 game.newGame(hq: weekly.hq, difficultyID: weekly.difficultyID, weekly: weekly, store: store)
             }
-            tile("AI 观战", "看集团互相厮杀", "eye.fill", GameColor.purple, id: "t-ai") { sheet = .newGame(2) }
+            tile(LS("AI 观战"), LS("看集团互相厮杀"), "eye.fill", GameColor.purple, id: "t-ai") { sheet = .newGame(2) }
         }
     }
 
@@ -194,8 +194,8 @@ struct DarkCurrentHome: View {
                 Image(systemName: symbol).font(.headline).glassText(c)
                     .frame(width: 38, height: 38).gameGlass(Circle(), tint: c)
                 Spacer(minLength: 0)
-                Text(title).font(.subheadline.weight(.bold)).lineLimit(1).glassText()
-                Text(note).font(.caption2).lineLimit(1).minimumScaleFactor(0.75).glassText(.white.opacity(0.65))
+                Text(LD(title)).font(.subheadline.weight(.bold)).lineLimit(1).glassText()
+                Text(LD(note)).font(.caption2).lineLimit(1).minimumScaleFactor(0.75).glassText(.white.opacity(0.65))
             }
             .frame(maxWidth: .infinity, minHeight: 112, alignment: .leading)
             .padding(12)
@@ -210,11 +210,11 @@ struct DarkCurrentHome: View {
 
     private var dock: some View {
         HStack(spacing: 0) {
-            dockItem("存档", "tray.full.fill", GameColor.purple) { sheet = .saves }
-            dockItem("勋章墙", "medal.fill", GameColor.amber) { sheet = .medals }
-            dockItem("排行榜", "list.number", GameColor.mint) { sheet = .board }
-            dockItem("离线地图", "map.fill", GameColor.sky) { sheet = .maps }
-            dockItem("怎么玩", "questionmark.circle.fill", .white) { sheet = .how }
+            dockItem(LS("存档"), "tray.full.fill", GameColor.purple) { sheet = .saves }
+            dockItem(LS("勋章墙"), "medal.fill", GameColor.amber) { sheet = .medals }
+            dockItem(LS("排行榜"), "list.number", GameColor.mint) { sheet = .board }
+            dockItem(LS("离线地图"), "map.fill", GameColor.sky) { sheet = .maps }
+            dockItem(LS("怎么玩"), "questionmark.circle.fill", .white) { sheet = .how }
         }
         .padding(.vertical, 6).padding(.horizontal, 6)
         .gameCapsule()
@@ -225,7 +225,7 @@ struct DarkCurrentHome: View {
         Button(action: action) {
             VStack(spacing: 3) {
                 Image(systemName: symbol).font(.system(size: 17, weight: .semibold)).glassText(c)
-                Text(t).font(.system(size: 10, weight: .semibold)).glassText(.white.opacity(0.8))
+                Text(LD(t)).font(.system(size: 10, weight: .semibold)).glassText(.white.opacity(0.8))
             }
             .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Capsule())
         }
@@ -260,8 +260,17 @@ struct DarkCurrentHome: View {
 
 // MARK: - 设置
 
+/// 语言切换：设置里换语言时先刷新设置页，关掉设置页后再刷新整个界面
+final class LangState: ObservableObject {
+    static let shared = LangState()
+    @Published var code = L10n.shared.code
+    @Published var applied = L10n.shared.code
+}
+
 struct DarkCurrentSettings: View {
     @ObservedObject private var energy = EnergyMonitor.shared
+    @ObservedObject private var lang = LangState.shared
+    @State private var langChoice = L10n.choice
     @ObservedObject private var cache = MapSnapshotCache.shared
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @State private var auto = MapSnapshotCache.shared.autoCache
@@ -269,7 +278,7 @@ struct DarkCurrentSettings: View {
     private var version: String {
         let v = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let b = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
-        return "\(v)（build \(b)）"
+        return LS("{0}（build {1}）", v, b)
     }
 
     var body: some View {
@@ -277,32 +286,44 @@ struct DarkCurrentSettings: View {
             ScrollView {
                 GlassGroup(spacing: 12) {
                     VStack(spacing: 12) {
-                        group("画面", "sparkles.tv", GameColor.purple) {
+                        group(LS("画面"), "sparkles.tv", GameColor.purple) {
                             HStack(spacing: 8) {
                                 ForEach(EnergyMode.allCases) { m in
                                     choice(m.name, energy.chosen == m, GameColor.purple) { energy.chosen = m }
                                 }
                             }
-                            Text(energy.effective != energy.chosen ? energy.label : GamePlayView.energyHint(energy.chosen))
+                            Text(LD(energy.effective != energy.chosen ? energy.label : GamePlayView.energyHint(energy.chosen)))
                                 .font(.caption).glassText(.white.opacity(0.7))
                         }
-                        group("游戏地图", "globe.asia.australia.fill", GameColor.sky) {
-                            HStack(spacing: 8) {
-                                choice("苹果 3D 卫星图", mapMode == "apple", GameColor.sky) { mapMode = "apple" }
-                                choice("离线地球", mapMode != "apple", GameColor.sky) { mapMode = "globe" }
+                        group(LS("语言"), "character.bubble.fill", GameColor.amber) {
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
+                                ForEach(GameLanguage.allCases) { l in
+                                    choice(l.label, langChoice == l, GameColor.amber) {
+                                        langChoice = l
+                                        L10n.choice = l
+                                        lang.code = L10n.shared.code
+                                    }
+                                }
                             }
-                            Text("断网时会自动换成离线地球；追击时用存好的街道图。").font(.caption).glassText(.white.opacity(0.7))
+                            Text(LS("城市、港口和机场在英文、日文、西班牙文里都用英文名。")).font(.caption).glassText(.white.opacity(0.7))
                         }
-                        group("离线地图", "map.fill", GameColor.mint) {
+                        group(LS("游戏地图"), "globe.asia.australia.fill", GameColor.sky) {
+                            HStack(spacing: 8) {
+                                choice(LS("苹果 3D 卫星图"), mapMode == "apple", GameColor.sky) { mapMode = "apple" }
+                                choice(LS("离线地球"), mapMode != "apple", GameColor.sky) { mapMode = "globe" }
+                            }
+                            Text(LS("断网时会自动换成离线地球；追击时用存好的街道图。")).font(.caption).glassText(.white.opacity(0.7))
+                        }
+                        group(LS("离线地图"), "map.fill", GameColor.mint) {
                             Toggle(isOn: Binding(get: { auto }, set: { auto = $0; cache.autoCache = $0 })) {
-                                Text("联网时自动拍下据点街区和航线").font(.subheadline).glassText()
+                                Text(LS("联网时自动拍下据点街区和航线")).font(.subheadline).glassText()
                             }
                             .tint(GameColor.mint)
                             NavigationLink {
                                 OfflineMapsView(embedded: true)
                             } label: {
                                 HStack {
-                                    Text("管理离线地图").font(.subheadline.weight(.semibold)).glassText()
+                                    Text(LS("管理离线地图")).font(.subheadline.weight(.semibold)).glassText()
                                     Spacer()
                                     Image(systemName: "chevron.right").font(.caption).glassText(.white.opacity(0.6))
                                 }
@@ -310,11 +331,11 @@ struct DarkCurrentSettings: View {
                             }
                             .buttonStyle(.plain)
                         }
-                        group("关于", "info.circle.fill", .white) {
-                            Text("暗流 \(version)").font(.subheadline.weight(.semibold)).glassText()
-                            Text("存档、排行榜和勋章都只存在这台设备上。")
+                        group(LS("关于"), "info.circle.fill", .white) {
+                            Text(LS("暗流 {0}", version)).font(.subheadline.weight(.semibold)).glassText()
+                            Text(LS("存档、排行榜和勋章都只存在这台设备上。"))
                                 .font(.caption).glassText(.white.opacity(0.7))
-                            Text("数据和地图：世界银行（经济数据）、Natural Earth（城市港口机场，公有领域）、NASA Blue Marble（地球贴图，公有领域）、Apple 地图、\(OfflineMapSource.attribution)。\(OfflineMapSource.license)")
+                            Text(LS("数据和地图：世界银行（经济数据）、Natural Earth（城市港口机场，公有领域）、NASA Blue Marble（地球贴图，公有领域）、Apple 地图、{0}。{1}", OfflineMapSource.attribution, OfflineMapSource.license))
                                 .font(.caption2).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
                         }
                     }
@@ -322,15 +343,16 @@ struct DarkCurrentSettings: View {
                 }
             }
             .background(StarfieldBackground().ignoresSafeArea())
-            .navigationTitle("设置")
+            .navigationTitle(LS("设置"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .preferredColorScheme(.dark)
+        .onDisappear { lang.applied = lang.code }
     }
 
     private func group<C: View>(_ title: String, _ symbol: String, _ c: Color, @ViewBuilder _ content: () -> C) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Label(title, systemImage: symbol).font(.headline).glassText(c)
+            Label(LD(title), systemImage: symbol).font(.headline).glassText(c)
             content()
         }
         .sheetCard()
@@ -338,7 +360,7 @@ struct DarkCurrentSettings: View {
 
     private func choice(_ t: String, _ on: Bool, _ c: Color, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(t).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+            Text(LD(t)).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                 .glassText(on ? c : .white.opacity(0.85))
                 .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }

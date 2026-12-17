@@ -18,9 +18,9 @@ struct PlaceDef: Identifiable, Hashable {
 
     var kindName: String {
         switch kind {
-        case .city: return capital ? "首都" : "城市"
-        case .port: return "港口"
-        case .airport: return "机场"
+        case .city: return capital ? LS("首都") : LS("城市")
+        case .port: return LS("港口")
+        case .airport: return LS("机场")
         }
     }
 

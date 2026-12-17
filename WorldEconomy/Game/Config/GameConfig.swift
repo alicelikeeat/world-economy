@@ -23,10 +23,10 @@ struct GoodDef: Codable, Identifiable, Hashable {
     var isContraband: Bool { category == "contraband" }
     var categoryName: String {
         switch category {
-        case "consumer": return "日用消费品"
-        case "highTariff": return "高关税商品"
-        case "controlled": return "管制商品"
-        case "contraband": return "违禁品"
+        case "consumer": return LS("日用消费品")
+        case "highTariff": return LS("高关税商品")
+        case "controlled": return LS("管制商品")
+        case "contraband": return LS("违禁品")
         default: return category
         }
     }
@@ -36,9 +36,9 @@ enum TransportMode: String, Codable, Hashable, CaseIterable {
     case sea, air, land
     var name: String {
         switch self {
-        case .sea: return "海运"
-        case .air: return "空运"
-        case .land: return "陆运"
+        case .sea: return LS("海运")
+        case .air: return LS("空运")
+        case .land: return LS("陆运")
         }
     }
     /// 载具图标（SF Symbols）
@@ -79,9 +79,9 @@ struct UpgradeDef: Codable, Identifiable, Hashable {
 
     static func treeName(_ tree: String) -> String {
         switch tree {
-        case "logistics": return "物流"
-        case "network": return "渠道"
-        case "stealth": return "隐蔽与合规"
+        case "logistics": return LS("物流")
+        case "network": return LS("渠道")
+        case "stealth": return LS("隐蔽与合规")
         default: return tree
         }
     }
@@ -293,7 +293,7 @@ struct GameConfig: Codable {
         guard let url = gameResourceURL("game_config", "json"),
               let data = try? Data(contentsOf: url),
               let cfg = try? JSONDecoder().decode(GameConfig.self, from: data) else {
-            fatalError("game_config.json 缺失或格式错误")
+            fatalError(LS("game_config.json 缺失或格式错误"))
         }
         return cfg
     }()

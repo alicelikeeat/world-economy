@@ -93,7 +93,7 @@ extension GameEngine {
             out.append((c.name, c.point, houses(inCity: c.name, country: country).count, c.capital))
         }
         if out.isEmpty, let d = def(country) {
-            let n = d.name + "市区"
+            let n = d.name + LS("市区")
             out.append((n, d.labelPoint, houses(inCity: n, country: country).count, true))
         }
         return out
@@ -149,16 +149,16 @@ extension GameEngine {
     /// 能不能在某国（某座城市）开安全屋；不能就返回原因
     func canBuildSafehouse(_ country: String, city: String? = nil) -> String? {
         let ch = cfg.business.chase
-        if houses(in: country).count >= ch.perCountry { return "这个国家已经有 \(ch.perCountry) 间安全屋了" }
-        guard let c = city ?? defaultSafehouseCity(country) else { return "这里的城市都放满了" }
-        if houses(inCity: c, country: country).count >= ch.perCity { return "\(c)已经有 \(ch.perCity) 间安全屋了" }
-        if state.safehouses.count >= cfg.safehouse.maxCount { return "安全屋数量已经到上限" }
+        if houses(in: country).count >= ch.perCountry { return LS("这个国家已经有 {0} 间安全屋了", ch.perCountry) }
+        guard let c = city ?? defaultSafehouseCity(country) else { return LS("这里的城市都放满了") }
+        if houses(inCity: c, country: country).count >= ch.perCity { return LS("{0}已经有 {1} 间安全屋了", c, ch.perCity) }
+        if state.safehouses.count >= cfg.safehouse.maxCount { return LS("安全屋数量已经到上限") }
         let p = cstate(country)?.penetration ?? 0
         if country != state.hq && p < cfg.safehouse.minPenetration {
-            return "渗透率到 \(Int(cfg.safehouse.minPenetration * 100))% 才能在这里安顿"
+            return LS("渗透率到 {0}% 才能在这里安顿", Int(cfg.safehouse.minPenetration * 100))
         }
-        if (cstate(country)?.alert ?? 0) >= 80 { return "这里正在全面封锁，太危险" }
-        if state.cash < safehouseCost(city: c, country: country) { return "资金不够" }
+        if (cstate(country)?.alert ?? 0) >= 80 { return LS("这里正在全面封锁，太危险") }
+        if state.cash < safehouseCost(city: c, country: country) { return LS("资金不够") }
         return nil
     }
 
@@ -167,8 +167,8 @@ extension GameEngine {
     }
 
     func canMove(to country: String) -> String? {
-        if country == state.agent.location { return "灯塔已经在这里" }
-        guard let h = state.safehouses.first(where: { $0.country == country }) else { return "只能转移到自己的安全屋" }
+        if country == state.agent.location { return LS("灯塔已经在这里") }
+        guard let h = state.safehouses.first(where: { $0.country == country }) else { return LS("只能转移到自己的安全屋") }
         return canMove(toHouse: h.id)
     }
 
@@ -179,16 +179,16 @@ extension GameEngine {
     }
 
     func canMove(toHouse id: Int) -> String? {
-        guard let h = state.safehouses.first(where: { $0.id == id }) else { return "这间安全屋已经没了" }
-        if h.id == currentHouse?.id { return "灯塔就在这里" }
+        guard let h = state.safehouses.first(where: { $0.id == id }) else { return LS("这间安全屋已经没了") }
+        if h.id == currentHouse?.id { return LS("灯塔就在这里") }
         if h.country == state.agent.location {
-            if localCooldownLeft > 0 { return "还要等 \(localCooldownLeft) 天才能再换地方" }
-            if state.cash < localMoveCost { return "资金不够" }
+            if localCooldownLeft > 0 { return LS("还要等 {0} 天才能再换地方", localCooldownLeft) }
+            if state.cash < localMoveCost { return LS("资金不够") }
             return nil
         }
-        if isTravelBanned { return "\(name(state.agent.location))限制灯塔出境，暂时走不了" }
-        if moveCooldownLeft > 0 { return "还要等 \(moveCooldownLeft) 天才能再次转移" }
-        if state.cash < cfg.safehouse.moveCost { return "资金不够" }
+        if isTravelBanned { return LS("{0}限制灯塔出境，暂时走不了", name(state.agent.location)) }
+        if moveCooldownLeft > 0 { return LS("还要等 {0} 天才能再次转移", moveCooldownLeft) }
+        if state.cash < cfg.safehouse.moveCost { return LS("资金不够") }
         return nil
     }
 
@@ -201,16 +201,16 @@ extension GameEngine {
     }
 
     var canFakeDeath: String? {
-        if state.agent.huntLevel < cfg.fakeDeath.minLevel { return "只有被情报机构或军队追捕时才需要假死" }
-        if fakeDeathCooldownLeft > 0 { return "上一次假死的风声还没过，还要等 \(fakeDeathCooldownLeft) 天" }
+        if state.agent.huntLevel < cfg.fakeDeath.minLevel { return LS("只有被情报机构或军队追捕时才需要假死") }
+        if fakeDeathCooldownLeft > 0 { return LS("上一次假死的风声还没过，还要等 {0} 天", fakeDeathCooldownLeft) }
         return nil
     }
 
     func canSwitchIdentity(to id: String) -> String? {
-        if state.agent.identity == id { return "正在用这个身份" }
-        if !identityAvailable(id) { return "这个身份刚暴露过，暂时不能用" }
-        if !atSafehouse { return "要在安全屋里才能换身份" }
-        if state.cash < cfg.identity(id).switchCost { return "资金不够" }
+        if state.agent.identity == id { return LS("正在用这个身份") }
+        if !identityAvailable(id) { return LS("这个身份刚暴露过，暂时不能用") }
+        if !atSafehouse { return LS("要在安全屋里才能换身份") }
+        if state.cash < cfg.identity(id).switchCost { return LS("资金不够") }
         return nil
     }
 
@@ -219,9 +219,9 @@ extension GameEngine {
 
     func canHelp(_ country: String) -> String? {
         if let last = state.agent.helped[country], state.dayInt - last < 60 {
-            return "刚资助过，\(60 - (state.dayInt - last)) 天后才能再去"
+            return LS("刚资助过，{0} 天后才能再去", 60 - (state.dayInt - last))
         }
-        if state.cash < heroCost { return "资金不够" }
+        if state.cash < heroCost { return LS("资金不够") }
         return nil
     }
 
@@ -252,7 +252,7 @@ extension GameEngine {
               let c = city ?? defaultSafehouseCity(country) else { return false }
         state.cash -= safehouseCost(city: c, country: country)
         state.safehouses.append(makeHouse(country, city: c))
-        news("灯塔在\(name(country))\(c)安顿了一处新的安全屋", .good)
+        news(LS("灯塔在{0}{1}安顿了一处新的安全屋", name(country), c), .good)
         return true
     }
 
@@ -279,7 +279,7 @@ extension GameEngine {
             let dLon: Double = km / (111 * max(0.2, cos(base.lat * .pi / 180))) * cos(ang)
             p = GeoPoint(lat: base.lat + dLat, lon: base.lon + dLon)
         }
-        let label: String = cName.map { "\($0) \(k + 1) 号" } ?? name(country)
+        let label: String = cName.map { LS("{0} {1} 号", $0, k + 1) } ?? name(country)
         let h = Safehouse(id: state.nextID, country: country, builtDay: state.dayInt, city: cName, point: p, label: label)
         state.nextID += 1
         return h
@@ -301,7 +301,7 @@ extension GameEngine {
             if state.agent.huntLevel >= 2 {
                 state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 150)
             }
-            news("灯塔换到了\(houseName(h))", .info)
+            news(LS("灯塔换到了{0}", houseName(h)), .info)
             return true
         }
         let from = state.agent.location
@@ -317,13 +317,13 @@ extension GameEngine {
                 state.agent.huntCenter = agentPoint
                 state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.moveBonusKm)
                 state.agent.escapes += 1
-                news("灯塔从\(name(from))连夜转移，追捕者扑了个空", .good)
+                news(LS("灯塔从{0}连夜转移，追捕者扑了个空", name(from)), .good)
             } else {
                 state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.moveBonusKm * 0.35)
-                news("灯塔转移到了\(name(country))，但还在包围圈里", .warn)
+                news(LS("灯塔转移到了{0}，但还在包围圈里", name(country)), .warn)
             }
         } else {
-            news("灯塔悄悄转移到了\(name(country))的安全屋", .info)
+            news(LS("灯塔悄悄转移到了{0}的安全屋", name(country)), .info)
         }
         return true
     }
@@ -338,7 +338,7 @@ extension GameEngine {
         if state.agent.huntLevel >= 2 {
             state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.identityBonusKm)
         }
-        news("灯塔换上了新的掩护身份：\(idDef.name)", .info)
+        news(LS("灯塔换上了新的掩护身份：{0}", idDef.name), .info)
         return true
     }
 
@@ -362,7 +362,7 @@ extension GameEngine {
         state.countries[i].alert = max(0, state.countries[i].alert - cfg.hero.alertCut)
         gainReputation(cfg.hero.repPerAct)
         if state.agent.reputation >= cfg.hero.allyReputation { makeAlly(country) }
-        news("有人匿名给\(name(country))的医院和学校送去了一大笔钱，人们说那是灯塔", .good)
+        news(LS("有人匿名给{0}的医院和学校送去了一大笔钱，人们说那是灯塔", name(country)), .good)
         return true
     }
 
@@ -374,7 +374,7 @@ extension GameEngine {
     mutating func makeAlly(_ country: String) {
         guard !state.agent.allies.contains(country) else { return }
         state.agent.allies.append(country)
-        news("\(name(country))有人开始暗中帮灯塔通风报信", .good)
+        news(LS("{0}有人开始暗中帮灯塔通风报信", name(country)), .good)
     }
 
     mutating func addExposure(_ v: Double) {
@@ -393,7 +393,7 @@ extension GameEngine {
         if state.agent.huntLevel >= 2 {
             state.agent.huntRadius = max(0, state.agent.huntRadius - cfg.identityRules.burnRadiusCut)
         }
-        news("灯塔的\(idDef.name)身份暴露了，赶快到安全屋换一个新身份", .bad)
+        news(LS("灯塔的{0}身份暴露了，赶快到安全屋换一个新身份", idDef.name), .bad)
     }
 
     /// 伪造死亡现场：甩掉追捕，但要牺牲这个地区的安全屋和一部分资金
@@ -403,7 +403,7 @@ extension GameEngine {
         let region = def(state.agent.location)?.region
         let regionText = regionName(region)
         let sceneIdx = state.rng.int(fd.scenes.count)
-        let scene = fd.scenes.isEmpty ? "灯塔在\(regionText)失踪了。" : fill(fd.scenes[sceneIdx], region: region)
+        let scene = fd.scenes.isEmpty ? LS("灯塔在{0}失踪了。", regionText) : fill(fd.scenes[sceneIdx], region: region)
 
         // 失去这个地区的安全屋（连同藏在里面的钱）
         let lost = state.safehouses.filter { def($0.country)?.region == region }
@@ -446,8 +446,8 @@ extension GameEngine {
         state.agent.huntLevel = huntLevel(for: state.enforcement)
 
         news(scene, .warn)
-        let lostText = lost.isEmpty ? "" : "，\(lost.count) 处安全屋随之废弃"
-        news("各国宣布追捕结束\(lostText)。没人知道灯塔还活着", .good)
+        let lostText = lost.isEmpty ? "" : LS("，{0} 处安全屋随之废弃", lost.count)
+        news(LS("各国宣布追捕结束{0}。没人知道灯塔还活着", lostText), .good)
         return true
     }
 
@@ -478,7 +478,7 @@ extension GameEngine {
             if state.rng.chance((c.alert - 60) / 100 * 0.01 * difficulty.enforcementScale * spy) { raided.append(h) }
         }
         for h in raided where state.safehouses.count > 1 {
-            raidHouse(h, by: "警方")
+            raidHouse(h, by: LS("警方"))
             if state.chase != nil { return }
         }
 
@@ -501,13 +501,13 @@ extension GameEngine {
             let d = cfg.huntLevel(lv)
             if lv > old {
                 switch lv {
-                case 1: news("\(d.agency)开始留意一个叫灯塔的人", .warn)
-                case 2: news("\(d.agency)成立专案组追查灯塔，包围圈出现在地球上", .bad)
-                case 3: news("\(d.agency)出动了，灯塔只能躲和跑", .bad)
+                case 1: news(LS("{0}开始留意一个叫灯塔的人", d.agency), .warn)
+                case 2: news(LS("{0}成立专案组追查灯塔，包围圈出现在地球上", d.agency), .bad)
+                case 3: news(LS("{0}出动了，灯塔只能躲和跑", d.agency), .bad)
                 default: break
                 }
             } else {
-                news("追捕降级为「\(d.name)」", .good)
+                news(LS("追捕降级为「{0}」", d.name), .good)
             }
             if lv >= 2 && old < 2 {
                 state.agent.huntCenter = agentPoint
@@ -531,7 +531,7 @@ extension GameEngine {
            state.rng.chance(cfg.hero.tipChancePerDayPerAlly * Double(state.agent.allies.count)) {
             let ally = state.agent.allies[state.rng.int(state.agent.allies.count)]
             state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + cfg.hunt.allyTipKm)
-            news("\(name(ally))的线人提前送来了搜捕名单，包围圈被撑开了", .good)
+            news(LS("{0}的线人提前送来了搜捕名单，包围圈被撑开了", name(ally)), .good)
         }
 
         // 包围圈收紧
@@ -549,15 +549,15 @@ extension GameEngine {
             if (margin <= 0 || state.agent.huntRadius <= 60) && state.invincible == true {
                 state.agent.huntCenter = nil
                 state.agent.huntRadius = cfg.hunt.startRadiusKm
-                news("包围圈收拢的那一刻，灯塔又一次凭空消失了", .info)
+                news(LS("包围圈收拢的那一刻，灯塔又一次凭空消失了"), .info)
             } else if margin <= 0 || state.agent.huntRadius <= 60 {
                 // 包围圈收拢：最后一搏，街头追击
-                news("包围圈在\(name(state.agent.location))收拢，警笛从四面八方响起", .bad)
+                news(LS("包围圈在{0}收拢，警笛从四面八方响起", name(state.agent.location)), .bad)
                 startChase(reason: .ring)
                 return
             }
             if let left = daysUntilCaptured, left == 15 {
-                news("包围圈越来越小，大约 15 天后就会收拢。转移、换身份或者假死都能争取时间", .bad)
+                news(LS("包围圈越来越小，大约 15 天后就会收拢。转移、换身份或者假死都能争取时间"), .bad)
             }
         }
     }
@@ -566,8 +566,8 @@ extension GameEngine {
     mutating func raidHouse(_ h: Safehouse, by who: String) {
         let wasHere = currentHouse?.id == h.id
         state.safehouses.removeAll { $0.id == h.id }
-        let lostStash = h.stash > 0 ? "，藏在里面的 \(Money.format(h.stash)) 也没了" : ""
-        news("\(name(h.country))\(who)突袭了灯塔在\(houseName(h))的安全屋\(lostStash)", .bad)
+        let lostStash = h.stash > 0 ? LS("，藏在里面的 {0} 也没了", Money.format(h.stash)) : ""
+        news(LS("{0}{1}突袭了灯塔在{2}的安全屋{3}", name(h.country), who, houseName(h), lostStash), .bad)
         if wasHere {
             state.agent.houseID = nil
             if state.invincible == true || state.chase != nil {

@@ -94,37 +94,37 @@ extension GameEngine {
     }
 
     func canHire(_ o: Operative) -> String? {
-        if activeOperatives.count >= opMaxCount { return "最多 \(opMaxCount) 个代理人" }
-        if state.cash < hireCost(o) { return "资金不够" }
+        if activeOperatives.count >= opMaxCount { return LS("最多 {0} 个代理人", opMaxCount) }
+        if state.cash < hireCost(o) { return LS("资金不够") }
         return nil
     }
 
     func canSend(_ id: Int, _ kind: String, target: String) -> String? {
-        guard let o = operatives.first(where: { $0.id == id }) else { return "找不到这个代理人" }
-        if o.status != .idle { return "\(o.codename)正在忙" }
+        guard let o = operatives.first(where: { $0.id == id }) else { return LS("找不到这个代理人") }
+        if o.status != .idle { return LS("{0}正在忙", o.codename) }
         let m = opDef.mission(kind)
-        if let only = m.only, !only.contains(o.specialty) { return "这件事只有\(only.map { opDef.specialty($0).name }.joined(separator: "、"))办得了" }
-        if state.cash < m.cost { return "资金不够" }
+        if let only = m.only, !only.contains(o.specialty) { return LS("这件事只有{0}办得了", only.map { opDef.specialty($0).name }.joined(separator: LS("、"))) }
+        if state.cash < m.cost { return LS("资金不够") }
         let p = cstate(target)?.penetration ?? 0
         switch kind {
         case "branch":
             let nearby = target == o.country || (def(o.country)?.neighbors.contains(target) ?? false)
-            if !nearby { return "只能在\(name(o.country))或邻国开分店" }
-            if p >= 0.6 { return "这里已经铺得很开了" }
+            if !nearby { return LS("只能在{0}或邻国开分店", name(o.country)) }
+            if p >= 0.6 { return LS("这里已经铺得很开了") }
         case "launder":
-            if state.cash < m.cost + 10 { return "账上至少要有 \(Money.format(m.cost + 10)) 才能洗" }
+            if state.cash < m.cost + 10 { return LS("账上至少要有 {0} 才能洗", Money.format(m.cost + 10)) }
         case "sabotage", "infiltrate":
-            if rivalsIn(target).isEmpty { return "这里没有对手的生意" }
+            if rivalsIn(target).isEmpty { return LS("这里没有对手的生意") }
         case "turn":
-            if p < 0.01 && safehouse(in: target) == nil { return "你在这里还没有落脚点" }
+            if p < 0.01 && safehouse(in: target) == nil { return LS("你在这里还没有落脚点") }
         case "counterintel":
-            if state.agent.huntLevel < 1 && state.enforcement < 10 { return "现在没人在追你，不用放假线索" }
+            if state.agent.huntLevel < 1 && state.enforcement < 10 { return LS("现在没人在追你，不用放假线索") }
         case "merger":
-            if rivalsIn(target).isEmpty && rivalsAlive.isEmpty { return "没有对手可以并购" }
+            if rivalsIn(target).isEmpty && rivalsAlive.isEmpty { return LS("没有对手可以并购") }
         case "dataShield":
-            if state.agent.exposure < 5 && state.agent.huntLevel == 0 { return "现在没有需要抹掉的痕迹" }
+            if state.agent.exposure < 5 && state.agent.huntLevel == 0 { return LS("现在没有需要抹掉的痕迹") }
         case "stateVisit":
-            if isAlly(target) { return "\(name(target))已经是你的盟友" }
+            if isAlly(target) { return LS("{0}已经是你的盟友", name(target)) }
         default: break
         }
         return nil
@@ -178,7 +178,7 @@ extension GameEngine {
         o.hiredDay = state.dayInt
         state.operatives = operatives + [o]
         state.recruits = recruits.filter { $0.id != id }
-        news("\(name(o.country))的\(opDef.specialty(o.specialty).name)「\(o.codename)」开始为你做事", .good)
+        news(LS("{0}的{1}「{2}」开始为你做事", name(o.country), opDef.specialty(o.specialty).name, o.codename), .good)
         return true
     }
 
@@ -218,7 +218,7 @@ extension GameEngine {
         guard let o = operatives.first(where: { $0.id == id }) else { return }
         state.operatives = operatives.filter { $0.id != id }
         if (o.status == .idle || o.status == .mission) && o.loyalty < 40 && state.rng.chance(0.35) {
-            betray(o, reason: "被解雇后怀恨在心")
+            betray(o, reason: LS("被解雇后怀恨在心"))
         }
     }
 
@@ -238,7 +238,7 @@ extension GameEngine {
                     ops[i].releaseDay = nil
                     ops[i].rescueTried = nil
                     ops[i].loyalty = max(0, ops[i].loyalty - 10)
-                    news("「\(ops[i].codename)」被保释出来了", .info)
+                    news(LS("「{0}」被保释出来了", ops[i].codename), .info)
                 } else {
                     var o = ops[i]
                     interrogationTick(&o)
@@ -286,7 +286,7 @@ extension GameEngine {
         }
         state.operatives = ops
         for id in finished { completeMission(id) }
-        for o in betrayals { betray(o, reason: o.courtedBy != nil ? "被对手收买" : "忠诚耗尽") }
+        for o in betrayals { betray(o, reason: o.courtedBy != nil ? LS("被对手收买") : LS("忠诚耗尽")) }
     }
 
     private mutating func completeMission(_ id: Int) {
@@ -294,7 +294,7 @@ extension GameEngine {
         let o = ops[i]
         let p = missionChance(o, m.kind, target: m.target)
         let ok = state.rng.chance(p)
-        let who = "「\(o.codename)」"
+        let who = LS("「{0}」", o.codename)
         ops[i].mission = nil
         ops[i].status = .idle
         if ok {
@@ -313,14 +313,14 @@ extension GameEngine {
                     state.countries[ci].penetration = min(1, max(before, 0.01) + 0.06 + 0.06 * o.skill)
                     state.influence += 1
                 }
-                news("\(who)在\(name(m.target))铺开了门路，渗透率上升", .good)
+                news(LS("{0}在{1}铺开了门路，渗透率上升", who, name(m.target)), .good)
             case "launder":
                 let fee = hasIdleFinance || o.specialty == "finance" ? cfg.business.market.launderFinanceFee : cfg.business.market.launderFee
                 state.cash += m.amount * (1 - fee)
                 let cut = min(cfg.business.market.launderMaxCut, m.amount * cfg.business.market.launderCut)
                 state.enforcement = max(0, state.enforcement - cut)
                 if let ci = idx(m.target) { lowerOversight(ci, .tax, 0.5) }
-                news("\(who)把 \(Money.format(m.amount)) 洗干净了，执法压力降了 \(Int(cut.rounded()))", .good)
+                news(LS("{0}把 {1} 洗干净了，执法压力降了 {2}", who, Money.format(m.amount), Int(cut.rounded())), .good)
             case "intel":
                 if let ci = idx(m.target) {
                     state.countries[ci].alert = max(0, state.countries[ci].alert - 12)
@@ -328,10 +328,10 @@ extension GameEngine {
                     lowerOversight(ci, .intel, 0.6)
                 }
                 if let r = m.rival { exposeRival(r, in: m.target) }
-                news("\(who)摸清了\(name(m.target))警方的底", .good)
+                news(LS("{0}摸清了{1}警方的底", who, name(m.target)), .good)
             case "sabotage":
                 if let r = m.rival { hitRival(r, in: m.target, by: 0.12, gain: 0.04) }
-                news("\(who)在\(name(m.target))截走了对手的一大单生意", .good)
+                news(LS("{0}在{1}截走了对手的一大单生意", who, name(m.target)), .good)
             case "turn":
                 if let ci = idx(m.target) {
                     lowerOversight(ci, .customs, 1)
@@ -339,14 +339,14 @@ extension GameEngine {
                     state.countries[ci].alert = max(0, state.countries[ci].alert - 15)
                 }
                 state.ex.bribes[m.target] = state.dayInt + exDef.corruption.bribeDays
-                news("\(who)和\(name(m.target))几位关键官员交上了朋友，海关和警察那边都松了", .good)
+                news(LS("{0}和{1}几位关键官员交上了朋友，海关和警察那边都松了", who, name(m.target)), .good)
             case "infiltrate":
                 if let r = m.rival {
                     exposeRival(r, in: m.target)
                     hitRival(r, in: m.target, by: 0.08, gain: 0.03)
                     let take = (4 + 6 * o.skill).rounded()
                     state.cash += take
-                    news("\(who)混进了\(rival(r)?.name ?? "对手")，带回了客户名单和 \(Money.format(take)) 的账外资金", .good)
+                    news(LS("{0}混进了{1}，带回了客户名单和 {2} 的账外资金", who, rival(r)?.name ?? LS("对手"), Money.format(take)), .good)
                 }
             case "counterintel":
                 state.enforcement = max(0, state.enforcement - 4)
@@ -354,26 +354,26 @@ extension GameEngine {
                     state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 600)
                 }
                 addExposure(-10)
-                news("\(who)放出的假线索把追捕者引向了\(name(m.target))", .good)
+                news(LS("{0}放出的假线索把追捕者引向了{1}", who, name(m.target)), .good)
             case "policy":
                 if let ci = idx(m.target) {
                     for a in Agency.allCases { lowerOversight(ci, a, 1) }
                     state.countries[ci].alert = max(0, state.countries[ci].alert - 20)
                 }
-                news("\(who)推动\(name(m.target))放宽了几条规定，四个部门都松了一级", .good)
+                news(LS("{0}推动{1}放宽了几条规定，四个部门都松了一级", who, name(m.target)), .good)
             case "merger":
                 if let r = m.rival ?? rivalsAlive.first?.id {
                     hitRival(r, in: m.target, by: 0.2, gain: 0.06)
-                    news("\(who)主导了一场并购，吃下了\(rival(r)?.name ?? "对手")在\(name(m.target))的一大块生意", .good)
+                    news(LS("{0}主导了一场并购，吃下了{1}在{2}的一大块生意", who, rival(r)?.name ?? LS("对手"), name(m.target)), .good)
                 }
             case "dataShield":
                 addExposure(-20)
                 state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius + 400)
-                news("\(who)动用自家平台，把灯塔留下的数字痕迹抹得干干净净", .good)
+                news(LS("{0}动用自家平台，把灯塔留下的数字痕迹抹得干干净净", who), .good)
             case "stateVisit":
                 makeAlly(m.target)
                 state.enforcement = max(0, state.enforcement - 8)
-                news("\(who)的一次国事访问之后，\(name(m.target))开始暗中帮你", .good)
+                news(LS("{0}的一次国事访问之后，{1}开始暗中帮你", who, name(m.target)), .good)
             default: break
             }
         } else if state.rng.chance(0.65 - 0.08 * Double(tier(o) - 1)) {
@@ -382,8 +382,8 @@ extension GameEngine {
             ops[i].releaseDay = state.dayInt + 30 + state.rng.int(30)
             state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
             if let ci = idx(m.target) { state.countries[ci].alert = min(100, state.countries[ci].alert + 8) }
-            if m.kind == "launder" { news("\(who)洗钱时被抓，\(Money.format(m.amount)) 被冻结", .bad) }
-            else { news("\(who)在\(name(m.target))\(opDef.mission(m.kind).name)时被捕", .bad) }
+            if m.kind == "launder" { news(LS("{0}洗钱时被抓，{1} 被冻结", who, Money.format(m.amount)), .bad) }
+            else { news(LS("{0}在{1}{2}时被捕", who, name(m.target), opDef.mission(m.kind).name), .bad) }
             addExposure(6)
             // 忠诚不够的人会在审讯里开口
             if ops[i].loyalty < 50 && state.rng.chance(0.5) {
@@ -394,7 +394,7 @@ extension GameEngine {
         } else {
             ops[i].loyalty = max(0, ops[i].loyalty - 4)
             if m.kind == "launder" { state.cash += m.amount * 0.7 }
-            news("\(who)在\(name(m.target))没办成，全身而退", .info)
+            news(LS("{0}在{1}没办成，全身而退", who, name(m.target)), .info)
         }
         state.operatives = ops
     }
@@ -409,16 +409,16 @@ extension GameEngine {
     mutating func leakSafehouse(near country: String, who: String) {
         let near = state.safehouses.filter { $0.country == country || (def(country)?.neighbors.contains($0.country) ?? false) }
         if let h = near.first, state.safehouses.count > 1 {
-            news("\(who)供出了一处安全屋", .bad)
-            raidHouse(h, by: "警方按口供")
+            news(LS("{0}供出了一处安全屋", who), .bad)
+            raidHouse(h, by: LS("警方按口供"))
         } else {
             state.enforcement = min(100, state.enforcement + 3 * difficulty.enforcementScale)
-            news("\(who)向警方交代了你的生意", .bad)
+            news(LS("{0}向警方交代了你的生意", who), .bad)
         }
     }
 
     private mutating func betray(_ o: Operative, reason: String) {
-        let who = "「\(o.codename)」"
+        let who = LS("「{0}」", o.codename)
         let alive = rivals.filter { $0.relation == .rival }
         let courted = o.courtedBy.flatMap { c in alive.first { $0.id == c } }
         var joined: RivalGroup? = courted
@@ -429,17 +429,17 @@ extension GameEngine {
             state.operatives = ops
         }
         if tier(o) > 1 {
-            news("\(who)\(reason)，背叛了你", .bad)
+            news(LS("{0}{1}，背叛了你", who, reason), .bad)
             betrayalDamage(o, joined: joined?.id)
             return
         }
         if let r = joined {
             // 投靠对手，带走当地的生意
-            news("\(who)\(reason)，投靠了\(r.name)", .bad)
+            news(LS("{0}{1}，投靠了{2}", who, reason, r.name), .bad)
             if let ci = idx(o.country) { state.countries[ci].penetration = max(0, state.countries[ci].penetration - 0.05) }
             boostRival(r.id, in: o.country, by: 0.08)
         } else {
-            news("\(who)\(reason)，向\(name(o.country))警方告密", .bad)
+            news(LS("{0}{1}，向{2}警方告密", who, reason, name(o.country)), .bad)
             leakSafehouse(near: o.country, who: who)
             if let ci = idx(o.country) { state.countries[ci].alert = min(100, state.countries[ci].alert + 15) }
         }

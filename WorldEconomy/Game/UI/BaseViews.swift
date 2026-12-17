@@ -11,7 +11,7 @@ struct BaseBar: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            Text(label).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.75)).frame(width: 30, alignment: .leading)
+            Text(LD(label)).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.75)).frame(width: 30, alignment: .leading)
             GeometryReader { g in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.white.opacity(0.08))
@@ -26,7 +26,7 @@ struct BaseBar: View {
                 }
             }
             .frame(height: 7)
-            Text(trailing ?? "\(Int((value * 100).rounded()))").font(.caption2.weight(.semibold)).monospacedDigit()
+            Text(LD(trailing ?? "\(Int((value * 100).rounded()))")).font(.caption2.weight(.semibold)).monospacedDigit()
                 .glassText(.white.opacity(0.8)).frame(width: 34, alignment: .trailing)
         }
     }
@@ -73,14 +73,14 @@ struct BasesPane: View {
     private var intro: some View {
         let w = e.baseWorld
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "基地", symbol: "house.lodge.fill", color: GameColor.amber, trailing: "\(e.bases.count) / \(e.baseCap)")
-            Text("安全屋可以改建成基地，最高 5 级。基地要有一个头目：从代理人里提拔，或者在当地找人。头目用基地的金库自己在本国和邻国铺生意、结交人脉，按分成把钱交给你。渗透过三成的国家多了，基地上限会涨。")
+            PaneHeader(title: LS("基地"), symbol: "house.lodge.fill", color: GameColor.amber, trailing: "\(e.bases.count) / \(e.baseCap)")
+            Text(LS("安全屋可以改建成基地，最高 5 级。基地要有一个头目：从代理人里提拔，或者在当地找人。头目用基地的金库自己在本国和邻国铺生意、结交人脉，按分成把钱交给你。渗透过三成的国家多了，基地上限会涨。"))
                 .font(.caption).glassText(.white.opacity(0.75))
             if w.arrested + w.defected + w.turfWon + w.turfLost > 0 {
                 HStack(spacing: 6) {
-                    Pill(text: "抢地盘 \(w.turfWon) 胜 \(w.turfLost) 负", symbol: "flag.2.crossed.fill", color: GameColor.sky)
-                    if w.arrested > 0 { Pill(text: "被抓 \(w.arrested)", symbol: "lock.fill", color: GameColor.coral) }
-                    if w.defected > 0 { Pill(text: "叛变 \(w.defected)", symbol: "figure.walk.departure", color: GameColor.coral) }
+                    Pill(text: LS("抢地盘 {0} 胜 {1} 负", w.turfWon, w.turfLost), symbol: "flag.2.crossed.fill", color: GameColor.sky)
+                    if w.arrested > 0 { Pill(text: LS("被抓 {0}", w.arrested), symbol: "lock.fill", color: GameColor.coral) }
+                    if w.defected > 0 { Pill(text: LS("叛变 {0}", w.defected), symbol: "figure.walk.departure", color: GameColor.coral) }
                 }
             }
         }
@@ -93,18 +93,18 @@ struct BasesPane: View {
         return Group {
             if !houses.isEmpty && e.basesDef != nil {
                 VStack(alignment: .leading, spacing: 8) {
-                    PaneHeader(title: "可以改建的安全屋", symbol: "house.and.flag.fill", color: GameColor.purple, trailing: "每间 \(Money.format(cost))")
+                    PaneHeader(title: LS("可以改建的安全屋"), symbol: "house.and.flag.fill", color: GameColor.purple, trailing: LS("每间 {0}", Money.format(cost)))
                     ForEach(houses.prefix(8)) { h in
                         HStack(spacing: 8) {
-                            Text(Flags.emoji(h.country)).font(.system(size: 18))
+                            Text(LD(Flags.emoji(h.country))).font(.system(size: 18))
                                 .frame(width: 28, height: 28).gameGlass(Circle(), tint: GameColor.purple)
                             VStack(alignment: .leading, spacing: 0) {
-                                Text(e.houseName(h)).font(.caption.weight(.semibold)).glassText()
-                                Text("\(e.name(h.country)) · 渗透 \(Int(((e.cstate(h.country)?.penetration ?? 0) * 100).rounded()))%").font(.caption2).glassText(.white.opacity(0.65))
+                                Text(LD(e.houseName(h))).font(.caption.weight(.semibold)).glassText()
+                                Text(LS("{0} · 渗透 {1}%", e.name(h.country), Int(((e.cstate(h.country)?.penetration ?? 0) * 100).rounded()))).font(.caption2).glassText(.white.opacity(0.65))
                             }
                             Spacer()
-                            let reason = e.state.isSpectator ? "旁观模式" : e.canMakeBase(house: h.id)
-                            MiniGlassButton(title: "改建", enabled: reason == nil, tint: GameColor.amber) {
+                            let reason = e.state.isSpectator ? LS("旁观模式") : e.canMakeBase(house: h.id)
+                            MiniGlassButton(title: LS("改建"), enabled: reason == nil, tint: GameColor.amber) {
                                 if let reason { game.showToast(reason); return }
                                 game.act { _ = $0.makeBase(house: h.id) }
                                 if let b = game.engine?.base(house: h.id) { game.requestedSheet = .base(b.id) }
@@ -122,17 +122,17 @@ struct BasesPane: View {
         return Group {
             if !groups.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
-                    PaneHeader(title: "对手的基地", symbol: "shield.lefthalf.filled", color: GameColor.coral, trailing: "\(e.rivalBases.count) 个")
-                    Text("AI 商会也会立基地，让它们在当地和邻国涨得更快。你的头目扩张到它们旁边时可能打起来。")
+                    PaneHeader(title: LS("对手的基地"), symbol: "shield.lefthalf.filled", color: GameColor.coral, trailing: LS("{0} 个", e.rivalBases.count))
+                    Text(LS("AI 商会也会立基地，让它们在当地和邻国涨得更快。你的头目扩张到它们旁边时可能打起来。"))
                         .font(.caption2).glassText(.white.opacity(0.7))
                     ForEach(groups.keys.sorted(), id: \.self) { rid in
                         let r = e.rival(rid)
                         let c = RivalTint.color(r?.color ?? 0)
                         HStack(alignment: .top, spacing: 8) {
-                            Text(r?.short ?? rid).font(.caption.weight(.bold)).glassText(c).frame(width: 52, alignment: .leading)
+                            Text(LD(r?.short ?? rid)).font(.caption.weight(.bold)).glassText(c).frame(width: 52, alignment: .leading)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 110), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                                 ForEach(groups[rid] ?? []) { rb in
-                                    Text("\(Flags.emoji(rb.country)) \(rb.city) \(rb.level) 级").font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
+                                    Text(LS("{0} {1} {2} 级", Flags.emoji(rb.country), rb.city, rb.level)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
                                         .glassText().padding(.horizontal, 8).padding(.vertical, 4).gameCapsule(tint: c)
                                 }
                             }
@@ -162,26 +162,26 @@ struct BaseCardRow: View {
         let share = d?.cut(b.cut).share ?? 0
         return VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
-                Text(Flags.emoji(b.country)).font(.system(size: 24))
+                Text(LD(Flags.emoji(b.country))).font(.system(size: 24))
                     .frame(width: 42, height: 42).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 6) {
-                        Text(e.baseName(b)).font(.subheadline.weight(.bold)).glassText()
+                        Text(LD(e.baseName(b))).font(.subheadline.weight(.bold)).glassText()
                         BaseLevelDots(level: b.level)
                     }
-                    Text(b.boss.map { "头目「\($0.name)」 · \(d?.stance(b.stance).name ?? "")" } ?? "还没有头目")
+                    Text(LD(b.boss.map { LS("头目「{0}」 · {1}", $0.name, d?.stance(b.stance).name ?? "") } ?? LS("还没有头目")))
                         .font(.caption).glassText(b.boss == nil ? GameColor.coral : .white.opacity(0.75))
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text("+\(Money.format(inc * share))/天").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.mint)
-                    Text("金库 \(Money.format(b.treasury))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.65))
+                    Text(LS("+{0}/天", Money.format(inc * share))).font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.mint)
+                    Text(LS("金库 {0}", Money.format(b.treasury))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.65))
                 }
                 Image(systemName: "chevron.right").font(.caption.weight(.bold)).glassText(.white.opacity(0.4))
             }
             if let boss = b.boss {
-                BaseBar(label: "忠诚", value: boss.loyalty / 100, color: BaseText.loyaltyColor(boss.loyalty), trailing: "\(Int(boss.loyalty))")
-                BaseBar(label: "热度", value: b.heat / 100, color: BaseText.heatColor(b.heat), trailing: "\(Int(b.heat))")
+                BaseBar(label: LS("忠诚"), value: boss.loyalty / 100, color: BaseText.loyaltyColor(boss.loyalty), trailing: "\(Int(boss.loyalty))")
+                BaseBar(label: LS("热度"), value: b.heat / 100, color: BaseText.heatColor(b.heat), trailing: "\(Int(b.heat))")
             }
         }
         .empireCard(tint: b.boss == nil ? GameColor.coral.opacity(0.4) : nil)
@@ -218,20 +218,20 @@ struct BaseSheet: View {
                     .padding(.horizontal, 16).padding(.bottom, 30)
                 }
             } else {
-                Text("这个基地已经没了").font(.headline).glassText().padding(.top, 60)
+                Text(LS("这个基地已经没了")).font(.headline).glassText().padding(.top, 60)
             }
         }
-        .confirmationDialog("换掉头目？", isPresented: $confirmDismiss, titleVisibility: .visible) {
-            Button("换掉", role: .destructive) { game.act { $0.dismissBoss(id) } }
+        .confirmationDialog(LS("换掉头目？"), isPresented: $confirmDismiss, titleVisibility: .visible) {
+            Button(LS("换掉"), role: .destructive) { game.act { $0.dismissBoss(id) } }
         } message: {
-            Text("忠诚低的头目被换掉时，可能会到处乱说。")
+            Text(LS("忠诚低的头目被换掉时，可能会到处乱说。"))
         }
     }
 
     private var locked: Bool { game.engine?.state.isSpectator == true }
 
     private func guarded(_ reason: String?, _ f: @escaping (inout GameEngine) -> Void) {
-        if locked { game.showToast("旁观模式里只能看"); return }
+        if locked { game.showToast(LS("旁观模式里只能看")); return }
         if let reason { game.showToast(reason); return }
         game.act(f)
     }
@@ -241,14 +241,14 @@ struct BaseSheet: View {
     private func header(_ e: GameEngine, _ b: Base, _ d: BasesDef) -> some View {
         VStack(spacing: 12) {
             HStack(alignment: .center, spacing: 14) {
-                Text(Flags.emoji(b.country)).font(.system(size: 40))
+                Text(LD(Flags.emoji(b.country))).font(.system(size: 40))
                     .frame(width: 62, height: 62).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(e.baseName(b)).font(.title2.bold()).glassText()
-                    Text("\(e.name(b.country)) · 第 \(b.founded) 天建立").font(.footnote).glassText(.white.opacity(0.75))
+                    Text(LD(e.baseName(b))).font(.title2.bold()).glassText()
+                    Text(LS("{0} · 第 {1} 天建立", e.name(b.country), b.founded)).font(.footnote).glassText(.white.opacity(0.75))
                     HStack(spacing: 8) {
                         BaseLevelDots(level: b.level)
-                        Text("\(b.level) 级").font(.caption.weight(.bold)).glassText(GameColor.amber)
+                        Text(LS("{0} 级", b.level)).font(.caption.weight(.bold)).glassText(GameColor.amber)
                     }
                 }
                 Spacer(minLength: 0)
@@ -260,11 +260,11 @@ struct BaseSheet: View {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.up.circle.fill").font(.title3).glassText(reason == nil ? GameColor.amber : .white.opacity(0.45))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text("升到 \(b.level + 1) 级").font(.subheadline.weight(.semibold)).glassText()
-                            Text(upgradeText(b.level + 1, d)).font(.caption2).glassText(.white.opacity(0.65))
+                            Text(LS("升到 {0} 级", b.level + 1)).font(.subheadline.weight(.semibold)).glassText()
+                            Text(LD(upgradeText(b.level + 1, d))).font(.caption2).glassText(.white.opacity(0.65))
                         }
                         Spacer()
-                        Text(Money.format(d.cost(toLevel: b.level + 1))).font(.subheadline.weight(.bold)).monospacedDigit()
+                        Text(LD(Money.format(d.cost(toLevel: b.level + 1)))).font(.subheadline.weight(.bold)).monospacedDigit()
                             .glassText(reason == nil ? GameColor.amber : .white.opacity(0.45))
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
@@ -276,8 +276,8 @@ struct BaseSheet: View {
     }
 
     private func upgradeText(_ l: Int, _ d: BasesDef) -> String {
-        var t = "人脉上限 \(d.maxContacts(l))，金库 \(Money.format(d.cap(l)))，收入更多"
-        if l == 2 { t += "，能去邻国扩张" }
+        var t = LS("人脉上限 {0}，金库 {1}，收入更多", d.maxContacts(l), Money.format(d.cap(l)))
+        if l == 2 { t += LS("，能去邻国扩张") }
         return t
     }
 
@@ -289,28 +289,28 @@ struct BaseSheet: View {
                 Image(systemName: "person.crop.circle.badge.checkmark").font(.title2).glassText(GameColor.amber)
                     .frame(width: 44, height: 44).gameGlass(Circle(), tint: GameColor.amber)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text("头目「\(boss.name)」").font(.headline).glassText()
-                    Text("\(boss.origin == "promoted" ? "代理人提拔" : "当地找的人") · 第 \(boss.since) 天上任\(boss.faith.flatMap { e.faithDef($0)?.name }.map { " · 信\($0)" } ?? "")")
+                    Text(LS("头目「{0}」", boss.name)).font(.headline).glassText()
+                    Text(LS("{0} · 第 {1} 天上任{2}", boss.origin == "promoted" ? LS("代理人提拔") : LS("当地找的人"), boss.since, boss.faith.flatMap { e.faithDef($0)?.name }.map { LS(" · 信{0}", $0) } ?? ""))
                         .font(.caption).glassText(.white.opacity(0.7))
                 }
                 Spacer()
             }
-            BaseBar(label: "经营", value: boss.business, color: GameColor.mint)
-            BaseBar(label: "隐蔽", value: boss.stealth, color: GameColor.sky)
-            BaseBar(label: "人脉", value: boss.network, color: GameColor.purple)
-            BaseBar(label: "野心", value: boss.ambition, color: GameColor.coral)
-            BaseBar(label: "忠诚", value: boss.loyalty / 100, color: BaseText.loyaltyColor(boss.loyalty), trailing: "\(Int(boss.loyalty))")
+            BaseBar(label: LS("经营"), value: boss.business, color: GameColor.mint)
+            BaseBar(label: LS("隐蔽"), value: boss.stealth, color: GameColor.sky)
+            BaseBar(label: LS("人脉"), value: boss.network, color: GameColor.purple)
+            BaseBar(label: LS("野心"), value: boss.ambition, color: GameColor.coral)
+            BaseBar(label: LS("忠诚"), value: boss.loyalty / 100, color: BaseText.loyaltyColor(boss.loyalty), trailing: "\(Int(boss.loyalty))")
             if boss.loyalty < 35 {
-                Label("忠诚太低，可能带着基地投奔对手。少拿点分成或者发个红包。", systemImage: "exclamationmark.triangle.fill")
+                Label(LS("忠诚太低，可能带着基地投奔对手。少拿点分成或者发个红包。"), systemImage: "exclamationmark.triangle.fill")
                     .font(.caption).glassText(GameColor.coral)
             }
             HStack(spacing: 8) {
                 let bonus = e.canBonus(b.id)
-                MiniGlassButton(title: "发红包 \(Money.format(e.basesDef?.bonusCost ?? 0))", enabled: bonus == nil && !locked, tint: GameColor.mint) {
+                MiniGlassButton(title: LS("发红包 {0}", Money.format(e.basesDef?.bonusCost ?? 0)), enabled: bonus == nil && !locked, tint: GameColor.mint) {
                     guarded(bonus) { $0.bonusBoss(b.id) }
                 }
-                MiniGlassButton(title: "换人", enabled: !locked, tint: GameColor.coral) {
-                    if locked { game.showToast("旁观模式里只能看") } else { confirmDismiss = true }
+                MiniGlassButton(title: LS("换人"), enabled: !locked, tint: GameColor.coral) {
+                    if locked { game.showToast(LS("旁观模式里只能看")) } else { confirmDismiss = true }
                 }
             }
         }
@@ -321,7 +321,7 @@ struct BaseSheet: View {
 
     private func stanceCard(_ e: GameEngine, _ b: Base, _ d: BasesDef) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "做法", symbol: "dial.medium.fill", color: GameColor.sky)
+            PaneHeader(title: LS("做法"), symbol: "dial.medium.fill", color: GameColor.sky)
             HStack(spacing: 4) {
                 ForEach(d.stances) { s in
                     Button {
@@ -329,7 +329,7 @@ struct BaseSheet: View {
                     } label: {
                         VStack(spacing: 3) {
                             Image(systemName: s.symbol).font(.system(size: 16, weight: .semibold))
-                            Text(s.name).font(.caption.weight(.semibold))
+                            Text(LD(s.name)).font(.caption.weight(.semibold))
                         }
                         .glassText(b.stance == s.id ? GameColor.sky : .white.opacity(0.7))
                         .frame(maxWidth: .infinity, minHeight: 50)
@@ -346,10 +346,10 @@ struct BaseSheet: View {
                 }
             }
             .padding(4).gameCapsule(interactive: true)
-            Text(d.stance(b.stance).text).font(.caption).glassText(.white.opacity(0.75))
+            Text(LD(d.stance(b.stance).text)).font(.caption).glassText(.white.opacity(0.75))
             Divider().overlay(.white.opacity(0.15))
             HStack(spacing: 8) {
-                Text("你的分成").font(.caption.weight(.semibold)).glassText(.white.opacity(0.75))
+                Text(LS("你的分成")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.75))
                 Spacer()
                 ForEach(d.cuts) { c in
                     Button { guarded(nil) { $0.setBaseCut(b.id, c.id) } } label: {
@@ -361,7 +361,7 @@ struct BaseSheet: View {
                     .gameCapsule(tint: b.cut == c.id ? GameColor.amber : nil, interactive: true)
                 }
             }
-            Text("拿得越多，头目越不高兴；少拿一点，他会更死心塌地。").font(.caption2).glassText(.white.opacity(0.6))
+            Text(LS("拿得越多，头目越不高兴；少拿一点，他会更死心塌地。")).font(.caption2).glassText(.white.opacity(0.6))
         }
         .sheetCard()
     }
@@ -373,18 +373,18 @@ struct BaseSheet: View {
         let share = d.cut(b.cut).share
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 0) {
-                stat("每天进账", Money.format(inc), .white)
-                stat("交给你", Money.format(inc * share), GameColor.mint)
-                stat("一共交了", Money.format(b.paid), GameColor.sky)
+                stat(LS("每天进账"), Money.format(inc), .white)
+                stat(LS("交给你"), Money.format(inc * share), GameColor.mint)
+                stat(LS("一共交了"), Money.format(b.paid), GameColor.sky)
             }
-            BaseBar(label: "金库", value: b.treasury / max(1, d.cap(b.level)), color: GameColor.amber, trailing: Money.format(b.treasury))
-            Text("金库给头目扩张和结交人脉用，满了多出来的都交给你。").font(.caption2).glassText(.white.opacity(0.6))
+            BaseBar(label: LS("金库"), value: b.treasury / max(1, d.cap(b.level)), color: GameColor.amber, trailing: Money.format(b.treasury))
+            Text(LS("金库给头目扩张和结交人脉用，满了多出来的都交给你。")).font(.caption2).glassText(.white.opacity(0.6))
             HStack(spacing: 8) {
-                MiniGlassButton(title: "放 \(Money.format(20)) 进去", enabled: !locked && e.state.cash >= 20, tint: GameColor.amber) {
-                    guarded(e.state.cash < 20 ? "资金不够" : nil) { $0.fundBase(b.id, 20) }
+                MiniGlassButton(title: LS("放 {0} 进去", Money.format(20)), enabled: !locked && e.state.cash >= 20, tint: GameColor.amber) {
+                    guarded(e.state.cash < 20 ? LS("资金不够") : nil) { $0.fundBase(b.id, 20) }
                 }
-                MiniGlassButton(title: "取出八成", enabled: !locked && b.treasury > 1) {
-                    guarded(b.treasury > 1 ? nil : "金库是空的") { $0.withdrawBase(b.id) }
+                MiniGlassButton(title: LS("取出八成"), enabled: !locked && b.treasury > 1) {
+                    guarded(b.treasury > 1 ? nil : LS("金库是空的")) { $0.withdrawBase(b.id) }
                 }
             }
         }
@@ -393,8 +393,8 @@ struct BaseSheet: View {
 
     private func stat(_ l: String, _ v: String, _ c: Color) -> some View {
         VStack(spacing: 2) {
-            Text(v).font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).glassText(c)
-            Text(l).font(.caption2).glassText(.white.opacity(0.65))
+            Text(LD(v)).font(.subheadline.weight(.bold)).monospacedDigit().lineLimit(1).minimumScaleFactor(0.7).glassText(c)
+            Text(LD(l)).font(.caption2).glassText(.white.opacity(0.65))
         }
         .frame(maxWidth: .infinity)
     }
@@ -405,22 +405,22 @@ struct BaseSheet: View {
         let arrest = e.baseArrestChance(b)
         let turf = e.turfTarget(b)
         return VStack(alignment: .leading, spacing: 9) {
-            PaneHeader(title: "风险", symbol: "exclamationmark.shield.fill", color: GameColor.coral)
-            BaseBar(label: "热度", value: b.heat / 100, color: BaseText.heatColor(b.heat), trailing: "\(Int(b.heat))")
-            Text(arrest > 0 ? "热度超过 \(Int(d.arrestHeat))，头目每天有 \(String(format: "%.1f", arrest * 100))% 的机会被抓，人脉可能跟着暴露。换成「潜伏」能降下来。"
-                 : "热度还低，警方没盯上这里。超过 \(Int(d.arrestHeat)) 才有被抓的风险。")
+            PaneHeader(title: LS("风险"), symbol: "exclamationmark.shield.fill", color: GameColor.coral)
+            BaseBar(label: LS("热度"), value: b.heat / 100, color: BaseText.heatColor(b.heat), trailing: "\(Int(b.heat))")
+            Text(LD(arrest > 0 ? LS("热度超过 {0}，头目每天有 {1}% 的机会被抓，人脉可能跟着暴露。换成「潜伏」能降下来。", Int(d.arrestHeat), String(format: "%.1f", arrest * 100))
+                 : LS("热度还低，警方没盯上这里。超过 {0} 才有被抓的风险。", Int(d.arrestHeat))))
                 .font(.caption).glassText(arrest > 0 ? GameColor.coral : .white.opacity(0.75))
             if let t = turf, let r = e.rival(t.rival) {
                 HStack(spacing: 8) {
                     Image(systemName: "flag.2.crossed.fill").font(.caption.weight(.bold)).glassText(RivalTint.color(r.color))
-                    Text("\(r.name)在\(e.name(t.country))有地盘").font(.caption).glassText(.white.opacity(0.8))
+                    Text(LS("{0}在{1}有地盘", r.name, e.name(t.country))).font(.caption).glassText(.white.opacity(0.8))
                     Spacer()
                     let reason = e.canTurf(b.id)
-                    MiniGlassButton(title: "去抢", enabled: reason == nil && !locked, tint: GameColor.coral) {
+                    MiniGlassButton(title: LS("去抢"), enabled: reason == nil && !locked, tint: GameColor.coral) {
                         guarded(reason) { $0.orderTurf(b.id) }
                     }
                 }
-                Text("从金库花 \(Money.format(20))。赢了对手退一步，输了金库少三成、热度上涨。").font(.caption2).glassText(.white.opacity(0.6))
+                Text(LS("从金库花 {0}。赢了对手退一步，输了金库少三成、热度上涨。", Money.format(20))).font(.caption2).glassText(.white.opacity(0.6))
             }
         }
         .sheetCard(tint: GameColor.coral.opacity(0.1))
@@ -430,9 +430,9 @@ struct BaseSheet: View {
 
     private func contactsCard(_ e: GameEngine, _ b: Base, _ d: BasesDef) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "人脉", symbol: "person.3.sequence.fill", color: GameColor.purple, trailing: "\(b.contacts.count) / \(d.maxContacts(b.level))")
+            PaneHeader(title: LS("人脉"), symbol: "person.3.sequence.fill", color: GameColor.purple, trailing: "\(b.contacts.count) / \(d.maxContacts(b.level))")
             if b.contacts.isEmpty {
-                Text("头目会自己结交官员、警队和海关内线、银行家这些人，每位花金库 \(Money.format(d.contactCost))。").font(.caption).glassText(.white.opacity(0.7))
+                Text(LS("头目会自己结交官员、警队和海关内线、银行家这些人，每位花金库 {0}。", Money.format(d.contactCost))).font(.caption).glassText(.white.opacity(0.7))
             }
             ForEach(b.contacts) { c in
                 let k = d.contact(c.kind)
@@ -441,7 +441,7 @@ struct BaseSheet: View {
                         .frame(width: 30, height: 30).gameGlass(Circle(), tint: GameColor.purple)
                     VStack(alignment: .leading, spacing: 1) {
                         Text("\(c.name) · \(Flags.emoji(c.country)) \(e.name(c.country))").font(.caption.weight(.semibold)).lineLimit(1).glassText()
-                        Text(k?.text ?? "").font(.caption2).lineLimit(1).glassText(.white.opacity(0.6))
+                        Text(LD(k?.text ?? "")).font(.caption2).lineLimit(1).glassText(.white.opacity(0.6))
                     }
                     Spacer(minLength: 4)
                     Text("\(Int((c.strength * 100).rounded()))").font(.caption.weight(.bold)).monospacedDigit().glassText(GameColor.purple)
@@ -454,23 +454,23 @@ struct BaseSheet: View {
     private func reachCard(_ e: GameEngine, _ b: Base) -> some View {
         let reach = e.baseReach(b)
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "地盘", symbol: "map.fill", color: GameColor.mint, trailing: b.level < 2 ? "2 级起能去邻国" : "本国和 \(reach.count - 1) 个邻国")
+            PaneHeader(title: LS("地盘"), symbol: "map.fill", color: GameColor.mint, trailing: b.level < 2 ? LS("2 级起能去邻国") : LS("本国和 {0} 个邻国", reach.count - 1))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 132), spacing: 6, alignment: .leading)], alignment: .leading, spacing: 6) {
                 ForEach(reach, id: \.self) { c in
                     let gain = b.expanded[c] ?? 0
                     let pen = e.cstate(c)?.penetration ?? 0
                     HStack(spacing: 5) {
-                        Text(Flags.emoji(c))
-                        Text(e.name(c)).lineLimit(1).minimumScaleFactor(0.7)
+                        Text(LD(Flags.emoji(c)))
+                        Text(LD(e.name(c))).lineLimit(1).minimumScaleFactor(0.7)
                         Spacer(minLength: 2)
-                        Text(gain > 0 ? "+\(Int((gain * 100).rounded()))%" : "\(Int((pen * 100).rounded()))%").monospacedDigit()
+                        Text(LD(gain > 0 ? "+\(Int((gain * 100).rounded()))%" : "\(Int((pen * 100).rounded()))%")).monospacedDigit()
                             .glassText(gain > 0 ? GameColor.mint : .white.opacity(0.6))
                     }
                     .font(.caption2.weight(.semibold)).glassText()
                     .padding(.horizontal, 9).padding(.vertical, 5).gameCapsule(tint: gain > 0 ? GameColor.mint : nil)
                 }
             }
-            Text("绿色是头目铺开的渗透，灰色是那里现在的渗透。").font(.caption2).glassText(.white.opacity(0.6))
+            Text(LS("绿色是头目铺开的渗透，灰色是那里现在的渗透。")).font(.caption2).glassText(.white.opacity(0.6))
         }
         .sheetCard()
     }
@@ -480,26 +480,26 @@ struct BaseSheet: View {
     private func hireCard(_ e: GameEngine, _ b: Base, _ d: BasesDef) -> some View {
         let ops = e.promotable(for: b)
         return VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "挑一个头目", symbol: "person.badge.plus", color: GameColor.amber)
-            Text("没有头目，基地什么也不做。提拔代理人不花钱，但他就不再做代理人的事了；当地找人要 \(Money.format(d.candidateCost))。")
+            PaneHeader(title: LS("挑一个头目"), symbol: "person.badge.plus", color: GameColor.amber)
+            Text(LS("没有头目，基地什么也不做。提拔代理人不花钱，但他就不再做代理人的事了；当地找人要 {0}。", Money.format(d.candidateCost)))
                 .font(.caption).glassText(.white.opacity(0.75))
             if !ops.isEmpty {
-                Text("从代理人里提拔").font(.caption.weight(.bold)).glassText(GameColor.purple)
+                Text(LS("从代理人里提拔")).font(.caption.weight(.bold)).glassText(GameColor.purple)
                 ForEach(ops.prefix(4)) { o in
                     let boss = e.bossFrom(o)
-                    candidate(e, boss, subtitle: "\(e.opDef.specialty(o.specialty).name) · \(e.name(o.country))", button: "提拔") {
+                    candidate(e, boss, subtitle: "\(e.opDef.specialty(o.specialty).name) · \(e.name(o.country))", button: LS("提拔")) {
                         guarded(nil) { _ = $0.promoteBoss(b.id, operative: o.id) }
                     }
                 }
             }
-            Text("当地的人选").font(.caption.weight(.bold)).glassText(GameColor.amber)
+            Text(LS("当地的人选")).font(.caption.weight(.bold)).glassText(GameColor.amber)
             ForEach(Array((b.candidates ?? []).enumerated()), id: \.offset) { i, c in
-                candidate(e, c, subtitle: c.faith.flatMap { e.faithDef($0)?.name }.map { "信\($0)" } ?? "不信教", button: "请他") {
+                candidate(e, c, subtitle: c.faith.flatMap { e.faithDef($0)?.name }.map { LS("信{0}", $0) } ?? LS("不信教"), button: LS("请他")) {
                     guarded(e.canHireBoss(b.id)) { _ = $0.hireBoss(b.id, candidate: i) }
                 }
             }
             if (b.candidates ?? []).isEmpty {
-                MiniGlassButton(title: "打听人选", enabled: !locked) { guarded(nil) { $0.refreshCandidates(b.id) } }
+                MiniGlassButton(title: LS("打听人选"), enabled: !locked) { guarded(nil) { $0.refreshCandidates(b.id) } }
             }
         }
         .sheetCard(tint: GameColor.amber.opacity(0.15))
@@ -508,16 +508,16 @@ struct BaseSheet: View {
     private func candidate(_ e: GameEngine, _ c: BaseBoss, subtitle: String, button: String, action: @escaping () -> Void) -> some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack {
-                Text("「\(c.name)」").font(.subheadline.weight(.bold)).glassText()
-                Text(subtitle).font(.caption2).glassText(.white.opacity(0.65))
+                Text(LS("「{0}」", c.name)).font(.subheadline.weight(.bold)).glassText()
+                Text(LD(subtitle)).font(.caption2).glassText(.white.opacity(0.65))
                 Spacer()
                 MiniGlassButton(title: button, enabled: !locked, tint: GameColor.amber, action: action)
             }
-            BaseBar(label: "经营", value: c.business, color: GameColor.mint)
-            BaseBar(label: "隐蔽", value: c.stealth, color: GameColor.sky)
-            BaseBar(label: "人脉", value: c.network, color: GameColor.purple)
-            BaseBar(label: "野心", value: c.ambition, color: GameColor.coral)
-            BaseBar(label: "忠诚", value: c.loyalty / 100, color: BaseText.loyaltyColor(c.loyalty), trailing: "\(Int(c.loyalty))")
+            BaseBar(label: LS("经营"), value: c.business, color: GameColor.mint)
+            BaseBar(label: LS("隐蔽"), value: c.stealth, color: GameColor.sky)
+            BaseBar(label: LS("人脉"), value: c.network, color: GameColor.purple)
+            BaseBar(label: LS("野心"), value: c.ambition, color: GameColor.coral)
+            BaseBar(label: LS("忠诚"), value: c.loyalty / 100, color: BaseText.loyaltyColor(c.loyalty), trailing: "\(Int(c.loyalty))")
         }
         .padding(12).gamePanel(16)
     }
@@ -526,9 +526,9 @@ struct BaseSheet: View {
 
     private func logCard(_ b: Base) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            PaneHeader(title: "最近", symbol: "clock.arrow.circlepath", color: .white)
+            PaneHeader(title: LS("最近"), symbol: "clock.arrow.circlepath", color: .white)
             ForEach(Array(b.log.suffix(8).reversed().enumerated()), id: \.offset) { _, l in
-                Text(l).font(.caption).glassText(.white.opacity(0.75))
+                Text(LD(l)).font(.caption).glassText(.white.opacity(0.75))
             }
         }
         .sheetCard()

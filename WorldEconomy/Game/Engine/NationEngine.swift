@@ -123,10 +123,10 @@ extension GameEngine {
         let pen = cstate(host)?.penetration ?? 0
         let h = houses(in: host).count
         return [
-            NationCheck(text: "\(name(host))渗透 \(Int(pen * 100))%，要 \(Int(d.minPenetration * 100))%", ok: pen >= d.minPenetration),
-            NationCheck(text: "\(name(host))有 \(h) 间安全屋，要 \(d.minSafehouses) 间", ok: h >= d.minSafehouses),
-            NationCheck(text: "身家 \(Money.format(netWorth))，要 \(Money.format(nationTargetWorth))", ok: netWorth >= nationTargetWorth),
-            NationCheck(text: state.agent.huntLevel >= 3 ? "灯塔正被全力追捕，先躲过这一阵" : "灯塔没有被全力追捕", ok: state.agent.huntLevel < 3),
+            NationCheck(text: LS("{0}渗透 {1}%，要 {2}%", name(host), Int(pen * 100), Int(d.minPenetration * 100)), ok: pen >= d.minPenetration),
+            NationCheck(text: LS("{0}有 {1} 间安全屋，要 {2} 间", name(host), h, d.minSafehouses), ok: h >= d.minSafehouses),
+            NationCheck(text: LS("身家 {0}，要 {1}", Money.format(netWorth), Money.format(nationTargetWorth)), ok: netWorth >= nationTargetWorth),
+            NationCheck(text: state.agent.huntLevel >= 3 ? LS("灯塔正被全力追捕，先躲过这一阵") : LS("灯塔没有被全力追捕"), ok: state.agent.huntLevel < 3),
         ]
     }
 
@@ -146,14 +146,14 @@ extension GameEngine {
     }
 
     func canFoundNation(_ method: String, host: String) -> String? {
-        guard let d = nationDef else { return "这个版本没有建国" }
-        if myNation != nil { return "你已经有一个国家了" }
-        if state.outcome.isOver { return "这一局已经结束" }
+        guard let d = nationDef else { return LS("这个版本没有建国") }
+        if myNation != nil { return LS("你已经有一个国家了") }
+        if state.outcome.isOver { return LS("这一局已经结束") }
         if let bad = nationChecks(host).first(where: { !$0.ok }) { return bad.text }
         let m = d.method(method)
-        if state.cash < nationCost(m) { return "现金不够，要 \(Money.format(nationCost(m)))" }
-        if method == "proxy" && proxyFigure(host) == nil { return "\(name(host))要有一个三级以上的代理人（州长、部长、总统一类）" }
-        if method == "seastead" && world.country(host)?.port == nil { return "\(name(host))没有港口，海上城邦建不起来" }
+        if state.cash < nationCost(m) { return LS("现金不够，要 {0}", Money.format(nationCost(m))) }
+        if method == "proxy" && proxyFigure(host) == nil { return LS("{0}要有一个三级以上的代理人（州长、部长、总统一类）", name(host)) }
+        if method == "seastead" && world.country(host)?.port == nil { return LS("{0}没有港口，海上城邦建不起来", name(host)) }
         return nil
     }
 
@@ -167,7 +167,7 @@ extension GameEngine {
     @discardableResult
     mutating func foundNation(_ method: String, host: String, name nationName: String) -> String? {
         if let r = canFoundNation(method, host: host) { return r }
-        guard let d = nationDef else { return "这个版本没有建国" }
+        guard let d = nationDef else { return LS("这个版本没有建国") }
         let m = d.method(method)
         let cost = nationCost(m)
         let day = state.dayInt
@@ -184,8 +184,8 @@ extension GameEngine {
                 state.enforcement = min(100, state.enforcement + 6 * difficulty.enforcementScale)
                 if let i = idx(host) { state.countries[i].alert = min(100, state.countries[i].alert + 35) }
                 addExposure(15)
-                news("「\(o.codename)」在\(name(host))夺权失败被捕，花掉的 \(Money.format((cost * 0.5).rounded())) 打了水漂", .bad)
-                return "政变失败了：「\(o.codename)」被捕"
+                news(LS("「{0}」在{1}夺权失败被捕，花掉的 {2} 打了水漂", o.codename, name(host), Money.format((cost * 0.5).rounded())), .bad)
+                return LS("政变失败了：「{0}」被捕", o.codename)
             }
         }
 
@@ -195,16 +195,16 @@ extension GameEngine {
         case "seastead":
             let s = nearestSeastead(host)
             capital = s?.point ?? GeoPoint(lat: 0, lon: 0)
-            capitalName = s?.name ?? "海上城邦"
+            capitalName = s?.name ?? LS("海上城邦")
         case "proxy":
             let c = world.country(host)
             capital = c.map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 0, lon: 0)
-            capitalName = "\(name(host))首都"
+            capitalName = LS("{0}首都", name(host))
         default:
             let h = houses(in: host).first
             let c = world.country(host)
             capital = h?.point ?? c.map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 0, lon: 0)
-            capitalName = "\(h?.city ?? name(host))特区"
+            capitalName = LS("{0}特区", h?.city ?? name(host))
         }
 
         state.cash -= cost
@@ -218,11 +218,11 @@ extension GameEngine {
         withWorld { $0.mine = n; $0.warnedSupport = false }
         gainReputation(8)
         switch method {
-        case "seastead": news("\(nationName)在公海的\(capitalName)升起了旗帜", .good)
-        case "proxy": news("\(name(host))换了主人：从今天起它叫\(nationName)", .good)
-        default: news("\(name(host))同意设立\(capitalName)，\(nationName)成立了", .good)
+        case "seastead": news(LS("{0}在公海的{1}升起了旗帜", nationName, capitalName), .good)
+        case "proxy": news(LS("{0}换了主人：从今天起它叫{1}", name(host), nationName), .good)
+        default: news(LS("{0}同意设立{1}，{2}成立了", name(host), capitalName, nationName), .good)
         }
-        if !n.recognized.isEmpty { news("\(n.recognized.map { name($0) }.joined(separator: "、"))第一时间承认了\(nationName)", .good) }
+        if !n.recognized.isEmpty { news(LS("{0}第一时间承认了{1}", n.recognized.map { name($0) }.joined(separator: LS("、")), nationName), .good) }
         return nil
     }
 
@@ -327,11 +327,11 @@ extension GameEngine {
                 withNation { $0.treasury = 0; $0.unpaidDays = 0 }
             } else {
                 withNation { $0.unpaidDays += 1 }
-                if (myNation?.unpaidDays ?? 0) % 10 == 1 { news("\(n.name)发不出军饷了", .warn) }
+                if (myNation?.unpaidDays ?? 0) % 10 == 1 { news(LS("{0}发不出军饷了", n.name), .warn) }
                 if (myNation?.unpaidDays ?? 0) > 20, let m = myNation?.mercs.first(where: { $0.value > 0 }) {
                     let u = m.key
                     withNation { $0.mercs[u, default: 1] -= 1; if $0.mercs[u] == 0 { $0.mercs[u] = nil } }
-                    news("拿不到钱的雇佣兵走了一队（\(d.unit(u)?.name ?? u)）", .bad)
+                    news(LS("拿不到钱的雇佣兵走了一队（{0}）", d.unit(u)?.name ?? u), .bad)
                 }
             }
         } else {
@@ -364,14 +364,14 @@ extension GameEngine {
         let s = myNation?.support ?? 50
         if s < 30 && !nationWorld.warnedSupport {
             withWorld { $0.warnedSupport = true }
-            news("\(n.name)民心只剩 \(Int(s))，街上开始有人喊口号了", .warn)
+            news(LS("{0}民心只剩 {1}，街上开始有人喊口号了", n.name, Int(s)), .warn)
         } else if s > 40 && nationWorld.warnedSupport {
             withWorld { $0.warnedSupport = false }
         }
         if s < 20 {
             var p = 0.025
             if let m = defenseMinister { p *= max(0.3, 1 - 0.15 * Double(tier(m))) }
-            if state.rng.chance(p) { nationFalls("民心尽失，\(n.name)发生了政变") ; return }
+            if state.rng.chance(p) { nationFalls(LS("民心尽失，{0}发生了政变", n.name)) ; return }
         }
 
         // 小冲突
@@ -381,7 +381,7 @@ extension GameEngine {
 
         // 赢：足够多的国家承认
         if let mine = myNation, mine.recognized.count >= d.recognizeWin, !state.isEndless, !state.isSpectator {
-            news("\(mine.recognized.count) 个国家承认了\(mine.name)，暗流从地下走到了台前", .good)
+            news(LS("{0} 个国家承认了{1}，暗流从地下走到了台前", mine.recognized.count, mine.name), .good)
             finish(.won)
         }
     }
@@ -396,7 +396,7 @@ extension GameEngine {
         state.enforcement = min(100, state.enforcement + 8 * difficulty.enforcementScale)
         if let i = idx(n.host) { state.countries[i].alert = min(100, state.countries[i].alert + 25) }
         addExposure(20)
-        news("\(why)，国库里的 \(Money.format(max(0, n.treasury))) 一分没剩", .bad)
+        news(LS("{0}，国库里的 {1} 一分没剩", why, Money.format(max(0, n.treasury))), .bad)
     }
 
     private mutating func diplomacyRound() {
@@ -430,9 +430,9 @@ extension GameEngine {
             $0.sanctions += newSan
             $0.sanctions.removeAll { lifted.contains($0) }
         }
-        for c in newRec { news("\(name(c))正式承认了\(n.name)", .good) }
-        for c in newSan { news("\(name(c))宣布制裁\(n.name)，和它的贸易要多交钱", .bad) }
-        for c in lifted { news("\(name(c))解除了对\(n.name)的制裁", .good) }
+        for c in newRec { news(LS("{0}正式承认了{1}", name(c), n.name), .good) }
+        for c in newSan { news(LS("{0}宣布制裁{1}，和它的贸易要多交钱", name(c), n.name), .bad) }
+        for c in lifted { news(LS("{0}解除了对{1}的制裁", name(c), n.name), .good) }
         // 立法吸引来的钱也会引来注意
         if lawSanction > 0.5 { state.enforcement = min(100, state.enforcement + 0.2 * lawSanction) }
         _ = d
@@ -440,7 +440,7 @@ extension GameEngine {
 
     // MARK: 玩家操作：财政和法律
 
-    func canSetTariff(_ v: Double) -> String? { myNation == nil ? "还没有国家" : (v < 0 || v > 0.3 ? "关税在 0 到 30% 之间" : nil) }
+    func canSetTariff(_ v: Double) -> String? { myNation == nil ? LS("还没有国家") : (v < 0 || v > 0.3 ? LS("关税在 0 到 30% 之间") : nil) }
 
     mutating func setNationTariff(_ v: Double) {
         guard canSetTariff(v) == nil else { return }
@@ -448,8 +448,8 @@ extension GameEngine {
     }
 
     func canWithdraw(_ amount: Double) -> String? {
-        guard let n = myNation else { return "还没有国家" }
-        return n.treasury < amount ? "国库没有这么多钱" : nil
+        guard let n = myNation else { return LS("还没有国家") }
+        return n.treasury < amount ? LS("国库没有这么多钱") : nil
     }
 
     /// 从国库往公司账上拿钱：钱干净了，但大国会注意
@@ -458,11 +458,11 @@ extension GameEngine {
         withNation { $0.treasury -= amount }
         state.cash += amount
         state.enforcement = min(100, state.enforcement + amount / 120)
-        news("从国库调了 \(Money.format(amount)) 到公司账上", .info)
+        news(LS("从国库调了 {0} 到公司账上", Money.format(amount)), .info)
     }
 
     func canDeposit(_ amount: Double) -> String? {
-        myNation == nil ? "还没有国家" : (state.cash < amount ? "现金不够" : nil)
+        myNation == nil ? LS("还没有国家") : (state.cash < amount ? LS("现金不够") : nil)
     }
 
     mutating func depositTreasury(_ amount: Double) {
@@ -472,9 +472,9 @@ extension GameEngine {
     }
 
     func canEnact(_ law: String) -> String? {
-        guard let n = myNation, let d = nationDef, let l = d.law(law) else { return "还没有国家" }
+        guard let n = myNation, let d = nationDef, let l = d.law(law) else { return LS("还没有国家") }
         if n.laws.contains(law) { return nil }
-        if n.treasury < l.cost { return "国库要 \(Money.format(l.cost))" }
+        if n.treasury < l.cost { return LS("国库要 {0}", Money.format(l.cost)) }
         return nil
     }
 
@@ -483,12 +483,12 @@ extension GameEngine {
         guard let n = myNation, let d = nationDef, let l = d.law(law) else { return }
         if n.laws.contains(law) {
             withNation { $0.laws.removeAll { $0 == law } }
-            news("\(n.name)废除了「\(l.name)」", .info)
+            news(LS("{0}废除了「{1}」", n.name, l.name), .info)
             return
         }
         guard canEnact(law) == nil else { return }
         withNation { $0.treasury -= l.cost; $0.laws.append(law) }
-        news("\(n.name)颁布了「\(l.name)」", .good)
+        news(LS("{0}颁布了「{1}」", n.name, l.name), .good)
     }
 
     var passportCooldownLeft: Int {
@@ -497,8 +497,8 @@ extension GameEngine {
     }
 
     func canIssuePassport() -> String? {
-        guard myNation != nil else { return "还没有国家" }
-        if passportCooldownLeft > 0 { return "还要等 \(passportCooldownLeft) 天" }
+        guard myNation != nil else { return LS("还没有国家") }
+        if passportCooldownLeft > 0 { return LS("还要等 {0} 天", passportCooldownLeft) }
         return nil
     }
 
@@ -515,9 +515,9 @@ extension GameEngine {
         if state.agent.huntLevel >= 1 { state.agent.huntRadius = min(cfg.hunt.maxRadiusKm, state.agent.huntRadius * 1.3) }
         if n.passports + 1 > d.passportBlacklist {
             state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-            news("\(n.name)的护照发得太多，几个大国把它列进了黑名单", .warn)
+            news(LS("{0}的护照发得太多，几个大国把它列进了黑名单", n.name), .warn)
         } else {
-            news("灯塔拿到了一本\(n.name)的外交护照，追捕的人又跟丢了", .good)
+            news(LS("灯塔拿到了一本{0}的外交护照，追捕的人又跟丢了", n.name), .good)
         }
     }
 
@@ -546,10 +546,10 @@ extension GameEngine {
     }
 
     func canLobby(_ c: String) -> String? {
-        guard let n = myNation, let d = nationDef else { return "还没有国家" }
-        if lobbyCooldownLeft > 0 { return "外交官还要 \(lobbyCooldownLeft) 天才能再出发" }
-        if n.treasury < d.lobbyCost { return "国库要 \(Money.format(d.lobbyCost))" }
-        if n.recognized.contains(c) { return "\(name(c))已经承认你了" }
+        guard let n = myNation, let d = nationDef else { return LS("还没有国家") }
+        if lobbyCooldownLeft > 0 { return LS("外交官还要 {0} 天才能再出发", lobbyCooldownLeft) }
+        if n.treasury < d.lobbyCost { return LS("国库要 {0}", Money.format(d.lobbyCost)) }
+        if n.recognized.contains(c) { return LS("{0}已经承认你了", name(c)) }
         return nil
     }
 
@@ -561,15 +561,15 @@ extension GameEngine {
         let day = state.dayInt
         withNation { $0.treasury -= d.lobbyCost; $0.lastLobbyDay = day }
         guard state.rng.chance(p) else {
-            news("去\(name(c))游说的外交官空手而归", .info)
+            news(LS("去{0}游说的外交官空手而归", name(c)), .info)
             return false
         }
         if n.sanctions.contains(c) {
             withNation { $0.sanctions.removeAll { $0 == c } }
-            news("\(name(c))被说动了，解除了对\(n.name)的制裁", .good)
+            news(LS("{0}被说动了，解除了对{1}的制裁", name(c), n.name), .good)
         } else {
             withNation { $0.recognized.append(c); $0.leverage = min(100, $0.leverage + 3) }
-            news("\(name(c))承认了\(n.name)", .good)
+            news(LS("{0}承认了{1}", name(c), n.name), .good)
         }
         return true
     }
@@ -577,8 +577,8 @@ extension GameEngine {
     // MARK: 国教
 
     func canSetStateFaith(_ f: String?) -> String? {
-        guard let n = myNation else { return "还没有国家" }
-        if n.stateFaith == f { return "已经是国教了" }
+        guard let n = myNation else { return LS("还没有国家") }
+        if n.stateFaith == f { return LS("已经是国教了") }
         return nil
     }
 
@@ -588,12 +588,12 @@ extension GameEngine {
         if let old = n.stateFaith {
             w.favor[old] = max(0, (w.favor[old] ?? 50) + d.stateFaith.changeFavor)
             withNation { $0.support = max(0, $0.support + d.stateFaith.changeSupport) }
-            news("\(faithDef(old)?.name ?? "原来的教团")不再是国教，信众很失望", .warn)
+            news(LS("{0}不再是国教，信众很失望", faithDef(old)?.name ?? LS("原来的教团")), .warn)
         }
         if let f { w.favor[f] = min(100, (w.favor[f] ?? 50) + 10) }
         state.faith = w
         withNation { $0.stateFaith = f }
-        if let f, let def = faithDef(f) { news("\(n.name)立\(def.name)为国教", .good) }
+        if let f, let def = faithDef(f) { news(LS("{0}立{1}为国教", n.name, def.name), .good) }
     }
 
     /// 国教的信众更忠心，对立教团的信众会有点不舒服（叠进 loyaltyDrift）
@@ -612,10 +612,10 @@ extension GameEngine {
     }
 
     func canRecruit(_ unit: String, merc: Bool) -> String? {
-        guard let n = myNation, let d = nationDef, let u = d.unit(unit) else { return "还没有国家" }
-        if totalUnits >= d.maxUnits { return "最多 \(d.maxUnits) 支部队" }
+        guard let n = myNation, let d = nationDef, let u = d.unit(unit) else { return LS("还没有国家") }
+        if totalUnits >= d.maxUnits { return LS("最多 {0} 支部队", d.maxUnits) }
         let c = recruitCost(u, merc: merc)
-        if n.treasury < c { return "国库要 \(Money.format(c))" }
+        if n.treasury < c { return LS("国库要 {0}", Money.format(c)) }
         return nil
     }
 
@@ -627,7 +627,7 @@ extension GameEngine {
             $0.treasury -= c
             if merc { $0.mercs[unit, default: 0] += 1 } else { $0.units[unit, default: 0] += 1; $0.support = max(0, $0.support - d.conscriptSupport) }
         }
-        news("\(n.name)\(merc ? "雇了" : "组建了")一支\(u.name)", .info)
+        news(LS("{0}{1}一支{2}", n.name, merc ? LS("雇了") : LS("组建了"), u.name), .info)
     }
 
     mutating func disband(_ unit: String) {
@@ -638,7 +638,7 @@ extension GameEngine {
         } else if (n.units[unit] ?? 0) > 0 {
             withNation { $0.units[unit, default: 1] -= 1; if $0.units[unit] == 0 { $0.units[unit] = nil } }
         } else { return }
-        news("\(n.name)解散了一支\(name)", .info)
+        news(LS("{0}解散了一支{1}", n.name, name), .info)
     }
 
     /// 可以当国防部长的人：二级以上、在职的代理人
@@ -650,7 +650,7 @@ extension GameEngine {
         guard let n = myNation else { return }
         withNation { $0.minister = id }
         if let id, let o = activeOperatives.first(where: { $0.id == id }) {
-            news("「\(o.codename)」出任\(n.name)国防部长", .info)
+            news(LS("「{0}」出任{1}国防部长", o.codename, n.name), .info)
         }
     }
 
@@ -658,10 +658,10 @@ extension GameEngine {
     var specialOpCost: Double { 12 }
 
     func canSpecialOp() -> String? {
-        guard let n = myNation else { return "还没有国家" }
-        if unitCount("special") == 0 { return "要先有一支特种部队" }
-        if specialCooldownLeft > 0 { return "特种部队还要休整 \(specialCooldownLeft) 天" }
-        if n.treasury < specialOpCost { return "国库要 \(Money.format(specialOpCost))" }
+        guard let n = myNation else { return LS("还没有国家") }
+        if unitCount("special") == 0 { return LS("要先有一支特种部队") }
+        if specialCooldownLeft > 0 { return LS("特种部队还要休整 {0} 天", specialCooldownLeft) }
+        if n.treasury < specialOpCost { return LS("国库要 {0}", Money.format(specialOpCost)) }
         return nil
     }
 
@@ -679,12 +679,12 @@ extension GameEngine {
             ops[i].releaseDay = nil
             ops[i].loyalty = min(100, ops[i].loyalty + 20)
             state.operatives = ops
-            news("特种部队把「\(ops[i].codename)」救了出来，他对你死心塌地", .good)
+            news(LS("特种部队把「{0}」救了出来，他对你死心塌地", ops[i].codename), .good)
             return true
         }
         if let ci = idx(ops[i].country) { state.countries[ci].alert = min(100, state.countries[ci].alert + 20) }
         state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-        news("营救「\(ops[i].codename)」失手，\(name(ops[i].country))加强了戒备", .bad)
+        news(LS("营救「{0}」失手，{1}加强了戒备", ops[i].codename, name(ops[i].country)), .bad)
         return false
     }
 
@@ -699,12 +699,12 @@ extension GameEngine {
         if state.rng.chance(p) {
             hitRival(rivalID, in: target, by: 0.15, gain: 0.05)
             rivalUpdate(rivalID) { $0.grudge += 15; $0.cash = max(0, $0.cash - 20) }
-            news("特种部队端掉了\(r.name)在\(name(target))的仓库", .good)
+            news(LS("特种部队端掉了{0}在{1}的仓库", r.name, name(target)), .good)
             return true
         }
         rivalUpdate(rivalID) { $0.grudge += 25 }
         state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-        news("对\(r.name)的突袭被发现了，没得手", .bad)
+        news(LS("对{0}的突袭被发现了，没得手", r.name), .bad)
         return false
     }
 
@@ -716,8 +716,8 @@ extension GameEngine {
         // 周边警觉最高的大国
         let hot = state.countries.indices.filter { state.countries[$0].alert > 40 && world.countries[$0].id != myNation?.host }
             .max { state.econ[$0].gdp < state.econ[$1].gdp }
-        if let i = hot { return ("country:\(world.countries[i].id)", "\(world.countries[i].name)海警") }
-        return ("pirates", "一伙海盗")
+        if let i = hot { return ("country:\(world.countries[i].id)", LS("{0}海警", world.countries[i].name)) }
+        return ("pirates", LS("一伙海盗"))
     }
 
     var conflictFoeScale: Double { 1 + Double(state.dayInt) / 2000 }
@@ -745,18 +745,18 @@ extension GameEngine {
         let text = k.text.replacingOccurrences(of: "{foe}", with: foe.name).replacingOccurrences(of: "{capital}", with: n.capitalName)
         let esc = escalateChance(k.foePower)
         var choices = [
-            ChoiceDef(label: "调兵顶住", effects: [EffectDef(type: "conflict", value: 0)],
-                      hint: nationPower <= 0 ? "你还没有部队，几乎没有胜算" : "军力 \(Int(nationPower)) 对 \(Int(k.foePower * conflictFoeScale))，大约 \(Int(esc * 100))% 能赢", symbol: "shield.lefthalf.filled"),
-            ChoiceDef(label: "坐下来谈", effects: [EffectDef(type: "conflict", value: 1)],
-                      hint: "先花 \(Money.format((stake * 0.4).rounded()))，大约 \(Int(negotiateChance() * 100))% 谈成", symbol: "bubble.left.and.bubble.right.fill"),
-            ChoiceDef(label: "赔钱了事", effects: [EffectDef(type: "conflict", value: 2)],
-                      hint: "国库付 \(Money.format(stake))，民心小降", symbol: "banknote.fill"),
-            ChoiceDef(label: "退一步", effects: [EffectDef(type: "conflict", value: 3)],
-                      hint: "不花钱，民心和正统都会掉", symbol: "arrow.uturn.backward"),
+            ChoiceDef(label: LS("调兵顶住"), effects: [EffectDef(type: "conflict", value: 0)],
+                      hint: nationPower <= 0 ? LS("你还没有部队，几乎没有胜算") : LS("军力 {0} 对 {1}，大约 {2}% 能赢", Int(nationPower), Int(k.foePower * conflictFoeScale), Int(esc * 100)), symbol: "shield.lefthalf.filled"),
+            ChoiceDef(label: LS("坐下来谈"), effects: [EffectDef(type: "conflict", value: 1)],
+                      hint: LS("先花 {0}，大约 {1}% 谈成", Money.format((stake * 0.4).rounded()), Int(negotiateChance() * 100)), symbol: "bubble.left.and.bubble.right.fill"),
+            ChoiceDef(label: LS("赔钱了事"), effects: [EffectDef(type: "conflict", value: 2)],
+                      hint: LS("国库付 {0}，民心小降", Money.format(stake)), symbol: "banknote.fill"),
+            ChoiceDef(label: LS("退一步"), effects: [EffectDef(type: "conflict", value: 3)],
+                      hint: LS("不花钱，民心和正统都会掉"), symbol: "arrow.uturn.backward"),
         ]
         if n.recognized.count >= 3 {
-            choices.append(ChoiceDef(label: "请盟国出面", effects: [EffectDef(type: "conflict", value: 4)],
-                                     hint: "承认你的国家替你说话，大约 75% 能压下去", symbol: "person.3.fill"))
+            choices.append(ChoiceDef(label: LS("请盟国出面"), effects: [EffectDef(type: "conflict", value: 4)],
+                                     hint: LS("承认你的国家替你说话，大约 75% 能压下去"), symbol: "person.3.fill"))
         }
         state.pending = PendingEvent(eventID: "conflict:\(k.id):\(foe.id)", title: "\(k.name) · \(n.name)", text: text,
                                      concept: nil, choices: choices, country: n.host, region: nil, cost: stake, symbol: k.symbol)
@@ -776,13 +776,13 @@ extension GameEngine {
 
         switch action {
         case 0:
-            if state.rng.chance(escalateChance(kind.foePower)) { conflictWon(kind, foeKey, stake, "部队顶住了，对方退了回去") }
-            else { conflictLost(kind, "硬碰没碰过，赔了 \(Money.format(stake))", money: stake) }
+            if state.rng.chance(escalateChance(kind.foePower)) { conflictWon(kind, foeKey, stake, LS("部队顶住了，对方退了回去")) }
+            else { conflictLost(kind, LS("硬碰没碰过，赔了 {0}", Money.format(stake)), money: stake) }
         case 1:
             let fee = (stake * 0.4).rounded()
             withNation { $0.treasury -= fee }
-            if state.rng.chance(negotiateChance()) { conflictWon(kind, foeKey, stake, "谈成了，花了 \(Money.format(fee))") }
-            else { conflictLost(kind, "谈崩了，又多赔了 \(Money.format((stake * 0.6).rounded()))", money: (stake * 0.6).rounded()) }
+            if state.rng.chance(negotiateChance()) { conflictWon(kind, foeKey, stake, LS("谈成了，花了 {0}", Money.format(fee))) }
+            else { conflictLost(kind, LS("谈崩了，又多赔了 {0}", Money.format((stake * 0.6).rounded())), money: (stake * 0.6).rounded()) }
         case 3:
             withNation {
                 $0.support = max(0, $0.support - 10)
@@ -790,13 +790,13 @@ extension GameEngine {
                 $0.leverage = max(0, $0.leverage - 8)
             }
             if let i = idx(n.host) { state.countries[i].alert = min(100, state.countries[i].alert + 8) }
-            news("\(kind.name)：\(n.name)让了一步，国内有人骂软弱", .warn)
+            news(LS("{0}：{1}让了一步，国内有人骂软弱", kind.name, n.name), .warn)
         case 4:
-            if state.rng.chance(0.75) { conflictWon(kind, foeKey, stake, "几个承认你的国家一起出面，对方收手了") }
-            else { conflictLost(kind, "盟国只是嘴上说说，最后还是赔了 \(Money.format(stake))", money: stake) }
+            if state.rng.chance(0.75) { conflictWon(kind, foeKey, stake, LS("几个承认你的国家一起出面，对方收手了")) }
+            else { conflictLost(kind, LS("盟国只是嘴上说说，最后还是赔了 {0}", Money.format(stake)), money: stake) }
         default:
             withNation { $0.treasury -= stake; $0.support = max(0, $0.support - 2) }
-            news("\(kind.name)：赔了 \(Money.format(stake))，事情压下去了", .info)
+            news(LS("{0}：赔了 {1}，事情压下去了", kind.name, Money.format(stake)), .info)
         }
         return true
     }
@@ -813,7 +813,7 @@ extension GameEngine {
             let rid = String(foeKey.dropFirst(7))
             withWorld { w in if let i = w.rivals.firstIndex(where: { $0.id == rid }) { w.rivals[i].power = max(1, w.rivals[i].power - 1) } }
         }
-        news("\(kind.name)：\(how)", .good)
+        news(LS("{0}：{1}", kind.name, how), .good)
     }
 
     private mutating func conflictLost(_ kind: NationConflictDef, _ how: String, money: Double) {
@@ -823,7 +823,7 @@ extension GameEngine {
             $0.leverage = max(0, $0.leverage - 5)
         }
         state.enforcement = min(100, state.enforcement + 1.5 * difficulty.enforcementScale)
-        news("\(kind.name)：\(how)", .bad)
+        news(LS("{0}：{1}", kind.name, how), .bad)
     }
 
     // MARK: AI 商会建国
@@ -837,7 +837,7 @@ extension GameEngine {
         for rn in rivalNations {
             if let r = rival(rn.id), r.relation == .rival || r.relation == .allied { continue }
             withWorld { $0.rivals.removeAll { $0.id == rn.id }; $0.fallen.append(rn.name) }
-            news("\(rn.group)倒了，\(rn.name)也跟着散了", .good)
+            news(LS("{0}倒了，{1}也跟着散了", rn.group, rn.name), .good)
         }
         // 筹备到期的建国
         for plot in nationWorld.plots where plot.day <= day {
@@ -855,7 +855,7 @@ extension GameEngine {
                   state.rng.chance(d.rival.chance * (rivalLevelDef(r)?.nation ?? 1)) else { continue }
             let spotted = activeOperatives.contains { $0.country == top.key } || unitCount("intel") > 0
             withWorld { $0.plots.append(NationPlot(rival: r.id, host: top.key, day: day + d.rival.plotDays, spotted: spotted)) }
-            if spotted { news("情报：\(r.name)正在\(name(top.key))筹备建国，大约 \(d.rival.plotDays) 天后动手", .warn) }
+            if spotted { news(LS("情报：{0}正在{1}筹备建国，大约 {2} 天后动手", r.name, name(top.key), d.rival.plotDays), .warn) }
         }
         // 已经建国的对手：慢慢变强，主场的生意更稳
         if day % 10 == 0 {
@@ -884,15 +884,15 @@ extension GameEngine {
         } else {
             let c = world.country(host)
             capital = c.map { GeoPoint(lat: $0.label[0] + 0.6, lon: $0.label[1] + 0.6) } ?? GeoPoint(lat: 0, lon: 0)
-            capitalName = method == "proxy" ? "\(name(host))首都" : "\(name(host))特区"
+            capitalName = method == "proxy" ? LS("{0}首都", name(host)) : LS("{0}特区", name(host))
         }
         let used = Set(rivalNations.map(\.name) + [myNation?.name ?? ""])
-        let nationName = d.names.first { !used.contains($0) && !$0.isEmpty }.map { "\(r.short)·\($0)" } ?? "\(r.short)自由邦"
+        let nationName = d.names.first { !used.contains($0) && !$0.isEmpty }.map { "\(r.short)·\($0)" } ?? LS("{0}自由邦", r.short)
         let rn = RivalNation(id: r.id, name: nationName, group: r.name, method: method, host: host, capital: capital,
                              capitalName: capitalName, foundedDay: state.dayInt, radiusKm: m.radiusKm, power: 3, color: r.color)
         withWorld { $0.rivals.append(rn) }
-        rivalUpdate(r.id) { $0.cash -= d.rival.minCash * 0.6; $0.lastMove = "建立了\(nationName)" }
-        news("\(r.name)在\(name(host))建立了\(nationName)", .warn)
+        rivalUpdate(r.id) { $0.cash -= d.rival.minCash * 0.6; $0.lastMove = LS("建立了{0}", nationName) }
+        news(LS("{0}在{1}建立了{2}", r.name, name(host), nationName), .warn)
     }
 
     func plotFor(_ rival: String) -> NationPlot? { nationWorld.plots.first { $0.rival == rival } }
@@ -900,8 +900,8 @@ extension GameEngine {
     var visiblePlots: [NationPlot] { nationWorld.plots.filter(\.spotted) }
 
     func canBlockPlot(_ rival: String) -> String? {
-        guard let d = nationDef, plotFor(rival) != nil else { return "没有这件事" }
-        return state.cash < d.rival.blockCost ? "现金要 \(Money.format(d.rival.blockCost))" : nil
+        guard let d = nationDef, plotFor(rival) != nil else { return LS("没有这件事") }
+        return state.cash < d.rival.blockCost ? LS("现金要 {0}", Money.format(d.rival.blockCost)) : nil
     }
 
     /// 搅黄对手的建国：买通当地人，或者把材料递给执法机构
@@ -913,20 +913,20 @@ extension GameEngine {
         if state.rng.chance(p) {
             withWorld { $0.plots.removeAll { $0.rival == rival } }
             rivalUpdate(rival) { $0.grudge += 20; $0.heat = min(100, $0.heat + 15) }
-            news("\(r.name)在\(name(plot.host))的建国计划被你搅黄了", .good)
+            news(LS("{0}在{1}的建国计划被你搅黄了", r.name, name(plot.host)), .good)
             return true
         }
         rivalUpdate(rival) { $0.grudge += 10 }
-        news("想搅黄\(r.name)的建国计划，没成", .warn)
+        news(LS("想搅黄{0}的建国计划，没成", r.name), .warn)
         return false
     }
 
     var allyNationCost: Double { (nationDef?.rival.blockCost ?? 40) * 1.5 }
 
     func canAllyNation(_ id: String) -> String? {
-        guard let rn = rivalNation(id) else { return "没有这个国家" }
-        if rn.stance == .allied { return "已经结盟了" }
-        if state.cash < allyNationCost { return "现金要 \(Money.format(allyNationCost))" }
+        guard let rn = rivalNation(id) else { return LS("没有这个国家") }
+        if rn.stance == .allied { return LS("已经结盟了") }
+        if state.cash < allyNationCost { return LS("现金要 {0}", Money.format(allyNationCost)) }
         return nil
     }
 
@@ -939,7 +939,7 @@ extension GameEngine {
         if myNation != nil, !(myNation?.recognized.contains(rn.host) ?? true) {
             withNation { $0.recognized.append(rn.host) }
         }
-        news("你和\(rn.name)结了盟", .good)
+        news(LS("你和{0}结了盟", rn.name), .good)
     }
 
     var subvertCost: Double { 60 }
@@ -951,9 +951,9 @@ extension GameEngine {
     }
 
     func canSubvert(_ id: String) -> String? {
-        guard let rn = rivalNation(id) else { return "没有这个国家" }
-        if !activeOperatives.contains(where: { $0.country == rn.host }) { return "\(name(rn.host))要有你的代理人" }
-        if state.cash < subvertCost { return "现金要 \(Money.format(subvertCost))" }
+        guard let rn = rivalNation(id) else { return LS("没有这个国家") }
+        if !activeOperatives.contains(where: { $0.country == rn.host }) { return LS("{0}要有你的代理人", name(rn.host)) }
+        if state.cash < subvertCost { return LS("现金要 {0}", Money.format(subvertCost)) }
         return nil
     }
 
@@ -965,15 +965,15 @@ extension GameEngine {
         if state.rng.chance(subvertChance(id)) {
             withWorld { $0.rivals.removeAll { $0.id == id }; $0.fallen.append(rn.name) }
             hitRival(id, in: rn.host, by: 0.25, gain: 0.08)
-            rivalUpdate(id) { $0.grudge += 40; $0.heat = min(100, $0.heat + 20); $0.lastMove = "国家垮了" }
+            rivalUpdate(id) { $0.grudge += 40; $0.heat = min(100, $0.heat + 20); $0.lastMove = LS("国家垮了") }
             gainReputation(5)
-            news("\(rn.name)从内部垮掉了，\(rn.group)元气大伤", .good)
+            news(LS("{0}从内部垮掉了，{1}元气大伤", rn.name, rn.group), .good)
             return true
         }
         addExposure(10)
         rivalUpdate(id) { $0.grudge += 25 }
         state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-        news("瓦解\(rn.name)的行动败露了", .bad)
+        news(LS("瓦解{0}的行动败露了", rn.name), .bad)
         return false
     }
 
@@ -984,7 +984,7 @@ extension GameEngine {
         let method = canFoundNation("zone", host: host) == nil ? "zone" : (canFoundNation("seastead", host: host) == nil ? "seastead" : nil)
         guard let method, let d = nationDef else { return }
         let used = Set(rivalNations.map(\.name))
-        let n = d.names.first { !used.contains($0) } ?? "暗流自由邦"
+        let n = d.names.first { !used.contains($0) } ?? LS("暗流自由邦")
         foundNation(method, host: host, name: n)
         if myNation != nil {
             setNationTariff(0.08)

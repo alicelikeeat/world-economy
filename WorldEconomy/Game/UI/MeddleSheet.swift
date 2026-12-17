@@ -21,11 +21,11 @@ struct MeddleSheet: View {
             if let e = game.engine, let m = e.meddle {
                 GlassGroup(spacing: 10) {
                     VStack(alignment: .leading, spacing: 12) {
-                        SheetTitle(title: "干预", subtitle: "你不能替任何集团做决定，但可以在背后推一把。")
+                        SheetTitle(title: LS("干预"), subtitle: LS("你不能替任何集团做决定，但可以在背后推一把。"))
                         pointsCard(e, m)
                         AIStrengthCard(game: game, e: e)
                         if m.level == .none {
-                            Text("这局选的是纯旁观，没有干预点。下一局开局时可以选「适度」或「较多」。")
+                            Text(LS("这局选的是纯旁观，没有干预点。下一局开局时可以选「适度」或「较多」。"))
                                 .font(.callout).glassText(.white.opacity(0.8))
                                 .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
                         } else {
@@ -50,9 +50,9 @@ struct MeddleSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Image(systemName: "hand.point.up.left.fill").glassText(GameColor.amber)
                 Text("\(Int(m.points))").font(.system(size: 34, weight: .heavy, design: .rounded)).monospacedDigit().glassText(GameColor.amber)
-                Text("/ \(Int(m.level.maxPoints)) 点").font(.headline).glassText(.white.opacity(0.7))
+                Text(LS("/ {0} 点", Int(m.level.maxPoints))).font(.headline).glassText(.white.opacity(0.7))
                 Spacer()
-                Text("介入程度：\(m.level.name)").font(.caption.weight(.semibold)).glassText(.white.opacity(0.75))
+                Text(LS("介入程度：{0}", m.level.name)).font(.caption.weight(.semibold)).glassText(.white.opacity(0.75))
                     .padding(.horizontal, 10).padding(.vertical, 5).gameCapsule()
             }
             GeometryReader { g in
@@ -62,7 +62,7 @@ struct MeddleSheet: View {
                 }
             }
             .frame(height: 6)
-            Text(m.level == .none ? "纯旁观" : "\(m.level.detail)。这局已经干预 \(m.used) 次。")
+            Text(LD(m.level == .none ? LS("纯旁观") : LS("{0}。这局已经干预 {1} 次。", m.level.detail, m.used)))
                 .font(.caption).glassText(.white.opacity(0.7))
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: GameColor.amber.opacity(0.25))
@@ -72,7 +72,7 @@ struct MeddleSheet: View {
 
     private func actionGrid(_ e: GameEngine) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("做什么").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            Text(LS("做什么")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(MeddleKind.allCases) { k in
                     Button {
@@ -84,12 +84,12 @@ struct MeddleSheet: View {
                         VStack(alignment: .leading, spacing: 4) {
                             HStack {
                                 Image(systemName: k.symbol)
-                                Text(k.title).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
+                                Text(LD(k.title)).font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.8)
                                 Spacer(minLength: 0)
-                                Text("\(k.cost) 点").font(.caption2.weight(.bold)).monospacedDigit()
+                                Text(LS("{0} 点", k.cost)).font(.caption2.weight(.bold)).monospacedDigit()
                             }
                             .glassText(kind == k ? GameColor.amber : .white)
-                            Text(k.note).font(.caption2).glassText(.white.opacity(0.65))
+                            Text(LD(k.note)).font(.caption2).glassText(.white.opacity(0.65))
                                 .lineLimit(3).fixedSize(horizontal: false, vertical: true)
                                 .frame(maxWidth: .infinity, alignment: .leading)
                         }
@@ -108,15 +108,15 @@ struct MeddleSheet: View {
     private func groupPicker(_ e: GameEngine) -> some View {
         let ids = [meddleSelfID] + e.rivalsAlive.map(\.id)
         return VStack(alignment: .leading, spacing: 8) {
-            Text("对哪个集团").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            Text(LS("对哪个集团")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 8) {
                     ForEach(ids, id: \.self) { g in
                         let c = Self.groupColor(e, g)
                         Button { withAnimation { group = g } } label: {
                             VStack(spacing: 1) {
-                                Text(g == meddleSelfID ? "暗流" : (e.rival(g)?.short ?? g)).font(.subheadline.weight(.heavy))
-                                Text(g == meddleSelfID ? "灯塔的集团" : meddlePersonality(e.rival(g)?.personality ?? "")).font(.caption2).lineLimit(1)
+                                Text(LD(g == meddleSelfID ? LS("暗流") : (e.rival(g)?.short ?? g))).font(.subheadline.weight(.heavy))
+                                Text(LD(g == meddleSelfID ? LS("灯塔的集团") : meddlePersonality(e.rival(g)?.personality ?? ""))).font(.caption2).lineLimit(1)
                             }
                             .glassText(group == g ? c : .white)
                             .padding(.horizontal, 14).padding(.vertical, 8).contentShape(Capsule())
@@ -163,20 +163,20 @@ struct MeddleSheet: View {
 
     private func countryPicker(_ e: GameEngine) -> some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text(kind == .report ? "在哪个国家举报" : kind == .intel ? "哪个国家的门路" : "哪个国家").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
-            TextField("搜索国家", text: $search)
+            Text(LD(kind == .report ? LS("在哪个国家举报") : kind == .intel ? LS("哪个国家的门路") : LS("哪个国家"))).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            TextField(LS("搜索国家"), text: $search)
                 .textFieldStyle(.plain).padding(.horizontal, 12).padding(.vertical, 9).gameCapsule()
             let list = suggestions(e)
             if list.isEmpty {
-                Text(kind.needsGroup && group == nil ? "先选一个集团" : "这里没有合适的国家，试试搜索")
+                Text(LD(kind.needsGroup && group == nil ? LS("先选一个集团") : LS("这里没有合适的国家，试试搜索")))
                     .font(.caption).glassText(.white.opacity(0.6))
             }
             ForEach(list, id: \.self) { id in
                 Button { country = id } label: {
                     HStack {
-                        Text(e.name(id)).font(.subheadline.weight(.semibold)).glassText()
+                        Text(LD(e.name(id))).font(.subheadline.weight(.semibold)).glassText()
                         Spacer()
-                        Text(detail(e, id)).font(.caption).monospacedDigit().glassText(.white.opacity(0.65))
+                        Text(LD(detail(e, id))).font(.caption).monospacedDigit().glassText(.white.opacity(0.65))
                         if country == id { Image(systemName: "checkmark.circle.fill").glassText(GameColor.amber) }
                     }
                     .padding(.vertical, 6).contentShape(Rectangle())
@@ -192,7 +192,7 @@ struct MeddleSheet: View {
         guard let i = e.idx(id) else { return "" }
         let mine = Int(e.state.countries[i].penetration * 100)
         let others = e.rivalsIn(id).count
-        return "暗流 \(mine)% · 对手 \(others) 家"
+        return LS("暗流 {0}% · 对手 {1} 家", mine, others)
     }
 
     // MARK: 执行
@@ -204,26 +204,26 @@ struct MeddleSheet: View {
                 if let err = game.meddle(kind, group: kind.needsGroup ? group : nil, country: kind.needsCountry ? country : nil) {
                     game.showToast(err)
                 } else {
-                    game.showToast("已经干预：\(kind.title)")
+                    game.showToast(LS("已经干预：{0}", kind.title))
                     country = nil
                 }
             } label: {
-                Text("花 \(kind.cost) 点：\(kind.title)").font(.headline).glassText(reason == nil ? .white : .white.opacity(0.5))
+                Text(LS("花 {0} 点：{1}", kind.cost, kind.title)).font(.headline).glassText(reason == nil ? .white : .white.opacity(0.5))
                     .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
             }
             .buttonStyle(.plain)
             .gameCapsule(tint: reason == nil ? GameColor.amber.opacity(0.6) : nil, interactive: true)
             if let reason {
-                Text(reason).font(.caption).glassText(.white.opacity(0.65))
+                Text(LD(reason)).font(.caption).glassText(.white.opacity(0.65))
             }
         }
     }
 
     private func logCard(_ m: MeddleState) -> some View {
         VStack(alignment: .leading, spacing: 6) {
-            Text("你做过的干预").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            Text(LS("你做过的干预")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
             ForEach(Array(m.log.reversed().prefix(8).enumerated()), id: \.offset) { _, l in
-                Text(l).font(.caption).glassText(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
+                Text(LD(l)).font(.caption).glassText(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
@@ -233,9 +233,9 @@ struct MeddleSheet: View {
 /// 对手集团的性格，显示成中文
 private func meddlePersonality(_ p: String) -> String {
     switch p {
-    case "aggressive": return "好斗"
-    case "cautious": return "谨慎"
-    case "expansion": return "爱扩张"
+    case "aggressive": return LS("好斗")
+    case "cautious": return LS("谨慎")
+    case "expansion": return LS("爱扩张")
     default: return p
     }
 }

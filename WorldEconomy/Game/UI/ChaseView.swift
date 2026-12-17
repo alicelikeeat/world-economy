@@ -93,7 +93,7 @@ struct ChaseView: View {
                 .frame(width: 38, height: 38)
                 .gameGlass(Circle(), tint: GameColor.coral)
             VStack(alignment: .leading, spacing: 1) {
-                Text(chase.reason == .ring ? "街头追击" : "安全屋被突袭").font(.headline).glassText()
+                Text(LD(chase.reason == .ring ? LS("街头追击") : LS("安全屋被突袭"))).font(.headline).glassText()
                 Text("\(chase.city) · \(engine.name(chase.country))\(modeNote)").font(.caption).lineLimit(1).glassText(.white.opacity(0.75))
             }
             Spacer(minLength: 6)
@@ -121,9 +121,9 @@ struct ChaseView: View {
     private var exitList: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text("选一条路跑").font(.subheadline.weight(.bold)).glassText()
+                Text(LS("选一条路跑")).font(.subheadline.weight(.bold)).glassText()
                 Spacer()
-                Text("不选就原地躲：\(pct(hideRisk))被抓").font(.caption2).glassText(.white.opacity(0.7))
+                Text(LS("不选就原地躲：{0}被抓", pct(hideRisk))).font(.caption2).glassText(.white.opacity(0.7))
             }
             ScrollView(.vertical, showsIndicators: false) {
                 VStack(spacing: 8) {
@@ -135,7 +135,7 @@ struct ChaseView: View {
                 guard let s = selected else { return }
                 game.resolveChase(exitID: s.exit, detour: s.detour)
             } label: {
-                Label(selected == nil ? "先挑一条路线" : "就走这条", systemImage: "figure.run")
+                Label(LD(selected == nil ? LS("先挑一条路线") : LS("就走这条")), systemImage: "figure.run")
                     .font(.headline).glassText(selected == nil ? .white.opacity(0.5) : .white)
                     .frame(maxWidth: .infinity).frame(height: 48)
                     .contentShape(Capsule())
@@ -155,8 +155,8 @@ struct ChaseView: View {
                 .frame(width: 34, height: 34)
                 .gameGlass(Circle(), tint: Self.color(x.kind))
             VStack(alignment: .leading, spacing: 1) {
-                Text(x.name).font(.footnote.weight(.bold)).lineLimit(1).glassText()
-                Text(exitNote(x)).font(.caption2).lineLimit(1).glassText(.white.opacity(0.7))
+                Text(LD(x.name)).font(.footnote.weight(.bold)).lineLimit(1).glassText()
+                Text(LD(exitNote(x))).font(.caption2).lineLimit(1).glassText(.white.opacity(0.7))
             }
             Spacer(minLength: 4)
             ForEach(x.routes, id: \.detour) { r in routeChip(x, r) }
@@ -175,9 +175,9 @@ struct ChaseView: View {
             VStack(spacing: 1) {
                 HStack(spacing: 3) {
                     if r.blocked { Image(systemName: "exclamationmark.octagon.fill").font(.caption2).glassText(GameColor.coral) }
-                    Text(r.detour ? "小路" : "主路").font(.caption2.weight(.bold)).glassText()
+                    Text(LD(r.detour ? LS("小路") : LS("主路"))).font(.caption2.weight(.bold)).glassText()
                 }
-                Text(pct(r.risk)).font(.caption.weight(.heavy)).monospacedDigit().glassText(c)
+                Text(LD(pct(r.risk))).font(.caption.weight(.heavy)).monospacedDigit().glassText(c)
             }
             .frame(width: 58, height: 40)
             .contentShape(RoundedRectangle(cornerRadius: 12))
@@ -188,13 +188,13 @@ struct ChaseView: View {
 
     private func exitNote(_ x: ChaseExit) -> String {
         let d = Geo.distanceKm(chase.center, x.point)
-        let dist = d < 10 ? String(format: "%.1f 公里", d) : "\(Int(d)) 公里"
+        let dist = d < 10 ? String(format: LS("%.1f 公里"), d) : LS("{0} 公里", Int(d))
         switch x.kind {
-        case "safehouse": return "躲进另一间安全屋 · \(dist)"
-        case "metro": return "钻进地铁，留在这座城市"
-        case "port": return "混上货船去\(x.dest.map(engine.name) ?? "海外") · \(dist)"
-        case "airport": return "用备用护照飞去\(x.dest.map(engine.name) ?? "海外") · \(dist)"
-        default: return "开上高速冲向\(x.dest.map(engine.name) ?? "边境") · \(dist)"
+        case "safehouse": return LS("躲进另一间安全屋 · {0}", dist)
+        case "metro": return LS("钻进地铁，留在这座城市")
+        case "port": return LS("混上货船去{0} · {1}", x.dest.map(engine.name) ?? LS("海外"), dist)
+        case "airport": return LS("用备用护照飞去{0} · {1}", x.dest.map(engine.name) ?? LS("海外"), dist)
+        default: return LS("开上高速冲向{0} · {1}", x.dest.map(engine.name) ?? LS("边境"), dist)
         }
     }
 
@@ -215,11 +215,11 @@ struct ChaseView: View {
                     .glassText(r.escaped ? GameColor.mint : GameColor.coral)
                     .frame(width: 46, height: 46)
                     .gameGlass(Circle(), tint: r.escaped ? GameColor.mint : GameColor.coral)
-                Text(r.title).font(.title3.bold()).glassText()
+                Text(LD(r.title)).font(.title3.bold()).glassText()
             }
-            Text(r.text).font(.subheadline).lineSpacing(3).glassText(.white.opacity(0.9))
+            Text(LD(r.text)).font(.subheadline).lineSpacing(3).glassText(.white.opacity(0.9))
             Button { game.endChase() } label: {
-                Text(chase.captured ? "看结局" : "回到地图").font(.headline).glassText()
+                Text(LD(chase.captured ? LS("看结局") : LS("回到地图"))).font(.headline).glassText()
                     .frame(maxWidth: .infinity).frame(height: 48).contentShape(Capsule())
             }
             .buttonStyle(.plain)
@@ -264,9 +264,9 @@ struct ChaseView: View {
     private var modeNote: String {
         switch mode {
         case .apple: return ""
-        case .pack: return " · 离线街景"
-        case .snapshot: return " · 离线快照"
-        case .schematic: return " · 示意图"
+        case .pack: return LS(" · 离线街景")
+        case .snapshot: return LS(" · 离线快照")
+        case .schematic: return LS(" · 示意图")
         }
     }
 
@@ -331,7 +331,7 @@ struct ChaseView: View {
                     .stroke(isSelected(l) ? GameColor.mint : (l.detour ? GameColor.sky.opacity(0.55) : GameColor.amber.opacity(0.6)),
                             style: StrokeStyle(lineWidth: isSelected(l) ? 7 : 3.5, lineCap: .round, lineJoin: .round, dash: l.detour ? [6, 6] : []))
                 if let b = roadblock(l) {
-                    Annotation("路障", coordinate: b) {
+                    Annotation(LS("路障"), coordinate: b) {
                         Image(systemName: "exclamationmark.octagon.fill").font(.system(size: 15, weight: .bold))
                             .foregroundStyle(.white).padding(6)
                             .background(Circle().fill(GameColor.coral))
@@ -354,7 +354,7 @@ struct ChaseView: View {
                         }
                 }
             }
-            Annotation("灯塔", coordinate: chase.center.coordinate) {
+            Annotation(LS("灯塔"), coordinate: chase.center.coordinate) {
                 ZStack {
                     Circle().fill(GameColor.amber.opacity(0.25)).frame(width: pulse ? 64 : 34, height: pulse ? 64 : 34)
                     Image(systemName: "figure.run").font(.system(size: 14, weight: .heavy)).foregroundStyle(.black)
@@ -469,8 +469,8 @@ struct ChaseView: View {
             let q = pt(gatePoint(xe))
             ctx.fill(Path(ellipseIn: CGRect(x: q.x - 13, y: q.y - 13, width: 26, height: 26)), with: .color(Self.color(xe.kind).opacity(0.9)))
             ctx.stroke(Path(ellipseIn: CGRect(x: q.x - 13, y: q.y - 13, width: 26, height: 26)), with: .color(.white.opacity(0.8)), lineWidth: 1.2)
-            ctx.draw(Text(Image(systemName: Self.symbol(xe.kind))).font(.system(size: 12, weight: .bold)).foregroundColor(.black), at: q)
-            ctx.draw(Text(xe.name).font(.caption2.weight(.semibold)).foregroundColor(.white), at: CGPoint(x: q.x, y: q.y + 22))
+            ctx.draw(Text(LD(Image(systemName: Self.symbol(xe.kind)))).font(.system(size: 12, weight: .bold)).foregroundColor(.black), at: q)
+            ctx.draw(Text(LD(xe.name)).font(.caption2.weight(.semibold)).foregroundColor(.white), at: CGPoint(x: q.x, y: q.y + 22))
         }
         // 警灯
         for i in 0..<6 {
@@ -485,7 +485,7 @@ struct ChaseView: View {
         }
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - 26, y: c.y - 26, width: 52, height: 52)), with: .color(GameColor.amber.opacity(0.22)))
         ctx.fill(Path(ellipseIn: CGRect(x: c.x - 15, y: c.y - 15, width: 30, height: 30)), with: .color(GameColor.amber))
-        ctx.draw(Text(Image(systemName: "figure.run")).font(.system(size: 14, weight: .heavy)).foregroundColor(.black), at: c)
+        ctx.draw(Text(LD(Image(systemName: "figure.run"))).font(.system(size: 14, weight: .heavy)).foregroundColor(.black), at: c)
     }
 
     // MARK: 样式

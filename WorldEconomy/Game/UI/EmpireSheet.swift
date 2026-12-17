@@ -8,14 +8,14 @@ enum EmpireTab: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .operatives: return "代理人"
-        case .faith: return "教团"
-        case .market: return "股市"
-        case .rivals: return "商战"
-        case .cities: return "据点"
-        case .bases: return "基地"
-        case .underworld: return "江湖"
-        case .nation: return "国家"
+        case .operatives: return LS("代理人")
+        case .faith: return LS("教团")
+        case .market: return LS("股市")
+        case .rivals: return LS("商战")
+        case .cities: return LS("据点")
+        case .bases: return LS("基地")
+        case .underworld: return LS("江湖")
+        case .nation: return LS("国家")
         }
     }
     var symbol: String {
@@ -54,7 +54,7 @@ struct EmpireSheet: View {
             if let e = game.engine {
                 GlassGroup(spacing: 10) {
                     VStack(spacing: 12) {
-                        SheetTitle(title: "帝国", subtitle: e.state.isSpectator ? "旁观模式：每一页都能看，决定由 AI 替各集团做。想插手就用干预点。" : "人手、资本、对手和城市里的据点。")
+                        SheetTitle(title: LS("帝国"), subtitle: e.state.isSpectator ? LS("旁观模式：每一页都能看，决定由 AI 替各集团做。想插手就用干预点。") : LS("人手、资本、对手和城市里的据点。"))
                         tabBar
                         switch tab {
                         case .operatives: OperativesPane(game: game, e: e)
@@ -81,7 +81,7 @@ struct EmpireSheet: View {
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: t.symbol).font(.system(size: 15, weight: .semibold))
-                        Text(t.title).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
+                        Text(LD(t.title)).font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.8)
                     }
                     .glassText(tab == t ? t.tint : .white.opacity(0.75))
                     .frame(maxWidth: .infinity, minHeight: 46)
@@ -118,9 +118,9 @@ struct PaneHeader: View {
     var body: some View {
         HStack(spacing: 8) {
             Image(systemName: symbol).font(.subheadline.weight(.bold)).glassText(color)
-            Text(title).font(.headline).glassText()
+            Text(LD(title)).font(.headline).glassText()
             Spacer()
-            if let trailing { Text(trailing).font(.caption.weight(.semibold)).monospacedDigit().glassText(.white.opacity(0.7)) }
+            if let trailing { Text(LD(trailing)).font(.caption.weight(.semibold)).monospacedDigit().glassText(.white.opacity(0.7)) }
         }
     }
 }
@@ -132,7 +132,7 @@ struct MiniGlassButton: View {
     let action: () -> Void
     var body: some View {
         Button(action: action) {
-            Text(title).font(.caption.weight(.semibold)).lineLimit(1).glassText(enabled ? .white : .white.opacity(0.45))
+            Text(LD(title)).font(.caption.weight(.semibold)).lineLimit(1).glassText(enabled ? .white : .white.opacity(0.45))
                 .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
         }
         .buttonStyle(.plain)
@@ -146,7 +146,7 @@ struct Pill: View {
     var color: Color = .white
     var body: some View {
         Group {
-            if let symbol { Label(text, systemImage: symbol) } else { Text(text) }
+            if let symbol { Label(LD(text), systemImage: symbol) } else { Text(LD(text)) }
         }
         .font(.caption2.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75).glassText(color)
         .padding(.horizontal, 8).padding(.vertical, 3)
@@ -201,37 +201,37 @@ private struct OperativesPane: View {
             team
             recruitsCard
         }
-        .confirmationDialog(moving.map { "把\($0.codename)换到哪里？" } ?? "", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(moving.map { LS("把{0}换到哪里？", $0.codename) } ?? "", isPresented: Binding(get: { moving != nil }, set: { if !$0 { moving = nil } }), titleVisibility: .visible) {
             if let o = moving {
                 ForEach(e.reassignTargets(o), id: \.self) { c in
-                    Button(e.name(c)) { game.act { $0.reassign(o.id, to: c) } }
+                    Button(LD(e.name(c))) { game.act { $0.reassign(o.id, to: c) } }
                 }
-                Button("取消", role: .cancel) {}
+                Button(LS("取消"), role: .cancel) {}
             }
         } message: {
-            Text("换岗花 \(Money.format(e.opDef.reassignCost ?? 2))，忠诚会掉一点，但对手的人就找不到他了。")
+            Text(LS("换岗花 {0}，忠诚会掉一点，但对手的人就找不到他了。", Money.format(e.opDef.reassignCost ?? 2)))
         }
-        .confirmationDialog(purging.map { "清除\($0.codename)？" } ?? "", isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(purging.map { LS("清除{0}？", $0.codename) } ?? "", isPresented: Binding(get: { purging != nil }, set: { if !$0 { purging = nil } }), titleVisibility: .visible) {
             if let o = purging {
-                Button("付 \(Money.format(e.purgeCost(o))) 封口费，让他离开", role: .destructive) { game.act { $0.purge(o.id) } }
-                Button("取消", role: .cancel) {}
+                Button(LS("付 {0} 封口费，让他离开", Money.format(e.purgeCost(o))), role: .destructive) { game.act { $0.purge(o.id) } }
+                Button(LS("取消"), role: .cancel) {}
             }
         } message: {
-            Text("给一笔封口费，让他永远离开这一行。分量越重的人动静越大，知道的秘密多的话，可能还会漏一点风声。")
+            Text(LS("给一笔封口费，让他永远离开这一行。分量越重的人动静越大，知道的秘密多的话，可能还会漏一点风声。"))
         }
-        .confirmationDialog(sending.map { "派\($0.codename)去做什么？" } ?? "", isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(sending.map { LS("派{0}去做什么？", $0.codename) } ?? "", isPresented: Binding(get: { sending != nil }, set: { if !$0 { sending = nil } }), titleVisibility: .visible) {
             if let o = sending {
                 ForEach(e.missions(for: o)) { m in
                     let target = missionTarget(o, m.id)
                     let reason = e.canSend(o.id, m.id, target: target)
-                    Button("\(m.name) · \(e.name(target)) · 成功率 \(Int(e.missionChance(o, m.id, target: target) * 100))%\(reason.map { "（\($0)）" } ?? "")") {
+                    Button(LS("{0} · {1} · 成功率 {2}%{3}", m.name, e.name(target), Int(e.missionChance(o, m.id, target: target) * 100), reason.map { LS("（{0}）", $0) } ?? "")) {
                         if let reason { game.showToast(reason) } else { game.act { _ = $0.send(o.id, m.id, target: target, rival: rivalFor(o, m.id)) } }
                     }
                 }
-                Button("取消", role: .cancel) {}
+                Button(LS("取消"), role: .cancel) {}
             }
         } message: {
-            if let o = sending { let s = e.opDef.specialty(o.specialty); Text("\(s.name)：\(s.text)") }
+            if let o = sending { let s = e.opDef.specialty(o.specialty); Text(LS("{0}：{1}", s.name, s.text)) }
         }
     }
 
@@ -248,11 +248,11 @@ private struct OperativesPane: View {
 
     private var team: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "你的人", symbol: "person.2.fill", color: GameColor.purple, trailing: "\(e.activeOperatives.count)/\(e.opMaxCount)")
-            Text("街面上有律师、黑客、海关内线、金融高手、魅力特工和间谍；你在一个国家站得越稳，越能找到市政官员、省长、科技大亨、CEO、部长，甚至总统。忠诚只看得到大概，想看清就派人监视。对手会来挖人，背叛前通常有征兆：汇报变少、账目不对、和陌生人吃饭。")
+            PaneHeader(title: LS("你的人"), symbol: "person.2.fill", color: GameColor.purple, trailing: "\(e.activeOperatives.count)/\(e.opMaxCount)")
+            Text(LS("街面上有律师、黑客、海关内线、金融高手、魅力特工和间谍；你在一个国家站得越稳，越能找到市政官员、省长、科技大亨、CEO、部长，甚至总统。忠诚只看得到大概，想看清就派人监视。对手会来挖人，背叛前通常有征兆：汇报变少、账目不对、和陌生人吃饭。"))
                 .font(.caption).glassText(.white.opacity(0.75))
             if e.operatives.isEmpty {
-                Text("还没有雇人。下面是这个月能找到的人选。").font(.caption).glassText(.white.opacity(0.6))
+                Text(LS("还没有雇人。下面是这个月能找到的人选。")).font(.caption).glassText(.white.opacity(0.6))
             }
             ForEach(e.operatives) { o in row(o) }
         }
@@ -261,13 +261,13 @@ private struct OperativesPane: View {
 
     private func statusText(_ o: Operative) -> (String, Color) {
         switch o.status {
-        case .idle: return ("待命 · \(e.name(o.country))", GameColor.mint)
+        case .idle: return (LS("待命 · {0}", e.name(o.country)), GameColor.mint)
         case .mission:
             let m = o.mission.flatMap { e.opDef.mission($0.kind) }
             let left = max(0, (o.mission?.endsDay ?? 0) - e.state.dayInt)
-            return ("\(m?.name ?? "任务")中 · 还有 \(left) 天", GameColor.amber)
-        case .arrested: return ("被捕 · \(e.name(o.country))", GameColor.coral)
-        case .defected: return ("已叛变", GameColor.coral)
+            return (LS("{0}中 · 还有 {1} 天", m?.name ?? LS("任务"), left), GameColor.amber)
+        case .arrested: return (LS("被捕 · {0}", e.name(o.country)), GameColor.coral)
+        case .defected: return (LS("已叛变"), GameColor.coral)
         }
     }
 
@@ -281,34 +281,34 @@ private struct OperativesPane: View {
                     .frame(width: 34, height: 34).gameGlass(Circle(), tint: GameColor.purple)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(o.codename).font(.subheadline.weight(.bold)).glassText()
-                        Text(s.name).font(.caption2.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : GameColor.purple)
+                        Text(LD(o.codename)).font(.subheadline.weight(.bold)).glassText()
+                        Text(LD(s.name)).font(.caption2.weight(.semibold)).glassText(s.level > 1 ? GameColor.amber : GameColor.purple)
                         if let f = e.faithDef(o.faith) {
                             Image(systemName: f.symbol).font(.caption2).glassText(FaithPane.color(f.color))
                         }
                         if o.doubleAgent == true { Image(systemName: "theatermasks").font(.caption2).glassText(GameColor.sky) }
                     }
-                    Text(st.0).font(.caption2).glassText(st.1)
+                    Text(LD(st.0)).font(.caption2).glassText(st.1)
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text("身手 \(Int(o.skill * 100))").font(.caption2.weight(.semibold)).monospacedDigit().glassText()
-                    Text("日薪 \(Money.format(o.salary))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.65))
+                    Text(LS("身手 {0}", Int(o.skill * 100))).font(.caption2.weight(.semibold)).monospacedDigit().glassText()
+                    Text(LS("日薪 {0}", Money.format(o.salary))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.65))
                 }
             }
             let watched = e.isWatched(o)
             let band = LoyaltyBand.of(o.loyalty)
             HStack(spacing: 8) {
-                Text("忠诚").font(.caption2).glassText(.white.opacity(0.7))
+                Text(LS("忠诚")).font(.caption2).glassText(.white.opacity(0.7))
                 GlassMeter(value: (watched ? o.loyalty : (o.loyalty / 10).rounded() * 10) / 100, color: loyal, height: 6)
-                Text(watched ? "\(Int(o.loyalty))" : band.name).font(.caption2.weight(.bold)).monospacedDigit().glassText(loyal)
+                Text(LD(watched ? "\(Int(o.loyalty))" : band.name)).font(.caption2.weight(.bold)).monospacedDigit().glassText(loyal)
                     .frame(width: 34, alignment: .trailing)
             }
             if watched || (o.secrets ?? 0) > 0 || (o.ambition ?? 0) > 0.5 {
                 HStack(spacing: 10) {
-                    if watched { Label("监视到第 \(o.watchedUntil ?? 0) 天", systemImage: "eye.fill").glassText(GameColor.sky) }
-                    if (o.secrets ?? 0) > 0 { Label("共同秘密 \(o.secrets ?? 0)", systemImage: "lock.fill").glassText(GameColor.purple) }
-                    if (o.ambition ?? 0) > 0.5 { Label("野心大", systemImage: "flame.fill").glassText(GameColor.amber) }
+                    if watched { Label(LS("监视到第 {0} 天", o.watchedUntil ?? 0), systemImage: "eye.fill").glassText(GameColor.sky) }
+                    if (o.secrets ?? 0) > 0 { Label(LS("共同秘密 {0}", o.secrets ?? 0), systemImage: "lock.fill").glassText(GameColor.purple) }
+                    if (o.ambition ?? 0) > 0.5 { Label(LS("野心大"), systemImage: "flame.fill").glassText(GameColor.amber) }
                 }
                 .font(.caption2).lineLimit(1)
             }
@@ -316,52 +316,52 @@ private struct OperativesPane: View {
             if !signs.isEmpty {
                 VStack(alignment: .leading, spacing: 2) {
                     ForEach(signs, id: \.self) { t in
-                        Label(t, systemImage: "exclamationmark.triangle.fill").font(.caption2).glassText(o.turningDay != nil ? GameColor.coral : GameColor.amber)
+                        Label(LD(t), systemImage: "exclamationmark.triangle.fill").font(.caption2).glassText(o.turningDay != nil ? GameColor.coral : GameColor.amber)
                     }
                 }
             }
             if o.status == .idle || o.status == .mission {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 6) {
-                        if o.status == .idle { MiniGlassButton(title: "派任务", tint: GameColor.amber) { sending = o } }
-                        MiniGlassButton(title: "加薪 \(Money.format(e.raiseCost(o)))", enabled: e.state.cash >= e.raiseCost(o), tint: GameColor.mint) {
+                        if o.status == .idle { MiniGlassButton(title: LS("派任务"), tint: GameColor.amber) { sending = o } }
+                        MiniGlassButton(title: LS("加薪 {0}", Money.format(e.raiseCost(o))), enabled: e.state.cash >= e.raiseCost(o), tint: GameColor.mint) {
                             game.act { _ = $0.raise(o.id) }
                         }
-                        MiniGlassButton(title: "分红 \(Money.format(e.bonusCost(o)))", enabled: e.canBonus(o) == nil, tint: GameColor.mint) {
+                        MiniGlassButton(title: LS("分红 {0}", Money.format(e.bonusCost(o))), enabled: e.canBonus(o) == nil, tint: GameColor.mint) {
                             if let r = e.canBonus(o) { game.showToast(r) } else { game.act { $0.bonus(o.id) } }
                         }
                         if !watched {
-                            MiniGlassButton(title: "监视 \(Money.format(e.watchCost(o)))", enabled: e.state.cash >= e.watchCost(o), tint: GameColor.sky) {
+                            MiniGlassButton(title: LS("监视 {0}", Money.format(e.watchCost(o))), enabled: e.state.cash >= e.watchCost(o), tint: GameColor.sky) {
                                 game.act { $0.watch(o.id) }
                             }
                         }
                         if s.canMove {
-                            MiniGlassButton(title: "换岗", enabled: e.canReassign(o) == nil) {
+                            MiniGlassButton(title: LS("换岗"), enabled: e.canReassign(o) == nil) {
                                 if let r = e.canReassign(o) { game.showToast(r) } else { moving = o }
                             }
                         }
-                        MiniGlassButton(title: "清除", tint: GameColor.coral) { purging = o }
-                        MiniGlassButton(title: "解雇") { game.act { $0.dismiss(o.id) } }
+                        MiniGlassButton(title: LS("清除"), tint: GameColor.coral) { purging = o }
+                        MiniGlassButton(title: LS("解雇")) { game.act { $0.dismiss(o.id) } }
                     }
                 }
             } else if o.status == .arrested {
                 HStack(spacing: 6) {
                     if o.rescueTried != true {
-                        MiniGlassButton(title: "营救 \(Money.format(e.rescueCost(o)))", enabled: e.state.cash >= e.rescueCost(o), tint: GameColor.mint) {
+                        MiniGlassButton(title: LS("营救 {0}", Money.format(e.rescueCost(o))), enabled: e.state.cash >= e.rescueCost(o), tint: GameColor.mint) {
                             game.act { $0.rescue(o.id) }
                         }
                     }
                     Spacer()
-                    MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
+                    MiniGlassButton(title: LS("从名单划掉")) { game.act { $0.dismiss(o.id) } }
                 }
             } else {
                 HStack(spacing: 6) {
                     let r = e.canWinBack(o)
-                    MiniGlassButton(title: "策反回来 \(Money.format(e.winBackCost(o))) · \(Int(e.winBackChance(o) * 100))%", enabled: r == nil, tint: GameColor.sky) {
+                    MiniGlassButton(title: LS("策反回来 {0} · {1}%", Money.format(e.winBackCost(o)), Int(e.winBackChance(o) * 100)), enabled: r == nil, tint: GameColor.sky) {
                         if let r { game.showToast(r) } else { game.act { $0.winBack(o.id) } }
                     }
                     Spacer()
-                    MiniGlassButton(title: "从名单划掉") { game.act { $0.dismiss(o.id) } }
+                    MiniGlassButton(title: LS("从名单划掉")) { game.act { $0.dismiss(o.id) } }
                 }
             }
         }
@@ -371,8 +371,8 @@ private struct OperativesPane: View {
 
     private var recruitsCard: some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "可招的人", symbol: "person.badge.plus", color: GameColor.amber,
-                       trailing: "\(max(0, e.opDef.refreshDays - (e.state.dayInt - (e.state.recruitsDay ?? 0)))) 天后换一批")
+            PaneHeader(title: LS("可招的人"), symbol: "person.badge.plus", color: GameColor.amber,
+                       trailing: LS("{0} 天后换一批", max(0, e.opDef.refreshDays - (e.state.dayInt - (e.state.recruitsDay ?? 0)))))
             ForEach(e.recruits) { o in
                 let s = e.opDef.specialty(o.specialty)
                 let reason = e.canHire(o)
@@ -385,15 +385,15 @@ private struct OperativesPane: View {
                             if let f = e.faithDef(o.faith) { Image(systemName: f.symbol).font(.caption2).glassText(FaithPane.color(f.color)) }
                             if (o.ambition ?? 0) > 0.5 { Image(systemName: "flame.fill").font(.caption2).glassText(GameColor.amber) }
                         }
-                        Text("\(e.name(o.country)) · 身手 \(Int(o.skill * 100)) · 日薪 \(Money.format(o.salary))").font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
+                        Text(LS("{0} · 身手 {1} · 日薪 {2}", e.name(o.country), Int(o.skill * 100), Money.format(o.salary))).font(.caption2).monospacedDigit().glassText(.white.opacity(0.7))
                     }
                     Spacer(minLength: 4)
-                    MiniGlassButton(title: "雇 \(Money.format(e.hireCost(o)))", enabled: reason == nil, tint: GameColor.amber) {
+                    MiniGlassButton(title: LS("雇 {0}", Money.format(e.hireCost(o))), enabled: reason == nil, tint: GameColor.amber) {
                         if let reason { game.showToast(reason) } else { game.act { _ = $0.hire(o.id) } }
                     }
                 }
             }
-            if e.recruits.isEmpty { Text("这个月没找到合适的人。").font(.caption).glassText(.white.opacity(0.6)) }
+            if e.recruits.isEmpty { Text(LS("这个月没找到合适的人。")).font(.caption).glassText(.white.opacity(0.6)) }
         }
         .empireCard(tint: GameColor.amber)
     }
@@ -419,11 +419,11 @@ struct FaithPane: View {
     var body: some View {
         VStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                PaneHeader(title: "这个世界的信仰", symbol: "sparkles", color: GameColor.sky)
-                Text("这些教团只存在于《暗流》的世界里。代理人可能信其中一个：同一个教团的人彼此信任，教团对你有好感，信众就更忠心。资助和建圣所能让教团更喜欢你，但两个合不来的教团会互相吃醋；冷落了教团的请求，它可能分裂，信众被对手拉走。")
+                PaneHeader(title: LS("这个世界的信仰"), symbol: "sparkles", color: GameColor.sky)
+                Text(LS("这些教团只存在于《暗流》的世界里。代理人可能信其中一个：同一个教团的人彼此信任，教团对你有好感，信众就更忠心。资助和建圣所能让教团更喜欢你，但两个合不来的教团会互相吃醋；冷落了教团的请求，它可能分裂，信众被对手拉走。"))
                     .font(.caption).glassText(.white.opacity(0.75))
                 if let d = e.faithWorld.demand {
-                    Label("\(e.demandText(d))，还有 \(max(0, d.endsDay - e.state.dayInt)) 天", systemImage: "bell.badge.fill")
+                    Label(LS("{0}，还有 {1} 天", e.demandText(d), max(0, d.endsDay - e.state.dayInt)), systemImage: "bell.badge.fill")
                         .font(.caption.weight(.semibold)).glassText(GameColor.amber)
                         .padding(10).frame(maxWidth: .infinity, alignment: .leading).gamePanel(14, tint: GameColor.amber.opacity(0.3))
                 }
@@ -431,15 +431,15 @@ struct FaithPane: View {
             .empireCard(tint: GameColor.sky)
             ForEach(e.faiths) { f in card(f) }
         }
-        .confirmationDialog(shrineFor.map { "给\($0.name)在哪里建圣所？" } ?? "", isPresented: Binding(get: { shrineFor != nil }, set: { if !$0 { shrineFor = nil } }), titleVisibility: .visible) {
+        .confirmationDialog(shrineFor.map { LS("给{0}在哪里建圣所？", $0.name) } ?? "", isPresented: Binding(get: { shrineFor != nil }, set: { if !$0 { shrineFor = nil } }), titleVisibility: .visible) {
             if let f = shrineFor {
                 ForEach(shrineCountries(f), id: \.self) { c in
-                    Button("\(e.name(c))\(memberCount(f, c) > 0 ? " · 有 \(memberCount(f, c)) 个信众" : "")") { game.act { $0.buildShrine(f.id, in: c) } }
+                    Button("\(e.name(c))\(memberCount(f, c) > 0 ? LS(" · 有 {0} 个信众", memberCount(f, c)) : "")") { game.act { $0.buildShrine(f.id, in: c) } }
                 }
-                Button("取消", role: .cancel) {}
+                Button(LS("取消"), role: .cancel) {}
             }
         } message: {
-            Text("圣所花 \(Money.format(e.shrineCost))。同一个国家里这个教团的信众每天更忠心一点。")
+            Text(LS("圣所花 {0}。同一个国家里这个教团的信众每天更忠心一点。", Money.format(e.shrineCost)))
         }
     }
 
@@ -462,30 +462,30 @@ struct FaithPane: View {
                     .frame(width: 36, height: 36).gameGlass(Circle(), tint: c)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(f.name).font(.subheadline.weight(.bold)).glassText()
-                        if e.inSchism(f.id) { Text("分裂中").font(.caption2.weight(.bold)).glassText(GameColor.coral) }
+                        Text(LD(f.name)).font(.subheadline.weight(.bold)).glassText()
+                        if e.inSchism(f.id) { Text(LS("分裂中")).font(.caption2.weight(.bold)).glassText(GameColor.coral) }
                     }
-                    Text("信众 \(mem.count) 人 · 圣所 \(shrines.count) 处").font(.caption2).glassText(.white.opacity(0.7))
+                    Text(LS("信众 {0} 人 · 圣所 {1} 处", mem.count, shrines.count)).font(.caption2).glassText(.white.opacity(0.7))
                 }
                 Spacer()
             }
-            Text("「\(f.creed)」").font(.footnote.italic()).glassText(.white.opacity(0.9))
-            Text(f.festival).font(.caption2).glassText(.white.opacity(0.7))
-            Text(f.holyPlace).font(.caption2).glassText(.white.opacity(0.7))
-            Label(f.perk, systemImage: "person.fill.checkmark").font(.caption2).glassText(c)
-            if let op = e.faithDef(f.opposes) { Label("和\(op.name)合不来", systemImage: "arrow.left.arrow.right").font(.caption2).glassText(GameColor.coral.opacity(0.9)) }
+            Text(LS("「{0}」", f.creed)).font(.footnote.italic()).glassText(.white.opacity(0.9))
+            Text(LD(f.festival)).font(.caption2).glassText(.white.opacity(0.7))
+            Text(LD(f.holyPlace)).font(.caption2).glassText(.white.opacity(0.7))
+            Label(LD(f.perk), systemImage: "person.fill.checkmark").font(.caption2).glassText(c)
+            if let op = e.faithDef(f.opposes) { Label(LS("和{0}合不来", op.name), systemImage: "arrow.left.arrow.right").font(.caption2).glassText(GameColor.coral.opacity(0.9)) }
             HStack(spacing: 8) {
-                Text("好感").font(.caption2).glassText(.white.opacity(0.7))
+                Text(LS("好感")).font(.caption2).glassText(.white.opacity(0.7))
                 GlassMeter(value: fav / 100, color: fav >= 60 ? GameColor.mint : fav >= 30 ? GameColor.amber : GameColor.coral, height: 6)
                 Text("\(Int(fav))").font(.caption2.weight(.bold)).monospacedDigit().glassText().frame(width: 24, alignment: .trailing)
             }
             HStack(spacing: 6) {
                 let r = e.canDonate(f.id)
-                MiniGlassButton(title: "资助 \(Money.format(e.donationCost))", enabled: r == nil, tint: c) {
+                MiniGlassButton(title: LS("资助 {0}", Money.format(e.donationCost)), enabled: r == nil, tint: c) {
                     if let r { game.showToast(r) } else { game.act { $0.donate(f.id) } }
                 }
-                MiniGlassButton(title: "建圣所 \(Money.format(e.shrineCost))", enabled: !shrineCountries(f).isEmpty, tint: c) {
-                    if shrineCountries(f).isEmpty { game.showToast("没有能建的地方") } else { shrineFor = f }
+                MiniGlassButton(title: LS("建圣所 {0}", Money.format(e.shrineCost)), enabled: !shrineCountries(f).isEmpty, tint: c) {
+                    if shrineCountries(f).isEmpty { game.showToast(LS("没有能建的地方")) } else { shrineFor = f }
                 }
                 Spacer()
             }
@@ -512,19 +512,19 @@ private struct MarketPane: View {
     private var summary: some View {
         let profit = e.market.positions.reduce(0) { $0 + e.positionProfit($1) }
         return VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: "持仓", symbol: "briefcase.fill", color: GameColor.mint, trailing: "市值 \(Money.format(e.portfolioValue))")
-            Text("各国指数跟着真实的经济增速走，严查、关税战和你的走私会压低当地指数；对手集团也上了市。看好就买，看坏就做空（每天付借券费）。手续费 \(String(format: "%.1f", e.tradeFee * 100))%。")
+            PaneHeader(title: LS("持仓"), symbol: "briefcase.fill", color: GameColor.mint, trailing: LS("市值 {0}", Money.format(e.portfolioValue)))
+            Text(LS("各国指数跟着真实的经济增速走，严查、关税战和你的走私会压低当地指数；对手集团也上了市。看好就买，看坏就做空（每天付借券费）。手续费 {0}%。", String(format: "%.1f", e.tradeFee * 100)))
                 .font(.caption).glassText(.white.opacity(0.75))
             HStack {
-                Text("浮动盈亏").font(.caption).glassText(.white.opacity(0.7))
+                Text(LS("浮动盈亏")).font(.caption).glassText(.white.opacity(0.7))
                 Spacer()
-                Text(Money.format(profit)).font(.subheadline.weight(.bold)).monospacedDigit().glassText(profit >= 0 ? GameColor.mint : GameColor.coral)
+                Text(LD(Money.format(profit))).font(.subheadline.weight(.bold)).monospacedDigit().glassText(profit >= 0 ? GameColor.mint : GameColor.coral)
             }
             HStack(spacing: 6) {
-                Text("每笔").font(.caption).glassText(.white.opacity(0.7))
+                Text(LS("每笔")).font(.caption).glassText(.white.opacity(0.7))
                 ForEach([5.0, 10, 25, 50], id: \.self) { v in
                     Button { amount = v } label: {
-                        Text(Money.format(v)).font(.caption.weight(.semibold)).glassText(amount == v ? GameColor.mint : .white.opacity(0.75))
+                        Text(LD(Money.format(v))).font(.caption.weight(.semibold)).glassText(amount == v ? GameColor.mint : .white.opacity(0.75))
                             .padding(.horizontal, 9).padding(.vertical, 5).contentShape(Capsule())
                     }
                     .buttonStyle(.plain)
@@ -540,14 +540,14 @@ private struct MarketPane: View {
         let amt = min(40, max(5, (e.state.cash * 0.3).rounded()))
         let reason = e.canLaunder(amt)
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "借股市洗钱", symbol: "drop.degreesign.fill", color: GameColor.sky)
-            Text("把走私来的钱在股市里过几手，损耗 \(Int(e.launderFee * 100))%（有待命的金融高手更低），全球执法压力会降一些，总部的税务监管也会松一点。每 \(e.marketDef.launderCooldown) 天只能做一次。")
+            PaneHeader(title: LS("借股市洗钱"), symbol: "drop.degreesign.fill", color: GameColor.sky)
+            Text(LS("把走私来的钱在股市里过几手，损耗 {0}%（有待命的金融高手更低），全球执法压力会降一些，总部的税务监管也会松一点。每 {1} 天只能做一次。", Int(e.launderFee * 100), e.marketDef.launderCooldown))
                 .font(.caption).glassText(.white.opacity(0.75))
             HStack {
-                Text(cd > 0 ? "还要等 \(cd) 天" : "这次洗 \(Money.format(amt))").font(.caption.weight(.semibold)).glassText(cd > 0 ? .white.opacity(0.6) : GameColor.sky)
+                Text(LD(cd > 0 ? LS("还要等 {0} 天", cd) : LS("这次洗 {0}", Money.format(amt)))).font(.caption.weight(.semibold)).glassText(cd > 0 ? .white.opacity(0.6) : GameColor.sky)
                 Spacer()
-                MiniGlassButton(title: "洗钱", enabled: reason == nil, tint: GameColor.sky) {
-                    if let reason { game.showToast(reason) } else { game.act { _ = $0.launder(amt) }; game.showToast("洗白了 \(Money.format(amt * (1 - e.launderFee)))") }
+                MiniGlassButton(title: LS("洗钱"), enabled: reason == nil, tint: GameColor.sky) {
+                    if let reason { game.showToast(reason) } else { game.act { _ = $0.launder(amt) }; game.showToast(LS("洗白了 {0}", Money.format(amt * (1 - e.launderFee)))) }
                 }
             }
         }
@@ -564,9 +564,9 @@ private struct MarketPane: View {
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 5) {
                         if s.rival { Image(systemName: "flag.2.crossed.fill").font(.caption2).glassText(GameColor.coral) }
-                        Text(s.name).font(.footnote.weight(.bold)).lineLimit(1).glassText()
+                        Text(LD(s.name)).font(.footnote.weight(.bold)).lineLimit(1).glassText()
                     }
-                    Text(String(format: "%.2f  %@%.1f%%（30 天）", s.price, chg >= 0 ? "+" : "", chg * 100)).font(.caption2).monospacedDigit().glassText(c)
+                    Text(LD(String(format: LS("%.2f  %@%.1f%%（30 天）"), s.price, chg >= 0 ? "+" : "", chg * 100))).font(.caption2).monospacedDigit().glassText(c)
                 }
                 Spacer(minLength: 6)
                 GlassSparkline(values: s.history, color: c).frame(width: 90, height: 30)
@@ -574,21 +574,21 @@ private struct MarketPane: View {
             HStack(spacing: 6) {
                 if let p = pos {
                     let pr = e.positionProfit(p)
-                    Pill(text: p.shares > 0 ? "多 \(Money.format(p.shares * s.price))" : "空 \(Money.format(-p.shares * s.price))",
+                    Pill(text: p.shares > 0 ? LS("多 {0}", Money.format(p.shares * s.price)) : LS("空 {0}", Money.format(-p.shares * s.price)),
                          symbol: p.shares > 0 ? "arrow.up.right" : "arrow.down.right", color: p.shares > 0 ? GameColor.mint : GameColor.coral)
-                    Text(Money.format(pr)).font(.caption2.weight(.bold)).monospacedDigit().glassText(pr >= 0 ? GameColor.mint : GameColor.coral)
+                    Text(LD(Money.format(pr))).font(.caption2.weight(.bold)).monospacedDigit().glassText(pr >= 0 ? GameColor.mint : GameColor.coral)
                 }
                 Spacer()
                 let buyR = e.canTrade(s.id, amount: amount)
-                MiniGlassButton(title: "买入", enabled: buyR == nil, tint: GameColor.mint) {
+                MiniGlassButton(title: LS("买入"), enabled: buyR == nil, tint: GameColor.mint) {
                     if let buyR { game.showToast(buyR) } else { game.act { _ = $0.buyStock(s.id, amount: amount) } }
                 }
                 let shortR = e.canShort(s.id, amount: amount)
-                MiniGlassButton(title: "做空", enabled: shortR == nil, tint: GameColor.coral) {
+                MiniGlassButton(title: LS("做空"), enabled: shortR == nil, tint: GameColor.coral) {
                     if let shortR { game.showToast(shortR) } else { game.act { _ = $0.shortStock(s.id, amount: amount) } }
                 }
                 if pos != nil {
-                    MiniGlassButton(title: "平仓") { game.act { _ = $0.closePosition(s.id) } }
+                    MiniGlassButton(title: LS("平仓")) { game.act { _ = $0.closePosition(s.id) } }
                 }
             }
         }
@@ -616,9 +616,9 @@ struct RivalsPane: View {
             let gone = e.rivals.filter { $0.relation == .acquired || $0.relation == .destroyed }
             if !gone.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
-                    PaneHeader(title: "已经出局", symbol: "xmark.seal.fill", color: .white.opacity(0.6))
+                    PaneHeader(title: LS("已经出局"), symbol: "xmark.seal.fill", color: .white.opacity(0.6))
                     ForEach(gone) { r in
-                        Text("\(r.name) · \(r.relation == .acquired ? "被你收购" : "倒闭了")").font(.caption).glassText(.white.opacity(0.6))
+                        Text("\(r.name) · \(r.relation == .acquired ? LS("被你收购") : LS("倒闭了"))").font(.caption).glassText(.white.opacity(0.6))
                     }
                 }
                 .empireCard()
@@ -635,35 +635,35 @@ struct RivalsPane: View {
         let shared = e.sharedCountries(r)
         return VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
-                Text(r.short).font(.system(size: 15, weight: .heavy)).glassText(c)
+                Text(LD(r.short)).font(.system(size: 15, weight: .heavy)).glassText(c)
                     .frame(width: 38, height: 38).gameGlass(Circle(), tint: c)
                 VStack(alignment: .leading, spacing: 1) {
                     HStack(spacing: 6) {
-                        Text(r.name).font(.subheadline.weight(.bold)).glassText()
-                        if r.relation == .allied { Pill(text: "盟友", symbol: "hands.clap.fill", color: GameColor.mint) }
+                        Text(LD(r.name)).font(.subheadline.weight(.bold)).glassText()
+                        if r.relation == .allied { Pill(text: LS("盟友"), symbol: "hands.clap.fill", color: GameColor.mint) }
                     }
-                    Text("总部 \(e.name(r.hq)) · \(Self.personality(r.personality)) · \(e.rivalShare(r)) 个分部").font(.caption2).glassText(.white.opacity(0.7))
+                    Text(LS("总部 {0} · {1} · {2} 个分部", e.name(r.hq), Self.personality(r.personality), e.rivalShare(r))).font(.caption2).glassText(.white.opacity(0.7))
                 }
                 Spacer(minLength: 4)
                 VStack(alignment: .trailing, spacing: 1) {
-                    Text(Money.format(e.rivalValuation(r))).font(.caption.weight(.bold)).monospacedDigit().glassText()
-                    Text("估值").font(.caption2).glassText(.white.opacity(0.6))
+                    Text(LD(Money.format(e.rivalValuation(r)))).font(.caption.weight(.bold)).monospacedDigit().glassText()
+                    Text(LS("估值")).font(.caption2).glassText(.white.opacity(0.6))
                 }
             }
             HStack(spacing: 8) {
-                Text("敌意").font(.caption2).glassText(.white.opacity(0.7))
+                Text(LS("敌意")).font(.caption2).glassText(.white.opacity(0.7))
                 GlassMeter(value: min(1, r.grudge / 100), color: GameColor.coral, height: 6)
-                Text("被查").font(.caption2).glassText(.white.opacity(0.7))
+                Text(LS("被查")).font(.caption2).glassText(.white.opacity(0.7))
                 GlassMeter(value: r.heat / 100, color: GameColor.amber, height: 6)
             }
-            if let m = r.lastMove { Text("最近：\(m)").font(.caption2).glassText(.white.opacity(0.75)) }
-            Text(shared.isEmpty ? "你们还没在同一个国家碰面。" : "在 \(shared.prefix(4).map(e.name).joined(separator: "、"))\(shared.count > 4 ? " 等 \(shared.count) 国" : "") 和你抢生意。")
+            if let m = r.lastMove { Text(LS("最近：{0}", m)).font(.caption2).glassText(.white.opacity(0.75)) }
+            Text(LD(shared.isEmpty ? LS("你们还没在同一个国家碰面。") : LS("在 {0}{1} 和你抢生意。", shared.prefix(4).map(e.name).joined(separator: LS("、")), shared.count > 4 ? LS(" 等 {0} 国", shared.count) : "")))
                 .font(.caption2).glassText(shared.isEmpty ? .white.opacity(0.55) : GameColor.amber)
             HStack(spacing: 6) {
-                action("压价反击", e.canCounter(r.id), GameColor.amber) { _ = $0.counter(r.id) }
-                action("举报", e.canReport(r.id), GameColor.coral) { _ = $0.report(r.id) }
-                action("结盟 \(Money.format(e.allyCost(r)))", e.canAlly(r.id), GameColor.mint) { _ = $0.ally(r.id) }
-                action("收购 \(Money.format(e.acquireCost(r)))", e.canAcquire(r.id), GameColor.purple) { _ = $0.acquire(r.id) }
+                action(LS("压价反击"), e.canCounter(r.id), GameColor.amber) { _ = $0.counter(r.id) }
+                action(LS("举报"), e.canReport(r.id), GameColor.coral) { _ = $0.report(r.id) }
+                action(LS("结盟 {0}", Money.format(e.allyCost(r))), e.canAlly(r.id), GameColor.mint) { _ = $0.ally(r.id) }
+                action(LS("收购 {0}", Money.format(e.acquireCost(r))), e.canAcquire(r.id), GameColor.purple) { _ = $0.acquire(r.id) }
             }
         }
         .empireCard(tint: c)
@@ -677,9 +677,9 @@ struct RivalsPane: View {
 
     static func personality(_ p: String) -> String {
         switch p {
-        case "aggressive": return "好斗"
-        case "cautious": return "谨慎"
-        default: return "爱扩张"
+        case "aggressive": return LS("好斗")
+        case "cautious": return LS("谨慎")
+        default: return LS("爱扩张")
         }
     }
 }
@@ -694,8 +694,8 @@ struct StandingsCard: View {
         let top = max(1, rows.map(\.value).max() ?? 1)
         VStack(alignment: .leading, spacing: compact ? 6 : 10) {
             if !compact {
-                PaneHeader(title: "势力排行", symbol: "trophy.fill", color: GameColor.amber,
-                           trailing: "目标 \(e.difficulty.targetCountries) 个分部")
+                PaneHeader(title: LS("势力排行"), symbol: "trophy.fill", color: GameColor.amber,
+                           trailing: LS("目标 {0} 个分部", e.difficulty.targetCountries))
             }
             ForEach(Array(rows.enumerated()), id: \.offset) { i, r in
                 let g = e.rivals.first { $0.name == r.name }
@@ -704,7 +704,7 @@ struct StandingsCard: View {
                 let trend = r.me ? e.state.pilotTrend : g?.trend
                 HStack(spacing: 8) {
                     Text("\(i + 1)").font(.caption.weight(.heavy)).monospacedDigit().glassText(c).frame(width: 14)
-                    Text(r.name).font(.caption.weight(.semibold)).lineLimit(1).glassText(r.alive ? .white : .white.opacity(0.4))
+                    Text(LD(r.name)).font(.caption.weight(.semibold)).lineLimit(1).glassText(r.alive ? .white : .white.opacity(0.4))
                         .frame(width: compact ? 74 : 96, alignment: .leading)
                     if let lv, r.alive {
                         Image(systemName: lv.symbol).font(.system(size: 10, weight: .bold)).glassText(AIStrengthCard.color(lv.level)).frame(width: 14)
@@ -744,14 +744,14 @@ private struct CitiesPane: View {
     var body: some View {
         VStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
-                PaneHeader(title: "据点", symbol: "building.2.fill", color: GameColor.amber,
-                           trailing: "安全屋 \(e.state.safehouses.count) · 设施 \(e.facilities.count)")
-                Text("每座城市都能放好几间安全屋，还能开货仓、掩护公司、码头仓位和车队站。同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。在地图上点一个国家，就能挑城市新建。")
+                PaneHeader(title: LS("据点"), symbol: "building.2.fill", color: GameColor.amber,
+                           trailing: LS("安全屋 {0} · 设施 {1}", e.state.safehouses.count, e.facilities.count))
+                Text(LS("每座城市都能放好几间安全屋，还能开货仓、掩护公司、码头仓位和车队站。同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。在地图上点一个国家，就能挑城市新建。"))
                     .font(.caption).glassText(.white.opacity(0.75))
                 ForEach(e.cfg.business.facilities) { f in
                     HStack(spacing: 8) {
                         Image(systemName: f.symbol).font(.caption.weight(.bold)).glassText(GameColor.amber).frame(width: 18)
-                        Text("\(f.name)：\(f.text)").font(.caption2).glassText(.white.opacity(0.8))
+                        Text(LS("{0}：{1}", f.name, f.text)).font(.caption2).glassText(.white.opacity(0.8))
                     }
                 }
             }
@@ -764,13 +764,13 @@ private struct CitiesPane: View {
         let alert = e.cstate(country)?.alert ?? 0
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
-                Text(city).font(.subheadline.weight(.bold)).glassText()
-                Text(e.name(country)).font(.caption2).glassText(.white.opacity(0.65))
+                Text(LD(city)).font(.subheadline.weight(.bold)).glassText()
+                Text(LD(e.name(country))).font(.caption2).glassText(.white.opacity(0.65))
                 Spacer()
                 if OfflinePackManager.shared.has(country: country, city: city) {
-                    Pill(text: "离线地图", symbol: "map.fill", color: GameColor.mint)
+                    Pill(text: LS("离线地图"), symbol: "map.fill", color: GameColor.mint)
                 }
-                Pill(text: "警觉 \(Int(alert))", color: GameColor.alert(alert))
+                Pill(text: LS("警觉 {0}", Int(alert)), color: GameColor.alert(alert))
             }
             CitySnapshotThumb(country: country, city: city, height: 96)
             ForEach(houses) { h in
@@ -780,17 +780,17 @@ private struct CitiesPane: View {
                         .glassText(here ? GameColor.amber : GameColor.purple)
                         .frame(width: 26, height: 26).gameGlass(Circle(), tint: here ? GameColor.amber : GameColor.purple)
                     VStack(alignment: .leading, spacing: 0) {
-                        Text(e.houseName(h)).font(.caption.weight(.semibold)).glassText()
-                        Text(here ? "灯塔在这里 · 藏款 \(Money.format(h.stash))" : "藏款 \(Money.format(h.stash))").font(.caption2).glassText(.white.opacity(0.65))
+                        Text(LD(e.houseName(h))).font(.caption.weight(.semibold)).glassText()
+                        Text(LD(here ? LS("灯塔在这里 · 藏款 {0}", Money.format(h.stash)) : LS("藏款 {0}", Money.format(h.stash)))).font(.caption2).glassText(.white.opacity(0.65))
                     }
                     Spacer()
-                    MiniGlassButton(title: "藏钱", enabled: e.state.cash > 1) {
+                    MiniGlassButton(title: LS("藏钱"), enabled: e.state.cash > 1) {
                         game.act { $0.stash(house: h.id, amount: max(1, ($0.state.cash * 0.25).rounded())) }
                     }
-                    if h.stash > 0 { MiniGlassButton(title: "取出") { game.act { $0.stash(house: h.id, amount: -h.stash) } } }
+                    if h.stash > 0 { MiniGlassButton(title: LS("取出")) { game.act { $0.stash(house: h.id, amount: -h.stash) } } }
                     if !here {
                         let reason = e.canMove(toHouse: h.id)
-                        MiniGlassButton(title: "转移", enabled: reason == nil, tint: GameColor.purple) {
+                        MiniGlassButton(title: LS("转移"), enabled: reason == nil, tint: GameColor.purple) {
                             if let reason { game.showToast(reason) } else { game.act { _ = $0.moveAgent(toHouse: h.id) } }
                         }
                     }
@@ -825,22 +825,22 @@ private struct UnderworldPane: View {
             contrabandCard
             alienCard
         }
-        .confirmationDialog("碰违禁品？", isPresented: $askContraband, titleVisibility: .visible) {
-            Button("我想清楚了（影响力 \(Int(e.exDef.contraband.unlockInfluence))）", role: .destructive) {
+        .confirmationDialog(LS("碰违禁品？"), isPresented: $askContraband, titleVisibility: .visible) {
+            Button(LS("我想清楚了（影响力 {0}）", Int(e.exDef.contraband.unlockInfluence)), role: .destructive) {
                 game.act { _ = $0.unlockContraband() }
             }
-            Button("算了", role: .cancel) {}
+            Button(LS("算了"), role: .cancel) {}
         } message: {
-            Text("违禁品只能走私。每送到一批，当地经济和你的声望都会受损。只要被查到一次，就会被全球通缉，很可能输掉这一局。")
+            Text(LS("违禁品只能走私。每送到一批，当地经济和你的声望都会受损。只要被查到一次，就会被全球通缉，很可能输掉这一局。"))
         }
     }
 
     private var wantedCard: some View {
         VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "红色通缉", symbol: "exclamationmark.octagon.fill", color: GameColor.coral, trailing: "第 \(e.wantedDays) 天")
-            Text("全世界的警察都在找你。执法压力每天都在涨，追捕至少是二级，包围圈收得比平时快得多。")
+            PaneHeader(title: LS("红色通缉"), symbol: "exclamationmark.octagon.fill", color: GameColor.coral, trailing: LS("第 {0} 天", e.wantedDays))
+            Text(LS("全世界的警察都在找你。执法压力每天都在涨，追捕至少是二级，包围圈收得比平时快得多。"))
                 .font(.caption).glassText(.white.opacity(0.85))
-            Text("想撤销通缉：先停掉所有违禁品航线，然后伪造一次死亡；或者撑过 \(e.exDef.contraband.liftAfterDays) 天，并把执法压力压到 \(Int(e.exDef.contraband.liftBelowEnforcement)) 以下。")
+            Text(LS("想撤销通缉：先停掉所有违禁品航线，然后伪造一次死亡；或者撑过 {0} 天，并把执法压力压到 {1} 以下。", e.exDef.contraband.liftAfterDays, Int(e.exDef.contraband.liftBelowEnforcement)))
                 .font(.caption2).glassText(GameColor.coral.opacity(0.9))
         }
         .empireCard(tint: GameColor.coral)
@@ -853,14 +853,14 @@ private struct UnderworldPane: View {
         let bribes = e.ex.bribes.filter { $0.value > day }.sorted { $0.key < $1.key }
         let none = powers.isEmpty && deals.isEmpty && bribes.isEmpty
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "关系网", symbol: "point.3.connected.trianglepath.dotted", color: GameColor.sky, trailing: "\(powers.count + deals.count + bribes.count) 处")
+            PaneHeader(title: LS("关系网"), symbol: "point.3.connected.trianglepath.dotted", color: GameColor.sky, trailing: LS("{0} 处", powers.count + deals.count + bribes.count))
             if none {
-                Text("还没有打点任何关系。在地图上点一个国家，可以打点海关、请地方势力保护，或者和政府部门签合作。腐败越重的国家，打点越便宜，但也更容易踩到钓鱼执法。")
+                Text(LS("还没有打点任何关系。在地图上点一个国家，可以打点海关、请地方势力保护，或者和政府部门签合作。腐败越重的国家，打点越便宜，但也更容易踩到钓鱼执法。"))
                     .font(.caption).glassText(.white.opacity(0.75))
             }
-            ForEach(deals, id: \.key) { kv in line("building.columns.fill", "\(kv.value.name) · \(e.name(kv.key))", "合规货物关税减半", kv.value.endsDay - day, GameColor.mint) }
-            ForEach(powers, id: \.key) { kv in line("shield.lefthalf.filled", "\(kv.value.name) · \(e.name(kv.key))", "少被查扣、少被劫、追捕时有人掩护", kv.value.endsDay - day, GameColor.amber) }
-            ForEach(bribes, id: \.key) { kv in line("banknote.fill", "\(e.name(kv.key)) 海关", "这里的海关睁一只眼闭一只眼", kv.value - day, GameColor.purple) }
+            ForEach(deals, id: \.key) { kv in line("building.columns.fill", "\(kv.value.name) · \(e.name(kv.key))", LS("合规货物关税减半"), kv.value.endsDay - day, GameColor.mint) }
+            ForEach(powers, id: \.key) { kv in line("shield.lefthalf.filled", "\(kv.value.name) · \(e.name(kv.key))", LS("少被查扣、少被劫、追捕时有人掩护"), kv.value.endsDay - day, GameColor.amber) }
+            ForEach(bribes, id: \.key) { kv in line("banknote.fill", LS("{0} 海关", e.name(kv.key)), LS("这里的海关睁一只眼闭一只眼"), kv.value - day, GameColor.purple) }
         }
         .empireCard(tint: GameColor.sky)
     }
@@ -870,11 +870,11 @@ private struct UnderworldPane: View {
             Image(systemName: symbol).font(.system(size: 13, weight: .bold)).glassText(c)
                 .frame(width: 30, height: 30).gameGlass(Circle(), tint: c)
             VStack(alignment: .leading, spacing: 1) {
-                Text(title).font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
-                Text(text).font(.caption2).glassText(.white.opacity(0.7))
+                Text(LD(title)).font(.subheadline.weight(.semibold)).lineLimit(1).glassText()
+                Text(LD(text)).font(.caption2).glassText(.white.opacity(0.7))
             }
             Spacer(minLength: 4)
-            Text("\(left) 天").font(.caption.weight(.semibold)).monospacedDigit().glassText(left < 20 ? GameColor.amber : .white.opacity(0.8))
+            Text(LS("{0} 天", left)).font(.caption.weight(.semibold)).monospacedDigit().glassText(left < 20 ? GameColor.amber : .white.opacity(0.8))
         }
     }
 
@@ -882,14 +882,14 @@ private struct UnderworldPane: View {
         let day = e.state.dayInt
         let w = e.exDef.warZone
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "战区", symbol: "flame.fill", color: GameColor.coral, trailing: "\(e.ex.wars.count) 处")
-            Text("战火里物资奇缺，货送到能卖 \(String(format: "%.1f", w.priceMult)) 倍价钱，但每趟有 \(Int(w.lossChance * 100))% 的机会被炮火吞掉。请护航或地方势力能降低损失。")
+            PaneHeader(title: LS("战区"), symbol: "flame.fill", color: GameColor.coral, trailing: LS("{0} 处", e.ex.wars.count))
+            Text(LS("战火里物资奇缺，货送到能卖 {0} 倍价钱，但每趟有 {1}% 的机会被炮火吞掉。请护航或地方势力能降低损失。", String(format: "%.1f", w.priceMult), Int(w.lossChance * 100)))
                 .font(.caption).glassText(.white.opacity(0.75))
             if e.ex.wars.isEmpty {
-                Text("现在世界还算太平。").font(.caption2).glassText(.white.opacity(0.6))
+                Text(LS("现在世界还算太平。")).font(.caption2).glassText(.white.opacity(0.6))
             }
             ForEach(e.ex.wars, id: \.id) { z in
-                line("flame.fill", "\(z.title) · \(e.name(z.country))", "去这里的航线按战区算", max(0, z.endsDay - day), GameColor.coral)
+                line("flame.fill", "\(z.title) · \(e.name(z.country))", LS("去这里的航线按战区算"), max(0, z.endsDay - day), GameColor.coral)
             }
         }
         .empireCard(tint: e.ex.wars.isEmpty ? nil : GameColor.coral)
@@ -899,12 +899,12 @@ private struct UnderworldPane: View {
         let cid = e.exDef.contraband.goodID
         let n = e.state.routes.filter { $0.goodID == cid }.count
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: "违禁品", symbol: "exclamationmark.triangle.fill", color: GameColor.coral, trailing: e.contrabandUnlocked ? "\(n) 条航线" : "未碰")
-            Text("利润是普通货物的好几倍，代价也一样。被查到一次就是全球通缉；送到的每一批都会拖垮当地社区和经济，你的民间声望会下降。成就墙上有为这条路准备的勋章，但很少有人活着拿到。")
+            PaneHeader(title: LS("违禁品"), symbol: "exclamationmark.triangle.fill", color: GameColor.coral, trailing: e.contrabandUnlocked ? LS("{0} 条航线", n) : LS("未碰"))
+            Text(LS("利润是普通货物的好几倍，代价也一样。被查到一次就是全球通缉；送到的每一批都会拖垮当地社区和经济，你的民间声望会下降。成就墙上有为这条路准备的勋章，但很少有人活着拿到。"))
                 .font(.caption).glassText(.white.opacity(0.8))
             if !e.contrabandUnlocked {
                 let reason = e.canUnlockContraband()
-                MiniGlassButton(title: reason ?? "了解代价并解锁", enabled: reason == nil, tint: GameColor.coral) {
+                MiniGlassButton(title: reason ?? LS("了解代价并解锁"), enabled: reason == nil, tint: GameColor.coral) {
                     if let reason { game.showToast(reason) } else { askContraband = true }
                 }
             }
@@ -915,16 +915,16 @@ private struct UnderworldPane: View {
     private var alienCard: some View {
         let a = e.exDef.alien
         return VStack(alignment: .leading, spacing: 8) {
-            PaneHeader(title: e.ex.alienContact ? a.stationName : "未知信号", symbol: "sparkles", color: GameColor.mint,
-                       trailing: e.ex.alienContact ? "交易 \(e.ex.alienTrades) 次" : nil)
+            PaneHeader(title: e.ex.alienContact ? a.stationName : LS("未知信号"), symbol: "sparkles", color: GameColor.mint,
+                       trailing: e.ex.alienContact ? LS("交易 {0} 次", e.ex.alienTrades) : nil)
             if e.ex.alienContact {
-                Text("南太平洋深处的这个站点愿意和你做生意。发一船货过去，\(a.shipDays) 天后会带回一样这颗星球上没有的东西，或者三倍的钱。")
+                Text(LS("南太平洋深处的这个站点愿意和你做生意。发一船货过去，{0} 天后会带回一样这颗星球上没有的东西，或者三倍的钱。", a.shipDays))
                     .font(.caption).glassText(.white.opacity(0.8))
                 if let left = e.alienShipLeft {
-                    Text("货船还在路上，\(left) 天后回来").font(.caption.weight(.semibold)).glassText(GameColor.mint)
+                    Text(LS("货船还在路上，{0} 天后回来", left)).font(.caption.weight(.semibold)).glassText(GameColor.mint)
                 } else {
                     let reason = e.canShipAlien()
-                    MiniGlassButton(title: reason ?? "发一船货 · \(Money.format(a.shipCost))", enabled: reason == nil, tint: GameColor.mint) {
+                    MiniGlassButton(title: reason ?? LS("发一船货 · {0}", Money.format(a.shipCost)), enabled: reason == nil, tint: GameColor.mint) {
                         if let reason { game.showToast(reason) } else { game.act { _ = $0.shipAlien() } }
                     }
                 }
@@ -933,14 +933,14 @@ private struct UnderworldPane: View {
                         HStack(alignment: .top, spacing: 8) {
                             Image(systemName: "sparkle").glassText(GameColor.mint)
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(b.name).font(.caption.weight(.semibold)).glassText()
-                                Text(b.text).font(.caption2).glassText(.white.opacity(0.7))
+                                Text(LD(b.name)).font(.caption.weight(.semibold)).glassText()
+                                Text(LD(b.text)).font(.caption2).glassText(.white.opacity(0.7))
                             }
                         }
                     }
                 }
             } else {
-                Text("偶尔有船员说，在南太平洋最偏僻的海域听到过奇怪的信号。也许生意做大了，它会自己找上门。")
+                Text(LS("偶尔有船员说，在南太平洋最偏僻的海域听到过奇怪的信号。也许生意做大了，它会自己找上门。"))
                     .font(.caption).glassText(.white.opacity(0.7))
             }
         }

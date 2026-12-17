@@ -207,13 +207,13 @@ extension GameEngine {
         let day = state.dayInt
         let shelf = f.shelfDays[r.goodID].map { Int(Double($0) * (hasOwnWarehouse(r.dest) ? f.warehouseShelfMult : 1)) }
         let where_ = city.map { "\(name(r.dest))\($0)" } ?? name(r.dest)
-        let startNote = "\(r.mode.name)从\(name(r.origin))出发"
+        let startNote = LS("{0}从{1}出发", r.mode.name, name(r.origin))
         withFlow { fl in
             fl.glut[key, default: 0] += f.glutPerBatch / max(0.2, market)
             fl.volume[r.id, default: 0] += 1
-            var trail = [startNote, "到达\(where_)"]
+            var trail = [startNote, LS("到达{0}", where_)]
             if unsold > 0.0001 {
-                trail.append("当场卖掉 \(Int((share * 100).rounded()))%，\(Money.format(unsold)) 的货进了库存")
+                trail.append(LS("当场卖掉 {0}%，{1} 的货进了库存", Int((share * 100).rounded()), Money.format(unsold)))
                 // 同一个国家、同一种货、半个月内进的库存并成一批，免得库存列表太长
                 if let j = fl.stock.lastIndex(where: { $0.country == r.dest && $0.good == r.goodID && $0.smuggling == r.smuggling && $0.transitUntil == nil && day - $0.arrivedDay <= 15 }) {
                     fl.stock[j].value += unsold
@@ -224,7 +224,7 @@ extension GameEngine {
                 }
                 fl.unsoldValue += unsold
             } else {
-                trail.append("全部卖掉")
+                trail.append(LS("全部卖掉"))
             }
             fl.batches.append(CargoBatch(id: fl.nextID, routeID: r.id, good: r.goodID, origin: r.origin, dest: r.dest, city: city,
                                          mode: r.mode, smuggling: r.smuggling, day: day, value: revenue, earned: sold,
@@ -232,7 +232,7 @@ extension GameEngine {
             fl.nextID += 2
         }
         if unsold > 0.0001, share < 0.75, state.rng.chance(0.35), let g = cfg.good(r.goodID) {
-            news("\(name(r.dest))的\(g.name)卖不动了，这批只卖掉 \(Int((share * 100).rounded()))%，剩下的进了库存", .warn)
+            news(LS("{0}的{1}卖不动了，这批只卖掉 {2}%，剩下的进了库存", name(r.dest), g.name, Int((share * 100).rounded())), .warn)
         }
         trimBatches()
         return sold
@@ -274,8 +274,8 @@ extension GameEngine {
             lot.fees += fee
             if let e = lot.expiresDay, day >= e {
                 state.flow?.expiredValue += lot.value
-                noteBatch(lot.batch, "第 \(day) 天：库存里剩下的 \(Money.format(lot.value)) 过期报废", status: "expired")
-                if let g = cfg.good(lot.good) { expiredNews.append("\(name(lot.country))仓库里的一批\(g.name)过期了，损失 \(Money.format(lot.value))") }
+                noteBatch(lot.batch, LS("第 {0} 天：库存里剩下的 {1} 过期报废", day, Money.format(lot.value)), status: "expired")
+                if let g = cfg.good(lot.good) { expiredNews.append(LS("{0}仓库里的一批{1}过期了，损失 {2}", name(lot.country), g.name, Money.format(lot.value))) }
                 continue
             }
             if let t = lot.transitUntil {
@@ -294,7 +294,7 @@ extension GameEngine {
             }
             if lot.value < 0.05 {
                 income += lot.value
-                noteBatch(lot.batch, "第 \(day) 天：库存全部卖完", earned: lot.value, status: "sold")
+                noteBatch(lot.batch, LS("第 {0} 天：库存全部卖完", day), earned: lot.value, status: "sold")
                 continue
             }
             if lot.good == "contraband", let i = idx(lot.country) {
@@ -321,7 +321,7 @@ extension GameEngine {
     /// 折价甩卖：马上拿到一部分钱，当地市场更饱和
     @discardableResult
     mutating func dumpStock(_ id: Int) -> Result<String, ActionError> {
-        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message("这批货现在不能处理")) }
+        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message(LS("这批货现在不能处理"))) }
         _ = removeLot(id)
         let cash = lot.value * f.dumpShare
         state.cash += cash
@@ -330,8 +330,8 @@ extension GameEngine {
         let market = marketSize(lot.country, lot.good)
         state.flow?.glut[lot.country + "|" + lot.good, default: 0] += f.glutPerBatch * 0.4 / max(0.2, market)
         if lot.smuggling, let i = idx(lot.country) { state.countries[i].alert = min(100, state.countries[i].alert + 1.5) }
-        noteBatch(lot.batch, "第 \(state.dayInt) 天：折价甩卖，拿回 \(Money.format(cash))", earned: cash, status: "dumped")
-        return .success("甩卖掉了，拿回 \(Money.format(cash))")
+        noteBatch(lot.batch, LS("第 {0} 天：折价甩卖，拿回 {1}", state.dayInt, Money.format(cash)), earned: cash, status: "dumped")
+        return .success(LS("甩卖掉了，拿回 {0}", Money.format(cash)))
     }
 
     /// 可以转运去的国家：你的生意进得去、这种货还没饱和的地方，越空越靠前
@@ -351,10 +351,10 @@ extension GameEngine {
     /// 转运：付一笔运费，过几天在别的国家开卖
     @discardableResult
     mutating func transferStock(_ id: Int, to country: String) -> Result<String, ActionError> {
-        guard let f = flowDef, var lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message("这批货现在不能处理")) }
+        guard let f = flowDef, var lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message(LS("这批货现在不能处理"))) }
         let fee = lot.value * f.transferFee
-        guard state.cash >= fee else { return .failure(.message("钱不够付运费")) }
-        guard transferTargets(id).contains(where: { $0.country == country }) else { return .failure(.message("那里卖不动这批货")) }
+        guard state.cash >= fee else { return .failure(.message(LS("钱不够付运费"))) }
+        guard transferTargets(id).contains(where: { $0.country == country }) else { return .failure(.message(LS("那里卖不动这批货"))) }
         _ = removeLot(id)
         state.cash -= fee
         let from = lot.country
@@ -363,33 +363,33 @@ extension GameEngine {
         lot.transitUntil = state.dayInt + 6
         state.flow?.stock.append(lot)
         state.flow?.feesPaid += fee
-        noteBatch(lot.batch, "第 \(state.dayInt) 天：从\(name(from))转运去\(name(country))，运费 \(Money.format(fee))", status: "moved")
-        return .success("已经转运去\(name(country))，6 天后开卖")
+        noteBatch(lot.batch, LS("第 {0} 天：从{1}转运去{2}，运费 {3}", state.dayInt, name(from), name(country), Money.format(fee)), status: "moved")
+        return .success(LS("已经转运去{0}，6 天后开卖", name(country)))
     }
 
     /// 拆解回收：只有电子类的货能拆，拿回一小部分，不惊动任何人
     @discardableResult
     mutating func scrapStock(_ id: Int) -> Result<String, ActionError> {
-        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message("这批货现在不能处理")) }
-        guard f.scrappable.contains(lot.good) else { return .failure(.message("这种货拆不了")) }
+        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message(LS("这批货现在不能处理"))) }
+        guard f.scrappable.contains(lot.good) else { return .failure(.message(LS("这种货拆不了"))) }
         _ = removeLot(id)
         let cash = lot.value * f.scrapShare
         state.cash += cash
         state.flow?.recovered += cash
-        noteBatch(lot.batch, "第 \(state.dayInt) 天：拆解回收，拿回 \(Money.format(cash))", earned: cash, status: "scrapped")
-        return .success("拆解回收，拿回 \(Money.format(cash))")
+        noteBatch(lot.batch, LS("第 {0} 天：拆解回收，拿回 {1}", state.dayInt, Money.format(cash)), earned: cash, status: "scrapped")
+        return .success(LS("拆解回收，拿回 {0}", Money.format(cash)))
     }
 
     /// 销毁：违禁品和走私货可以就地销毁，当地警觉和灯塔的暴露都会降一点
     @discardableResult
     mutating func destroyStock(_ id: Int) -> Result<String, ActionError> {
-        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message("这批货现在不能处理")) }
-        guard lot.smuggling || lot.good == "contraband" else { return .failure(.message("正规货不用销毁，可以甩卖")) }
+        guard let f = flowDef, let lot = stockLot(id), lot.transitUntil == nil else { return .failure(.message(LS("这批货现在不能处理"))) }
+        guard lot.smuggling || lot.good == "contraband" else { return .failure(.message(LS("正规货不用销毁，可以甩卖"))) }
         _ = removeLot(id)
         if let i = idx(lot.country) { state.countries[i].alert = max(0, state.countries[i].alert - f.destroyAlert) }
         if lot.good == "contraband" { addExposure(-f.destroyExposure) }
-        noteBatch(lot.batch, "第 \(state.dayInt) 天：就地销毁，没留下痕迹", status: "destroyed")
-        return .success("销毁了，\(name(lot.country))的警觉降了一点")
+        noteBatch(lot.batch, LS("第 {0} 天：就地销毁，没留下痕迹", state.dayInt), status: "destroyed")
+        return .success(LS("销毁了，{0}的警觉降了一点", name(lot.country)))
     }
 
     /// 能对这批库存做什么

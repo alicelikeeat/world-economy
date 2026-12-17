@@ -41,10 +41,10 @@ enum LoyaltyBand {
     case solid, fine, shaky, danger
     var name: String {
         switch self {
-        case .solid: return "可靠"
-        case .fine: return "还行"
-        case .shaky: return "动摇"
-        case .danger: return "危险"
+        case .solid: return LS("可靠")
+        case .fine: return LS("还行")
+        case .shaky: return LS("动摇")
+        case .danger: return LS("危险")
         }
     }
     static func of(_ v: Double) -> LoyaltyBand { v >= 70 ? .solid : v >= 50 ? .fine : v >= 35 ? .shaky : .danger }
@@ -86,15 +86,15 @@ extension GameEngine {
     var shrineCost: Double { 15 }
 
     func canDonate(_ faith: String) -> String? {
-        if state.cash < donationCost { return "资金不够" }
-        if let d = faithWorld.lastDonation[faith], state.dayInt - d < 15 { return "\(15 - (state.dayInt - d)) 天后才能再捐" }
+        if state.cash < donationCost { return LS("资金不够") }
+        if let d = faithWorld.lastDonation[faith], state.dayInt - d < 15 { return LS("{0} 天后才能再捐", 15 - (state.dayInt - d)) }
         return nil
     }
 
     func canBuildShrine(_ faith: String, in country: String) -> String? {
-        if hasShrine(faith, in: country) { return "这里已经有了" }
-        if (cstate(country)?.penetration ?? 0) < 0.1 && safehouse(in: country) == nil { return "你在这里还没站稳" }
-        if state.cash < shrineCost { return "资金不够" }
+        if hasShrine(faith, in: country) { return LS("这里已经有了") }
+        if (cstate(country)?.penetration ?? 0) < 0.1 && safehouse(in: country) == nil { return LS("你在这里还没站稳") }
+        if state.cash < shrineCost { return LS("资金不够") }
         return nil
     }
 
@@ -108,7 +108,7 @@ extension GameEngine {
         if w.demand?.faith == faith && w.demand?.kind == "donate" { w.demand?.amount = 0 }
         state.faith = w
         bumpMembers(faith, 3)
-        news("你资助了\(faithDef(faith)?.name ?? "教团")，信众很感激", .good)
+        news(LS("你资助了{0}，信众很感激", faithDef(faith)?.name ?? LS("教团")), .good)
     }
 
     mutating func buildShrine(_ faith: String, in country: String) {
@@ -118,7 +118,7 @@ extension GameEngine {
         w.shrines[faith, default: []].append(country)
         w.favor[faith] = min(100, favor(faith) + 8)
         state.faith = w
-        news("\(faithDef(faith)?.name ?? "教团")在\(name(country))有了一处圣所", .good)
+        news(LS("{0}在{1}有了一处圣所", faithDef(faith)?.name ?? LS("教团"), name(country)), .good)
     }
 
     private mutating func bumpMembers(_ faith: String, _ v: Double) {
@@ -130,14 +130,14 @@ extension GameEngine {
     }
 
     func demandText(_ d: FaithDemand) -> String {
-        let n = faithDef(d.faith)?.name ?? "教团"
+        let n = faithDef(d.faith)?.name ?? LS("教团")
         switch d.kind {
-        case "donate": return "\(n)希望你在第 \(d.endsDay) 天前捐一笔钱"
-        case "route": return "\(n)希望你开一条通往\(name(d.country ?? ""))的线路"
-        case "quiet": return "\(n)希望灯塔这段时间别惹出动静：到期时追捕不能到二级"
-        case "clean": return "\(n)希望你这段时间不碰违禁品"
-        case "shrine": return "\(n)希望你再给它建一处圣所"
-        default: return "\(n)有事相求"
+        case "donate": return LS("{0}希望你在第 {1} 天前捐一笔钱", n, d.endsDay)
+        case "route": return LS("{0}希望你开一条通往{1}的线路", n, name(d.country ?? ""))
+        case "quiet": return LS("{0}希望灯塔这段时间别惹出动静：到期时追捕不能到二级", n)
+        case "clean": return LS("{0}希望你这段时间不碰违禁品", n)
+        case "shrine": return LS("{0}希望你再给它建一处圣所", n)
+        default: return LS("{0}有事相求", n)
         }
     }
 
@@ -170,7 +170,7 @@ extension GameEngine {
         var w = faithWorld
         w.demand = d
         state.faith = w
-        news("【教团】\(demandText(d))", .info)
+        news(LS("【教团】{0}", demandText(d)), .info)
     }
 
     mutating func faithDaily() {
@@ -189,20 +189,20 @@ extension GameEngine {
                 var w2 = faithWorld
                 w2.demand = nil
                 w2.nextDemandDay = day + 40 + state.rng.int(25)
-                let n = faithDef(d.faith)?.name ?? "教团"
+                let n = faithDef(d.faith)?.name ?? LS("教团")
                 if ok {
                     w2.favor[d.faith] = min(100, favor(d.faith) + 15)
                     w2.met += 1
                     state.faith = w2
                     bumpMembers(d.faith, 6)
-                    news("\(n)的心愿你办到了，信众更信你了", .good)
+                    news(LS("{0}的心愿你办到了，信众更信你了", n), .good)
                 } else {
                     let v = max(0, favor(d.faith) - 20)
                     w2.favor[d.faith] = v
                     w2.failed += 1
                     state.faith = w2
                     bumpMembers(d.faith, -8)
-                    news("你没理会\(n)的请求，信众有了怨言", .warn)
+                    news(LS("你没理会{0}的请求，信众有了怨言", n), .warn)
                     if v < 15 { schism(d.faith) }
                 }
             }
@@ -219,7 +219,7 @@ extension GameEngine {
         state.faith = w
         let rivals = self.rivals.filter { $0.relation == .rival }
         guard var ops = state.operatives else { return }
-        let n = faithDef(faith)?.name ?? "教团"
+        let n = faithDef(faith)?.name ?? LS("教团")
         var hit = 0
         for i in ops.indices where ops[i].faith == faith && (ops[i].status == .idle || ops[i].status == .mission) {
             ops[i].loyalty = max(0, ops[i].loyalty - 12)
@@ -230,7 +230,7 @@ extension GameEngine {
             hit += 1
         }
         state.operatives = ops
-        news("\(n)内部分裂，有一派说你不配得到他们的帮助，\(hit) 个信众动摇了", .bad)
+        news(LS("{0}内部分裂，有一派说你不配得到他们的帮助，{1} 个信众动摇了", n, hit), .bad)
     }
 
     // MARK: 征兆
@@ -241,23 +241,23 @@ extension GameEngine {
         let watched = isWatched(o)
         switch o.status {
         case .arrested:
-            out.append("在审讯室里，压力很大")
-            if o.talked == true { out.append("已经开口了") }
+            out.append(LS("在审讯室里，压力很大"))
+            if o.talked == true { out.append(LS("已经开口了")) }
             return out
         case .defected:
-            if let r = o.defectedTo.flatMap({ rival($0) }) { out.append("投靠了\(r.name)") } else { out.append("向警方告了密") }
+            if let r = o.defectedTo.flatMap({ rival($0) }) { out.append(LS("投靠了{0}", r.name)) } else { out.append(LS("向警方告了密")) }
             return out
         default: break
         }
-        if o.turningDay != nil { out.append(watched ? "监视发现他准备离开，要尽快处理" : "最近很反常") }
+        if o.turningDay != nil { out.append(watched ? LS("监视发现他准备离开，要尽快处理") : LS("最近很反常")) }
         if let r = o.courtedBy {
-            if watched { out.append("在和\(rival(r)?.name ?? "对手")的人接触") }
-            else if o.loyalty < 50 { out.append("有人看到他和陌生人吃饭") }
+            if watched { out.append(LS("在和{0}的人接触", rival(r)?.name ?? LS("对手"))) }
+            else if o.loyalty < 50 { out.append(LS("有人看到他和陌生人吃饭")) }
         }
-        if o.loyalty < 50 { out.append("汇报越来越少") }
-        if o.loyalty < 40 { out.append("账目上有对不上的钱") }
-        if (o.ambition ?? 0) > 0.6 && tier(o) >= 3 { out.append("最近常谈自己的前途") }
-        if let f = o.faith, inSchism(f) { out.append("他的教团正在闹分裂") }
+        if o.loyalty < 50 { out.append(LS("汇报越来越少")) }
+        if o.loyalty < 40 { out.append(LS("账目上有对不上的钱")) }
+        if (o.ambition ?? 0) > 0.6 && tier(o) >= 3 { out.append(LS("最近常谈自己的前途")) }
+        if let f = o.faith, inSchism(f) { out.append(LS("他的教团正在闹分裂")) }
         return out
     }
 
@@ -270,8 +270,8 @@ extension GameEngine {
     func winBackCost(_ o: Operative) -> Double { 6 * Double(tier(o)) + 4 }
 
     func canBonus(_ o: Operative) -> String? {
-        if let d = o.lastBonusDay, state.dayInt - d < (opDef.bonusCooldown ?? 20) { return "刚分过红" }
-        if state.cash < bonusCost(o) { return "资金不够" }
+        if let d = o.lastBonusDay, state.dayInt - d < (opDef.bonusCooldown ?? 20) { return LS("刚分过红") }
+        if state.cash < bonusCost(o) { return LS("资金不够") }
         return nil
     }
 
@@ -281,10 +281,10 @@ extension GameEngine {
     }
 
     func canReassign(_ o: Operative) -> String? {
-        if !opDef.specialty(o.specialty).canMove { return "官员和大人物离不开自己的地盘" }
-        if o.status != .idle { return "\(o.codename)正在忙" }
-        if state.cash < (opDef.reassignCost ?? 2) { return "资金不够" }
-        if reassignTargets(o).isEmpty { return "没有别的落脚点" }
+        if !opDef.specialty(o.specialty).canMove { return LS("官员和大人物离不开自己的地盘") }
+        if o.status != .idle { return LS("{0}正在忙", o.codename) }
+        if state.cash < (opDef.reassignCost ?? 2) { return LS("资金不够") }
+        if reassignTargets(o).isEmpty { return LS("没有别的落脚点") }
         return nil
     }
 
@@ -297,9 +297,9 @@ extension GameEngine {
 
     func canWinBack(_ o: Operative) -> String? {
         guard o.status == .defected else { return nil }
-        if let d = o.winBackDay, state.dayInt - d < 30 { return "\(30 - (state.dayInt - d)) 天后才能再试" }
-        if let d = o.defectedDay, state.dayInt - d > 120 { return "离开太久，已经找不到人了" }
-        if state.cash < winBackCost(o) { return "资金不够" }
+        if let d = o.winBackDay, state.dayInt - d < 30 { return LS("{0} 天后才能再试", 30 - (state.dayInt - d)) }
+        if let d = o.defectedDay, state.dayInt - d > 120 { return LS("离开太久，已经找不到人了") }
+        if state.cash < winBackCost(o) { return LS("资金不够") }
         return nil
     }
 
@@ -320,7 +320,7 @@ extension GameEngine {
             $0.lastBonusDay = day
             if $0.loyalty >= 45 { $0.turningDay = nil }
         }
-        news("「\(o.codename)」拿到一笔分红", .info)
+        news(LS("「{0}」拿到一笔分红", o.codename), .info)
     }
 
     mutating func reassign(_ id: Int, to country: String) {
@@ -333,7 +333,7 @@ extension GameEngine {
             $0.courtedDay = nil
             $0.turningDay = nil
         }
-        news("「\(o.codename)」换到了\(name(country))，对手的人找不到他了", .info)
+        news(LS("「{0}」换到了{1}，对手的人找不到他了", o.codename, name(country)), .info)
     }
 
     mutating func watch(_ id: Int) {
@@ -345,7 +345,7 @@ extension GameEngine {
             $0.watchedUntil = until
             if noticed { $0.loyalty = max(0, $0.loyalty - 8) }
         }
-        news(noticed ? "「\(o.codename)」发现自己被监视了，很不高兴" : "开始暗中留意「\(o.codename)」", noticed ? .warn : .info)
+        news(noticed ? LS("「{0}」发现自己被监视了，很不高兴", o.codename) : LS("开始暗中留意「{0}」", o.codename), noticed ? .warn : .info)
     }
 
     /// 清除：给一笔封口费，让他永远离开这一行
@@ -357,9 +357,9 @@ extension GameEngine {
         state.enforcement = min(100, state.enforcement + 0.8 * t * difficulty.enforcementScale)
         if (o.secrets ?? 0) >= 3 && state.rng.chance(0.3) {
             addExposure(8)
-            news("「\(o.codename)」拿钱离开了，可他知道的太多，消息还是漏了一点", .warn)
+            news(LS("「{0}」拿钱离开了，可他知道的太多，消息还是漏了一点", o.codename), .warn)
         } else {
-            news("「\(o.codename)」拿了封口费，从此离开了这一行", .info)
+            news(LS("「{0}」拿了封口费，从此离开了这一行", o.codename), .info)
         }
     }
 
@@ -376,7 +376,7 @@ extension GameEngine {
                 $0.loyalty = min(100, $0.loyalty + 25)
                 $0.secrets = ($0.secrets ?? 0) + 1
             }
-            news("你把「\(o.codename)」捞了出来，他说这辈子记着", .good)
+            news(LS("你把「{0}」捞了出来，他说这辈子记着", o.codename), .good)
         } else {
             let today = state.dayInt
             withOp(id) {
@@ -384,7 +384,7 @@ extension GameEngine {
                 $0.releaseDay = ($0.releaseDay ?? today) + 10
             }
             state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-            news("营救「\(o.codename)」没成功，看守更严了", .bad)
+            news(LS("营救「{0}」没成功，看守更严了", o.codename), .bad)
         }
     }
 
@@ -405,13 +405,13 @@ extension GameEngine {
             if let r = from, rival(r) != nil {
                 exposeRival(r, in: o.country)
                 hitRival(r, in: o.country, by: 0.06, gain: 0.02)
-                news("「\(o.codename)」被你策反回来，还带回了\(rival(r)?.name ?? "对手")的底细", .good)
+                news(LS("「{0}」被你策反回来，还带回了{1}的底细", o.codename, rival(r)?.name ?? LS("对手")), .good)
             } else {
-                news("「\(o.codename)」被你策反回来了", .good)
+                news(LS("「{0}」被你策反回来了", o.codename), .good)
             }
         } else {
             withOp(id) { $0.winBackDay = day }
-            news("策反「\(o.codename)」没成功", .warn)
+            news(LS("策反「{0}」没成功", o.codename), .warn)
         }
     }
 
@@ -465,7 +465,7 @@ extension GameEngine {
                 let r = open[state.rng.int(open.count)]
                 o.courtedBy = r.id
                 o.courtedDay = day
-                if isWatched(o) { news("监视发现\(r.name)在接触「\(o.codename)」", .warn) }
+                if isWatched(o) { news(LS("监视发现{0}在接触「{1}」", r.name, o.codename), .warn) }
             }
         }
         if let r = o.courtedBy, rival(r)?.relation != .rival || day - (o.courtedDay ?? day) > 35 {
@@ -484,7 +484,7 @@ extension GameEngine {
         if p > 0 && state.rng.chance(p) {
             if isWatched(o) {
                 o.turningDay = day + 5
-                news("监视发现「\(o.codename)」准备离开，你还有 5 天", .bad)
+                news(LS("监视发现「{0}」准备离开，你还有 5 天", o.codename), .bad)
                 return false
             }
             return true
@@ -501,8 +501,8 @@ extension GameEngine {
         if o.faith == "hush" && favor("hush") >= 60 { return }
         if o.loyalty < 30 && state.rng.chance(0.02) {
             o.talked = true
-            let who = "「\(o.codename)」"
-            news("\(who)在审讯里开口了", .bad)
+            let who = LS("「{0}」", o.codename)
+            news(LS("{0}在审讯里开口了", who), .bad)
             betrayalDamage(o, joined: nil)
         }
     }
@@ -512,7 +512,7 @@ extension GameEngine {
     /// 背叛：按这个人的分量决定伤害多大。返回投靠的对手（nil 是去找了警方）
     @discardableResult
     mutating func betrayalDamage(_ o: Operative, joined: String?) -> String? {
-        let who = "「\(o.codename)」"
+        let who = LS("「{0}」", o.codename)
         let ci = idx(o.country)
         let extra = Double(min(5, o.secrets ?? 0))
         if extra > 0 { addExposure(2 * extra) }
@@ -526,18 +526,18 @@ extension GameEngine {
             }
             if let r = state.routes.filter({ $0.origin == o.country || $0.dest == o.country }).max(by: { $0.profit < $1.profit }) {
                 state.routes.removeAll { $0.id == r.id }
-                news("\(who)举报了你的线路：\(name(r.origin)) → \(name(r.dest)) 被查封", .bad)
+                news(LS("{0}举报了你的线路：{1} → {2} 被查封", who, name(r.origin), name(r.dest)), .bad)
             } else {
-                news("\(who)把你在\(name(o.country))的生意交给了上面", .bad)
+                news(LS("{0}把你在{1}的生意交给了上面", who, name(o.country)), .bad)
             }
         case "techMogul":
             addExposure(25)
-            news("\(who)把灯塔的数字足迹卖了出去，身份暴露度大涨", .bad)
+            news(LS("{0}把灯塔的数字足迹卖了出去，身份暴露度大涨", who), .bad)
         case "ceo":
             let take = min(max(0, state.cash) * 0.15, 80).rounded()
             state.cash -= take
             if let r = joined { boostRival(r, in: o.country, by: 0.15) }
-            news("\(who)卷走了 \(Money.format(take))\(joined.flatMap { rival($0)?.name }.map { "，带着客户投奔了\($0)" } ?? "")", .bad)
+            news(LS("{0}卷走了 {1}{2}", who, Money.format(take), joined.flatMap { rival($0)?.name }.map { LS("，带着客户投奔了{0}", $0) } ?? ""), .bad)
         case "president":
             if let ci {
                 state.countries[ci].alert = 100
@@ -546,7 +546,7 @@ extension GameEngine {
             }
             state.agent.allies.removeAll { $0 == o.country }
             state.enforcement = min(100, state.enforcement + 10 * difficulty.enforcementScale)
-            news("\(who)翻脸了：\(name(o.country))全国严打，你在那里的生意被连根拔起", .bad)
+            news(LS("{0}翻脸了：{1}全国严打，你在那里的生意被连根拔起", who, name(o.country)), .bad)
         default:
             leakSafehouse(near: o.country, who: who)
             return nil

@@ -10,10 +10,10 @@ enum Agency: Int, CaseIterable, Codable, Identifiable {
 
     var name: String {
         switch self {
-        case .police: return "警察"
-        case .customs: return "海关"
-        case .tax: return "税务"
-        case .intel: return "情报"
+        case .police: return LS("警察")
+        case .customs: return LS("海关")
+        case .tax: return LS("税务")
+        case .intel: return LS("情报")
         }
     }
 
@@ -29,20 +29,20 @@ enum Agency: Int, CaseIterable, Codable, Identifiable {
     /// 每一级具体带来什么
     func effectText(_ lv: Int) -> String {
         switch self {
-        case .police: return "网络扩散 −\(lv * 10)%，包围圈收紧 +\(lv * 8)%，陆运过境更难"
-        case .customs: return "走私查扣率 +\(lv * 14)%"
-        case .tax: return "合规利润和被动收入 −\(lv * 5)%"
-        case .intel: return "每天推高全球联合执法"
+        case .police: return LS("网络扩散 −{0}%，包围圈收紧 +{1}%，陆运过境更难", lv * 10, lv * 8)
+        case .customs: return LS("走私查扣率 +{0}%", lv * 14)
+        case .tax: return LS("合规利润和被动收入 −{0}%", lv * 5)
+        case .intel: return LS("每天推高全球联合执法")
         }
     }
 
     /// 疏通这个部门的办法
     var easeLabel: String {
         switch self {
-        case .police: return "请律师周旋"
-        case .customs: return "换一家报关行"
-        case .tax: return "补税和解"
-        case .intel: return "放出假消息"
+        case .police: return LS("请律师周旋")
+        case .customs: return LS("换一家报关行")
+        case .tax: return LS("补税和解")
+        case .intel: return LS("放出假消息")
         }
     }
 
@@ -50,31 +50,31 @@ enum Agency: Int, CaseIterable, Codable, Identifiable {
         let lines: [String]
         switch self {
         case .police:
-            lines = ["\(country)警方开始盘查可疑商人",
-                     "\(country)警方成立专案组，分销网点被频繁突击",
-                     "\(country)警方在路口设卡、派出便衣，灯塔在这里更难藏身",
-                     "\(country)警方全城搜捕，安全屋随时可能暴露",
-                     "\(country)进入戒严状态，街头到处是检查站"]
+            lines = [LS("{0}警方开始盘查可疑商人", country),
+                     LS("{0}警方成立专案组，分销网点被频繁突击", country),
+                     LS("{0}警方在路口设卡、派出便衣，灯塔在这里更难藏身", country),
+                     LS("{0}警方全城搜捕，安全屋随时可能暴露", country),
+                     LS("{0}进入戒严状态，街头到处是检查站", country)]
         case .customs:
-            lines = ["\(country)海关加派人手查验集装箱",
-                     "\(country)海关启用 X 光扫描，走私货更容易被查出",
-                     "\(country)海关开始和邻国共享情报",
-                     "\(country)海关对每个入境货柜开箱检查",
-                     "\(country)海关进入最高级别管控"]
+            lines = [LS("{0}海关加派人手查验集装箱", country),
+                     LS("{0}海关启用 X 光扫描，走私货更容易被查出", country),
+                     LS("{0}海关开始和邻国共享情报", country),
+                     LS("{0}海关对每个入境货柜开箱检查", country),
+                     LS("{0}海关进入最高级别管控", country)]
         case .tax:
-            lines = ["\(country)税务局给你的公司发来问询函",
-                     "\(country)税务局开始审查你的账目",
-                     "\(country)税务局派驻稽查组，利润被层层扣减",
-                     "\(country)税务局盯上了你的每一笔往来款",
-                     "\(country)税务局对你全面稽查"]
+            lines = [LS("{0}税务局给你的公司发来问询函", country),
+                     LS("{0}税务局开始审查你的账目", country),
+                     LS("{0}税务局派驻稽查组，利润被层层扣减", country),
+                     LS("{0}税务局盯上了你的每一笔往来款", country),
+                     LS("{0}税务局对你全面稽查", country)]
         case .intel:
-            lines = ["\(country)情报部门开始收集你的资料",
-                     "\(country)情报部门把你列为重点对象",
-                     "\(country)情报部门向全球执法机构共享线索",
-                     "\(country)情报部门在你的网络里安插了线人",
-                     "\(country)情报部门把灯塔列为头号目标"]
+            lines = [LS("{0}情报部门开始收集你的资料", country),
+                     LS("{0}情报部门把你列为重点对象", country),
+                     LS("{0}情报部门向全球执法机构共享线索", country),
+                     LS("{0}情报部门在你的网络里安插了线人", country),
+                     LS("{0}情报部门把灯塔列为头号目标", country)]
         }
-        return lines[max(0, min(4, lv - 1))] + "（\(name) \(lv) 级）"
+        return lines[max(0, min(4, lv - 1))] + LS("（{0} {1} 级）", name, lv)
     }
 }
 
@@ -198,7 +198,7 @@ extension GameEngine {
             if p >= 3 && state.rng.chance(Double(p - 2) * 0.0015 * difficulty.enforcementScale) { raided.append(h) }
         }
         for h in raided where state.safehouses.count > 1 && state.chase == nil {
-            raidHouse(h, by: "警方顺着线索")
+            raidHouse(h, by: LS("警方顺着线索"))
         }
     }
 
@@ -211,15 +211,15 @@ extension GameEngine {
     }
 
     func canEase(_ id: String, _ a: Agency) -> String? {
-        guard let i = idx(id) else { return "找不到这个国家" }
-        if oversight(i, a) < 1 { return "这个部门还没盯上你" }
-        if let d = state.countries[i].easedDay, state.dayInt - d < 30 { return "刚疏通过，\(30 - (state.dayInt - d)) 天后才能再来" }
+        guard let i = idx(id) else { return LS("找不到这个国家") }
+        if oversight(i, a) < 1 { return LS("这个部门还没盯上你") }
+        if let d = state.countries[i].easedDay, state.dayInt - d < 30 { return LS("刚疏通过，{0} 天后才能再来", 30 - (state.dayInt - d)) }
         if a == .police && state.agent.location != id && safehouse(in: id) == nil {
-            return "灯塔要在这里或者有安全屋，才找得到可靠的律师"
+            return LS("灯塔要在这里或者有安全屋，才找得到可靠的律师")
         }
         let cost = easeCost(id, a)
-        if state.influence < Double(cost) { return "影响力不够，要 \(cost)" }
-        if a == .tax && state.cash < Double(cost) * 2 { return "资金不够，补税要 \(Money.format(Double(cost) * 2))" }
+        if state.influence < Double(cost) { return LS("影响力不够，要 {0}", cost) }
+        if a == .tax && state.cash < Double(cost) * 2 { return LS("资金不够，补税要 {0}", Money.format(Double(cost) * 2)) }
         return nil
     }
 
@@ -244,7 +244,7 @@ extension GameEngine {
         case .intel:
             for nb in world.countries[i].neighbors { if let j = idx(nb) { state.countries[j].alert = min(100, state.countries[j].alert + 4) } }
         }
-        news("你在\(name(id))\(a.easeLabel)，\(a.name)的压力降了一级", .info)
+        news(LS("你在{0}{1}，{2}的压力降了一级", name(id), a.easeLabel, a.name), .info)
         return true
     }
 }

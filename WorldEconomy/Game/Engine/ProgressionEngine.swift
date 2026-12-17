@@ -30,9 +30,9 @@ extension GameEngine {
     }
 
     func canLevelUp(_ u: UpgradeDef) -> String? {
-        if !has(u.id) { return "还没买" }
-        if level(u) >= maxLevel(u) { return "已经满级" }
-        if state.influence < Double(levelUpCost(u)) { return "影响力不够" }
+        if !has(u.id) { return LS("还没买") }
+        if level(u) >= maxLevel(u) { return LS("已经满级") }
+        if state.influence < Double(levelUpCost(u)) { return LS("影响力不够") }
         return nil
     }
 
@@ -43,7 +43,7 @@ extension GameEngine {
         var lv = state.upgradeLevels ?? [:]
         lv[id] = level(u) + 1
         state.upgradeLevels = lv
-        news("升级：\(u.name) 升到 \(lv[id] ?? 1) 级", .good)
+        news(LS("升级：{0} 升到 {1} 级", u.name, lv[id] ?? 1), .good)
         return true
     }
 
@@ -51,8 +51,8 @@ extension GameEngine {
     func masteryCost(_ tree: String) -> Int { 6 + 3 * masteryLevel(tree) }
 
     func canMaster(_ tree: String) -> String? {
-        if ownedInTree(tree) < 3 { return "这条树先买满 3 个升级" }
-        if state.influence < Double(masteryCost(tree)) { return "影响力不够" }
+        if ownedInTree(tree) < 3 { return LS("这条树先买满 3 个升级") }
+        if state.influence < Double(masteryCost(tree)) { return LS("影响力不够") }
         return nil
     }
 
@@ -63,7 +63,7 @@ extension GameEngine {
         var m = state.mastery ?? [:]
         m[tree] = masteryLevel(tree) + 1
         state.mastery = m
-        news("\(UpgradeDef.treeName(tree))专精升到 \(m[tree] ?? 1) 级", .good)
+        news(LS("{0}专精升到 {1} 级", UpgradeDef.treeName(tree), m[tree] ?? 1), .good)
         return true
     }
 }

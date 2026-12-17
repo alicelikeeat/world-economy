@@ -44,7 +44,7 @@ struct GameEngine {
         eng.applyAIOptions(aiOpts)
         if !spectator && !others.isEmpty { eng.applyStartOptions(others) }
         let name = world.country(hq)?.name ?? hq
-        eng.news("你在\(name)成立了贸易公司。先开一条航线，把货卖出去。", .info)
+        eng.news(LS("你在{0}成立了贸易公司。先开一条航线，把货卖出去。", name), .info)
         return eng
     }
 
@@ -314,16 +314,16 @@ struct GameEngine {
     }
 
     func canOpen(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool) -> String? {
-        if state.outcome.isOver { return "这局已经结束了" }
-        if origin == dest { return "出发地和目的地不能是同一个国家" }
-        if !isBranch(origin) { return "只能从总部或渗透率达到 30% 的分部出发" }
-        if !state.unlockedGoods.contains(goodID) { return "这种货还没解锁" }
-        if goodID == exDef.contraband.goodID && !smuggling { return "违禁品只能走私" }
-        if smuggling && !smugglingAllowed { return "你选了全面合规，不能再走私" }
-        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return "内陆国家没有港口，只能空运或陆运" }
-        if mode == .land && landPath(from: origin, to: dest) == nil { return "两国之间没有陆路相通（最多穿过 5 个国家）" }
-        if state.routes.contains(where: { $0.origin == origin && $0.dest == dest && $0.mode == mode && $0.goodID == goodID }) { return "已经有一条一样的航线了" }
-        if state.cash < openCost(mode) { return "资金不够，开这条航线要 \(Money.format(openCost(mode)))" }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        if origin == dest { return LS("出发地和目的地不能是同一个国家") }
+        if !isBranch(origin) { return LS("只能从总部或渗透率达到 30% 的分部出发") }
+        if !state.unlockedGoods.contains(goodID) { return LS("这种货还没解锁") }
+        if goodID == exDef.contraband.goodID && !smuggling { return LS("违禁品只能走私") }
+        if smuggling && !smugglingAllowed { return LS("你选了全面合规，不能再走私") }
+        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return LS("内陆国家没有港口，只能空运或陆运") }
+        if mode == .land && landPath(from: origin, to: dest) == nil { return LS("两国之间没有陆路相通（最多穿过 5 个国家）") }
+        if state.routes.contains(where: { $0.origin == origin && $0.dest == dest && $0.mode == mode && $0.goodID == goodID }) { return LS("已经有一条一样的航线了") }
+        if state.cash < openCost(mode) { return LS("资金不够，开这条航线要 {0}", Money.format(openCost(mode))) }
         return nil
     }
 
@@ -331,14 +331,14 @@ struct GameEngine {
     @discardableResult
     mutating func openRoute(origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool, seaPath: [GeoPoint]?, closed: Set<String>, chokepoints: Set<String>) -> Result<Int, ActionError> {
         if let err = canOpen(origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return .failure(.message(err)) }
-        guard let o = def(origin), let d = def(dest) else { return .failure(.message("找不到这个国家")) }
+        guard let o = def(origin), let d = def(dest) else { return .failure(.message(LS("找不到这个国家"))) }
         var path: [GeoPoint]
         var transit: [String]? = nil
         if mode == .sea {
-            guard let sp = seaPath, let op = o.port, let dp = d.port else { return .failure(.message("找不到海上航线")) }
+            guard let sp = seaPath, let op = o.port, let dp = d.port else { return .failure(.message(LS("找不到海上航线"))) }
             path = densify([op.point] + sp + [dp.point], maxStepDeg: 1.0)
         } else if mode == .land {
-            guard let via = landPath(from: origin, to: dest) else { return .failure(.message("两国之间没有陆路相通")) }
+            guard let via = landPath(from: origin, to: dest) else { return .failure(.message(LS("两国之间没有陆路相通"))) }
             transit = via
             path = densify(landPoints(origin: origin, dest: dest, transit: via), maxStepDeg: 0.8)
         } else {
@@ -359,8 +359,8 @@ struct GameEngine {
         state.routes.append(r)
         if goodID == exDef.contraband.goodID { state.ex.touchedContraband = true }
         let g = cfg.good(goodID)?.name ?? goodID
-        let via = (transit ?? []).isEmpty ? "" : "，途经\((transit ?? []).map(name).joined(separator: "、"))"
-        news("新航线：\(o.name) → \(d.name)，\(mode.name)\(g)\(smuggling ? "（走私）" : "")\(via)", .info)
+        let via = (transit ?? []).isEmpty ? "" : LS("，途经{0}", (transit ?? []).map(name).joined(separator: LS("、")))
+        news(LS("新航线：{0} → {1}，{2}{3}{4}{5}", o.name, d.name, mode.name, g, smuggling ? LS("（走私）") : "", via), .info)
         return .success(id)
     }
 
@@ -375,14 +375,14 @@ struct GameEngine {
         guard let i = state.routes.firstIndex(where: { $0.id == routeID }) else { return }
         let r = state.routes.remove(at: i)
         state.cash += r.openCost * 0.3
-        news("关闭航线：\(name(r.origin)) → \(name(r.dest))，收回 \(Money.format(r.openCost * 0.3))", .info)
+        news(LS("关闭航线：{0} → {1}，收回 {2}", name(r.origin), name(r.dest), Money.format(r.openCost * 0.3)), .info)
     }
 
     func upgradeStatus(_ u: UpgradeDef) -> (owned: Bool, available: Bool, reason: String?) {
         if has(u.id) { return (true, false, nil) }
-        if let ex = u.excludes.first(where: { has($0) }) { return (false, false, "和「\(cfg.upgrade(ex)?.name ?? ex)」只能二选一") }
-        if let req = u.requires.first(where: { !has($0) }) { return (false, false, "需要先买「\(cfg.upgrade(req)?.name ?? req)」") }
-        if state.influence < Double(u.cost) { return (false, false, "影响力不够") }
+        if let ex = u.excludes.first(where: { has($0) }) { return (false, false, LS("和「{0}」只能二选一", cfg.upgrade(ex)?.name ?? ex)) }
+        if let req = u.requires.first(where: { !has($0) }) { return (false, false, LS("需要先买「{0}」", cfg.upgrade(req)?.name ?? req)) }
+        if state.influence < Double(u.cost) { return (false, false, LS("影响力不够")) }
         return (false, true, nil)
     }
 
@@ -395,7 +395,7 @@ struct GameEngine {
         if (u.effects["noSmuggling"] ?? 0) > 0 {
             for i in state.routes.indices { state.routes[i].smuggling = false }
         }
-        news("升级：\(u.name)", .good)
+        news(LS("升级：{0}", u.name), .good)
         return true
     }
 
@@ -410,7 +410,7 @@ struct GameEngine {
         guard let i = state.routes.firstIndex(where: { $0.id == routeID }) else { return }
         guard let sp = seaPath, let op = def(state.routes[i].origin)?.port, let dp = def(state.routes[i].dest)?.port else {
             state.routes[i].needsReroute = false
-            state.routes[i].lastResult = "找不到可走的航道，暂时停航"
+            state.routes[i].lastResult = LS("找不到可走的航道，暂时停航")
             state.routes[i].closedAtCompute = Array(closed)
             return
         }
@@ -449,7 +449,7 @@ struct GameEngine {
 
     private func isPaused(_ r: RouteState) -> Bool {
         if r.needsReroute { return true }
-        if r.mode == .sea && !r.chokepoints.isEmpty && !closedChokepoints.isDisjoint(with: r.chokepoints) && r.lastResult == "找不到可走的航道，暂时停航" { return true }
+        if r.mode == .sea && !r.chokepoints.isEmpty && !closedChokepoints.isDisjoint(with: r.chokepoints) && r.lastResult == LS("找不到可走的航道，暂时停航") { return true }
         if r.smuggling, let region = def(r.dest)?.region,
            state.effects.contains(where: { $0.kind == "smugglePause" && $0.target == region }) { return true }
         if r.mode == .land {
@@ -503,10 +503,10 @@ struct GameEngine {
         if est.loss > 0 && state.rng.chance(est.loss) {
             let pirates = r.mode == .sea && piracyChance(mode: r.mode, origin: r.origin, dest: r.dest, chokepoints: r.chokepoints) > 0 && !(isWarZone(r.dest) && state.rng.chance(0.5))
             state.routes[ri].trips += 1
-            state.routes[ri].lastResult = pirates ? "被海盗劫走" : "毁于战火"
-            flowLost(route: r, value: est.revenue, status: "lost", note: pirates ? "\(r.mode.name)从\(name(r.origin))出发，在海上被海盗劫走" : "\(r.mode.name)从\(name(r.origin))出发，在\(name(r.dest))附近毁于战火")
+            state.routes[ri].lastResult = pirates ? LS("被海盗劫走") : LS("毁于战火")
+            flowLost(route: r, value: est.revenue, status: "lost", note: pirates ? LS("{0}从{1}出发，在海上被海盗劫走", r.mode.name, name(r.origin)) : LS("{0}从{1}出发，在{2}附近毁于战火", r.mode.name, name(r.origin), name(r.dest)))
             state.ex.stats.piracyLosses += 1
-            news(pirates ? "你去\(name(r.dest))的货船在海上被海盗劫持，一批\(g.name)没了" : "一批运往\(name(r.dest))的\(g.name)毁于战火", .bad)
+            news(pirates ? LS("你去{0}的货船在海上被海盗劫持，一批{1}没了", name(r.dest), g.name) : LS("一批运往{0}的{1}毁于战火", name(r.dest), g.name), .bad)
             return
         }
         if let e = exDef.escort(r.escort), e.alert > 0 { state.countries[di].alert = min(100, state.countries[di].alert + e.alert) }
@@ -527,7 +527,7 @@ struct GameEngine {
             let sw = state.econ[si].gdp / max(1, world.totalGDP)
             state.routes[ri].seized += 1
             let atBorder = sz != r.dest
-            state.routes[ri].lastResult = atBorder ? "货在\(name(sz))边境被扣" : "货被\(name(r.dest))海关查扣"
+            state.routes[ri].lastResult = atBorder ? LS("货在{0}边境被扣", name(sz)) : LS("货被{0}海关查扣", name(r.dest))
             state.countries[si].alert += 9 * g.risk * alertMult
             state.countries[si].seizures += 1
             state.totalSeizures += 1
@@ -536,8 +536,8 @@ struct GameEngine {
             if atBorder { bumpOversight(si, .police, 0.04) }
             addExposure(cfg.identityRules.exposurePerSeizure * g.risk)
             if g.isContraband { contrabandSeized(si) }
-            news(atBorder ? "你的卡车车队在\(name(sz))边境被拦下，一批\(g.name)被扣" : "\(name(r.dest))海关查扣了你的一批\(g.name)", .bad)
-            flowLost(route: r, value: est.revenue, status: "seized", note: atBorder ? "\(r.mode.name)从\(name(r.origin))出发，在\(name(sz))边境被扣" : "\(r.mode.name)从\(name(r.origin))出发，被\(name(r.dest))海关查扣")
+            news(atBorder ? LS("你的卡车车队在{0}边境被拦下，一批{1}被扣", name(sz), g.name) : LS("{0}海关查扣了你的一批{1}", name(r.dest), g.name), .bad)
+            flowLost(route: r, value: est.revenue, status: "seized", note: atBorder ? LS("{0}从{1}出发，在{2}边境被扣", r.mode.name, name(r.origin), name(sz)) : LS("{0}从{1}出发，被{2}海关查扣", r.mode.name, name(r.origin), name(r.dest)))
         } else {
             var rev = est.revenue
             for e in state.effects where e.kind == "profitShare" && e.target == r.dest { rev *= max(0, 1 - e.value) }
@@ -548,7 +548,7 @@ struct GameEngine {
             state.totalRevenue += rev
             state.routes[ri].profit += rev
             state.countries[di].revenue += rev
-            state.routes[ri].lastResult = rev < full - 0.0001 ? "送达，卖掉 \(Money.format(rev))，其余进库存" : "送达，收入 \(Money.format(rev))"
+            state.routes[ri].lastResult = rev < full - 0.0001 ? LS("送达，卖掉 {0}，其余进库存", Money.format(rev)) : LS("送达，收入 {0}", Money.format(rev))
             if est.warPremium { state.ex.stats.warDeliveries += 1 }
             if r.smuggling {
                 state.ex.stats.everSmuggled = true
@@ -569,7 +569,7 @@ struct GameEngine {
         let before = state.countries[di].penetration
         state.countries[di].penetration = min(1, before + seedGain * (1 - before))
         if before <= 0.001 {
-            news("你的货第一次进入\(name(r.dest))", .good)
+            news(LS("你的货第一次进入{0}", name(r.dest)), .good)
         }
         // 陆运沿途：走私会惊动过境国家，也会顺路带去一点生意
         if r.mode == .land {
@@ -583,7 +583,7 @@ struct GameEngine {
                 if tb <= 0.001 {
                     if state.rng.chance(0.08) {
                         state.countries[ti].penetration = 0.006
-                        news("路过的卡车车队把你的生意带进了\(name(t))", .good)
+                        news(LS("路过的卡车车队把你的生意带进了{0}", name(t)), .good)
                     }
                 } else {
                     state.countries[ti].penetration = min(1, tb + seedGain * 0.3 * (1 - tb))
@@ -623,7 +623,7 @@ struct GameEngine {
                 guard let j = idx(nb), state.countries[j].penetration == 0 else { continue }
                 if state.rng.chance(balance.landSpill * p * landMult) {
                     state.countries[j].penetration = 0.01
-                    news("你的生意越过边境，进入了\(name(nb))", .good)
+                    news(LS("你的生意越过边境，进入了{0}", name(nb)), .good)
                 }
             }
         }
@@ -637,7 +637,7 @@ struct GameEngine {
                 }
                 if let j = state.rng.weighted(candidates) {
                     state.countries[j].penetration = 0.008
-                    news("借着\(world.countries[i].name)的航空枢纽，你的货出现在了\(world.countries[j].name)", .good)
+                    news(LS("借着{0}的航空枢纽，你的货出现在了{1}", world.countries[i].name, world.countries[j].name), .good)
                 }
             }
         }
@@ -649,7 +649,7 @@ struct GameEngine {
             if p >= 0.1 && m & 1 == 0 { m |= 1; state.influence += 1 }
             if p >= balance.branchThreshold && m & 2 == 0 {
                 m |= 2; state.influence += 2
-                news("\(world.countries[i].name)的渗透率达到 30%，成了你的分部，可以从这里开新航线", .good)
+                news(LS("{0}的渗透率达到 30%，成了你的分部，可以从这里开新航线", world.countries[i].name), .good)
             }
             if p >= 0.6 && m & 4 == 0 { m |= 4; state.influence += 3 }
             state.countries[i].milestones = m
@@ -671,9 +671,9 @@ struct GameEngine {
             let level = c.alert >= 100 ? 4 : c.alert >= 80 ? 3 : c.alert >= 60 ? 2 : c.alert >= 40 ? 1 : 0
             if level > c.alertLevel {
                 switch level {
-                case 1: news("\(world.countries[i].name)开始调查来路不明的货物", .warn)
-                case 2: news("\(world.countries[i].name)海关进入严查状态，合规货物也要多交查验费", .warn)
-                case 3: news("\(world.countries[i].name)全面封锁走私，走私货被查扣的概率大增", .bad)
+                case 1: news(LS("{0}开始调查来路不明的货物", world.countries[i].name), .warn)
+                case 2: news(LS("{0}海关进入严查状态，合规货物也要多交查验费", world.countries[i].name), .warn)
+                case 3: news(LS("{0}全面封锁走私，走私货被查扣的概率大增", world.countries[i].name), .bad)
                 default: break
                 }
             }
@@ -682,7 +682,7 @@ struct GameEngine {
             if c.alert >= 100 && !c.joinedEnforcement {
                 c.joinedEnforcement = true
                 state.enforcement += (3 + 10 * state.econ[i].gdp / max(1, world.totalGDP)) * difficulty.enforcementScale
-                news("\(world.countries[i].name)加入了全球联合执法", .bad)
+                news(LS("{0}加入了全球联合执法", world.countries[i].name), .bad)
             }
             if c.alert < 60 && c.joinedEnforcement { c.joinedEnforcement = false }
             let w = state.econ[i].gdp / max(1, world.totalGDP)
@@ -723,15 +723,15 @@ struct GameEngine {
         for e in expired {
             switch e.kind {
             case "chokepoint":
-                news("\(e.title)的影响结束，航道恢复通行", .info)
+                news(LS("{0}的影响结束，航道恢复通行", e.title), .info)
                 for i in state.routes.indices where state.routes[i].mode == .sea && state.routes[i].closedAtCompute.contains(e.target ?? "") {
                     state.routes[i].needsReroute = true
                 }
             case "frozen":
                 state.cash += e.value
-                news("\(name(e.target ?? ""))解冻了你的账户，\(Money.format(e.value)) 回到了账上", .good)
+                news(LS("{0}解冻了你的账户，{1} 回到了账上", name(e.target ?? ""), Money.format(e.value)), .good)
             default:
-                news("「\(e.title)」的影响结束了", .info)
+                news(LS("「{0}」的影响结束了", e.title), .info)
             }
         }
 
@@ -761,7 +761,7 @@ struct GameEngine {
 
         // 胜负
         state.negativeCashDays = state.cash < 0 ? state.negativeCashDays + 1 : 0
-        if state.negativeCashDays == 10 { news("资金是负数，再这样 20 天就撑不下去了", .bad) }
+        if state.negativeCashDays == 10 { news(LS("资金是负数，再这样 20 天就撑不下去了"), .bad) }
         checkHQ()
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
@@ -783,7 +783,7 @@ struct GameEngine {
                 state.hq = best
                 state.backupUsed = true
                 state.countries[hi].alert = 70
-                news("\(old)总部被查封，公司连夜搬到了\(name(best))", .bad)
+                news(LS("{0}总部被查封，公司连夜搬到了{1}", old, name(best)), .bad)
                 return
             }
         }
@@ -796,7 +796,7 @@ struct GameEngine {
         // 旁观模式：暗流倒了，就看对手里谁最大
         if state.isSpectator, o != .won, o != .rivalWon, let top = rivalsAlive.max(by: { rivalValuation($0) < rivalValuation($1) }) {
             state.winnerName = top.name
-            news("暗流倒下了，\(top.name)成了最大的赢家", .warn)
+            news(LS("暗流倒下了，{0}成了最大的赢家", top.name), .warn)
             o = .rivalWon
         }
         state.outcome = o
@@ -817,7 +817,7 @@ struct GameEngine {
         state.continuedAfterWin = true
         state.outcome = .playing
         state.endDay = nil
-        news("灯塔没有收手。各国政府也没有。", .warn)
+        news(LS("灯塔没有收手。各国政府也没有。"), .warn)
     }
 
     /// 无限模式（以及赢了接着玩）里，压力随时间越来越大
@@ -986,15 +986,15 @@ struct GameEngine {
             case "exposure":
                 state.enforcement = min(100, state.enforcement + ef.amount * difficulty.enforcementScale)
                 if let ci { state.countries[ci].alert = min(100, state.countries[ci].alert + 30) }
-                news("行贿的事被媒体曝光了，各国执法机构都盯上了你", .bad)
+                news(LS("行贿的事被媒体曝光了，各国执法机构都盯上了你"), .bad)
             case "regionAlert":
                 for i in state.countries.indices where world.countries[i].region == p.region && state.countries[i].penetration > 0 {
                     state.countries[i].alert = min(100, state.countries[i].alert + ef.amount)
                 }
             case "pauseSmuggling":
-                addEffect(kind: "smugglePause", days: Int(ef.amount), target: p.region, value: 0, title: "暂停\(regionName(p.region))走私")
+                addEffect(kind: "smugglePause", days: Int(ef.amount), target: p.region, value: 0, title: LS("暂停{0}走私", regionName(p.region)))
             case "seizureBoost":
-                addEffect(kind: "seizureBoost", days: Int(ef.amount), target: p.region, value: 1.6, title: "\(regionName(p.region))联合严查")
+                addEffect(kind: "seizureBoost", days: Int(ef.amount), target: p.region, value: 1.6, title: LS("{0}联合严查", regionName(p.region)))
             case "passive":
                 state.passiveAdjust += ef.amount
             case "reputation":

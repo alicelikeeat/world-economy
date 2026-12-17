@@ -22,26 +22,26 @@ extension GameEngine {
     }
 
     func canEditRoute(_ id: Int, origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool) -> String? {
-        if state.outcome.isOver { return "这局已经结束了" }
-        guard let r = state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
-        if r.origin == origin && r.dest == dest && r.mode == mode && r.goodID == goodID && r.smuggling == smuggling { return "没有改动" }
-        if origin == dest { return "出发地和目的地不能是同一个国家" }
-        if origin != r.origin && !isBranch(origin) { return "只能从总部或渗透率达到 30% 的分部出发" }
-        if !state.unlockedGoods.contains(goodID) { return "这种货还没解锁" }
-        if goodID == exDef.contraband.goodID && !smuggling { return "违禁品只能走私" }
-        if smuggling && !smugglingAllowed { return "你选了全面合规，不能再走私" }
-        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return "内陆国家没有港口，只能空运或陆运" }
-        if mode == .land && landPath(from: origin, to: dest) == nil { return "两国之间没有陆路相通（最多穿过 5 个国家）" }
-        if state.routes.contains(where: { $0.id != id && $0.origin == origin && $0.dest == dest && $0.mode == mode && $0.goodID == goodID }) { return "已经有一条一样的航线了" }
+        if state.outcome.isOver { return LS("这局已经结束了") }
+        guard let r = state.routes.first(where: { $0.id == id }) else { return LS("这条航线已经不在了") }
+        if r.origin == origin && r.dest == dest && r.mode == mode && r.goodID == goodID && r.smuggling == smuggling { return LS("没有改动") }
+        if origin == dest { return LS("出发地和目的地不能是同一个国家") }
+        if origin != r.origin && !isBranch(origin) { return LS("只能从总部或渗透率达到 30% 的分部出发") }
+        if !state.unlockedGoods.contains(goodID) { return LS("这种货还没解锁") }
+        if goodID == exDef.contraband.goodID && !smuggling { return LS("违禁品只能走私") }
+        if smuggling && !smugglingAllowed { return LS("你选了全面合规，不能再走私") }
+        if mode == .sea && (def(origin)?.port == nil || def(dest)?.port == nil) { return LS("内陆国家没有港口，只能空运或陆运") }
+        if mode == .land && landPath(from: origin, to: dest) == nil { return LS("两国之间没有陆路相通（最多穿过 5 个国家）") }
+        if state.routes.contains(where: { $0.id != id && $0.origin == origin && $0.dest == dest && $0.mode == mode && $0.goodID == goodID }) { return LS("已经有一条一样的航线了") }
         let cost = editCost(r, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling)
-        if state.cash < cost { return "资金不够，改这条航线要 \(Money.format(cost))" }
+        if state.cash < cost { return LS("资金不够，改这条航线要 {0}", Money.format(cost)) }
         return nil
     }
 
     /// 掉个头：目的地也是分部时才行
     func canReverseRoute(_ id: Int) -> String? {
-        guard let r = state.routes.first(where: { $0.id == id }) else { return "这条航线已经不在了" }
-        if !isBranch(r.dest) { return "\(name(r.dest))还不是分部，货不能从那里出发" }
+        guard let r = state.routes.first(where: { $0.id == id }) else { return LS("这条航线已经不在了") }
+        if !isBranch(r.dest) { return LS("{0}还不是分部，货不能从那里出发", name(r.dest)) }
         return canEditRoute(id, origin: r.dest, dest: r.origin, mode: r.mode, goodID: r.goodID, smuggling: r.smuggling)
     }
 
@@ -50,19 +50,19 @@ extension GameEngine {
     mutating func editRoute(_ id: Int, origin: String, dest: String, mode: TransportMode, goodID: String, smuggling: Bool,
                             seaPath: [GeoPoint]?, closed: Set<String>, chokepoints: Set<String>) -> String? {
         if let err = canEditRoute(id, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling) { return err }
-        guard let i = state.routes.firstIndex(where: { $0.id == id }) else { return "这条航线已经不在了" }
+        guard let i = state.routes.firstIndex(where: { $0.id == id }) else { return LS("这条航线已经不在了") }
         let old = state.routes[i]
         let cost = editCost(old, origin: origin, dest: dest, mode: mode, goodID: goodID, smuggling: smuggling)
         var r = old
         if editNeedsReroute(old, origin: origin, dest: dest, mode: mode) {
-            guard let o = def(origin), let d = def(dest) else { return "找不到这个国家" }
+            guard let o = def(origin), let d = def(dest) else { return LS("找不到这个国家") }
             var path: [GeoPoint]
             var transit: [String]? = nil
             if mode == .sea {
-                guard let sp = seaPath, let op = o.port, let dp = d.port else { return "找不到海上航线" }
+                guard let sp = seaPath, let op = o.port, let dp = d.port else { return LS("找不到海上航线") }
                 path = densify([op.point] + sp + [dp.point], maxStepDeg: 1.0)
             } else if mode == .land {
-                guard let via = landPath(from: origin, to: dest) else { return "两国之间没有陆路相通" }
+                guard let via = landPath(from: origin, to: dest) else { return LS("两国之间没有陆路相通") }
                 transit = via
                 path = densify(landPoints(origin: origin, dest: dest, transit: via), maxStepDeg: 0.8)
             } else {
@@ -85,12 +85,12 @@ extension GameEngine {
         }
         r.goodID = goodID
         r.smuggling = smuggling
-        r.lastResult = "刚调整过"
+        r.lastResult = LS("刚调整过")
         state.routes[i] = r
         state.cash -= cost
         if goodID == exDef.contraband.goodID { state.ex.touchedContraband = true }
         let g = cfg.good(goodID)?.name ?? goodID
-        news("调整航线：\(name(origin)) → \(name(dest))，\(mode.name)\(g)\(smuggling ? "（走私）" : "")\(cost > 0 ? "，花了 \(Money.format(cost))" : "")", .info)
+        news(LS("调整航线：{0} → {1}，{2}{3}{4}{5}", name(origin), name(dest), mode.name, g, smuggling ? LS("（走私）") : "", cost > 0 ? LS("，花了 {0}", Money.format(cost)) : ""), .info)
         return nil
     }
 }
@@ -113,14 +113,14 @@ struct AutoManage: Codable, Hashable {
     }
 
     static let areas: [Area] = [
-        Area(id: "events", name: "事件抉择", symbol: "exclamationmark.bubble.fill", detail: "政府要求、突发事件，挑一个能选的"),
-        Area(id: "chase", name: "街头追击", symbol: "figure.run", detail: "替灯塔挑风险最低的逃跑路线"),
-        Area(id: "routes", name: "开航线和护航", symbol: "point.topleft.down.to.point.bottomright.curvepath", detail: "每天最多开一条，危险的航线配护航"),
-        Area(id: "growth", name: "升级和据点", symbol: "sparkles", detail: "买升级、建安全屋、设施和基地，管头目，收影响力，打点监管"),
-        Area(id: "agent", name: "灯塔脱身", symbol: "figure.walk.motion", detail: "包围圈快收紧时转移或假死"),
-        Area(id: "operatives", name: "代理人", symbol: "person.3.fill", detail: "招人、派任务、给不满的人加薪"),
-        Area(id: "market", name: "股市和商战", symbol: "chart.line.uptrend.xyaxis", detail: "洗钱、买指数、还击和结盟"),
-        Area(id: "nation", name: "建国和国家", symbol: "flag.fill", detail: "条件够了就建国，之后游说、管军队"),
+        Area(id: "events", name: LS("事件抉择"), symbol: "exclamationmark.bubble.fill", detail: LS("政府要求、突发事件，挑一个能选的")),
+        Area(id: "chase", name: LS("街头追击"), symbol: "figure.run", detail: LS("替灯塔挑风险最低的逃跑路线")),
+        Area(id: "routes", name: LS("开航线和护航"), symbol: "point.topleft.down.to.point.bottomright.curvepath", detail: LS("每天最多开一条，危险的航线配护航")),
+        Area(id: "growth", name: LS("升级和据点"), symbol: "sparkles", detail: LS("买升级、建安全屋、设施和基地，管头目，收影响力，打点监管")),
+        Area(id: "agent", name: LS("灯塔脱身"), symbol: "figure.walk.motion", detail: LS("包围圈快收紧时转移或假死")),
+        Area(id: "operatives", name: LS("代理人"), symbol: "person.3.fill", detail: LS("招人、派任务、给不满的人加薪")),
+        Area(id: "market", name: LS("股市和商战"), symbol: "chart.line.uptrend.xyaxis", detail: LS("洗钱、买指数、还击和结盟")),
+        Area(id: "nation", name: LS("建国和国家"), symbol: "flag.fill", detail: LS("条件够了就建国，之后游说、管军队")),
     ]
 
     static let defaultScope = ["events", "chase", "routes", "growth", "agent", "operatives", "market"]
@@ -144,7 +144,7 @@ extension GameEngine {
         a.on = on
         a.since = on ? state.dayInt : nil
         state.autoManage = a
-        news(on ? "AI 开始代管你的集团" : "你接回了集团，AI 代管了 \(a.days) 天", .info)
+        news(on ? LS("AI 开始代管你的集团") : LS("你接回了集团，AI 代管了 {0} 天", a.days), .info)
     }
 
     mutating func setAutoScope(_ area: String, _ on: Bool) {

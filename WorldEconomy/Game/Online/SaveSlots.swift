@@ -14,10 +14,10 @@ enum SaveMode: String, Codable {
 
     var name: String {
         switch self {
-        case .normal: return "普通"
-        case .endless: return "无限"
-        case .spectator: return "AI 旁观"
-        case .weekly: return "每周挑战"
+        case .normal: return LS("普通")
+        case .endless: return LS("无限")
+        case .spectator: return LS("AI 旁观")
+        case .weekly: return LS("每周挑战")
         }
     }
 
@@ -53,9 +53,9 @@ struct SaveMeta: Codable, Identifiable, Hashable {
 
     var kindName: String {
         switch kind {
-        case .auto: return "自动存档"
-        case .manual: return "手动存档"
-        case .imported: return "导入的存档"
+        case .auto: return LS("自动存档")
+        case .manual: return LS("手动存档")
+        case .imported: return LS("导入的存档")
         }
     }
 }
@@ -73,10 +73,10 @@ enum SaveError: LocalizedError {
     case notFound, corrupt, wrongFormat, tooNew
     var errorDescription: String? {
         switch self {
-        case .notFound: return "找不到这个存档"
-        case .corrupt: return "这个存档读不出来"
-        case .wrongFormat: return "这不是《暗流》的存档文件"
-        case .tooNew: return "这个存档来自更新版本的《暗流》，先把 app 更新到最新"
+        case .notFound: return LS("找不到这个存档")
+        case .corrupt: return LS("这个存档读不出来")
+        case .wrongFormat: return LS("这不是《暗流》的存档文件")
+        case .tooNew: return LS("这个存档来自更新版本的《暗流》，先把 app 更新到最新")
         }
     }
 }
@@ -263,7 +263,7 @@ enum SaveSlots {
     @MainActor @discardableResult
     static func duplicate(_ id: String) -> SaveMeta? {
         guard let s = read(id)?.state, let m = meta(id) else { return nil }
-        let copy = create(s, name: "\(m.name) 副本", kind: .manual)
+        let copy = create(s, name: LS("{0} 副本", m.name), kind: .manual)
         if let copy, let t = try? Data(contentsOf: thumbURL(id)) { try? t.write(to: thumbURL(copy.id)) }
         return copy
     }
@@ -286,8 +286,8 @@ enum SaveSlots {
 
     static func exportFilename(_ id: String) -> String {
         let m = meta(id)
-        let name = (m?.name ?? "存档").replacingOccurrences(of: "/", with: "-")
-        return "暗流存档-\(name)-第\(m?.day ?? 0)天"
+        let name = (m?.name ?? LS("存档")).replacingOccurrences(of: "/", with: "-")
+        return LS("暗流存档-{0}-第{1}天", name, m?.day ?? 0)
     }
 
     @MainActor

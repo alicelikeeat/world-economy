@@ -92,18 +92,18 @@ extension GameEngine {
     }
 
     func canMakeBase(house id: Int) -> String? {
-        guard let d = basesDef else { return "这个版本没有基地" }
-        guard state.safehouses.contains(where: { $0.id == id }) else { return "找不到这间安全屋" }
-        if base(house: id) != nil { return "这里已经是基地了" }
-        if bases.count >= baseCap { return "基地最多 \(baseCap) 个，渗透过三成的国家多了能再加" }
-        if state.cash < d.cost(toLevel: 1) { return "改建要 \(Money.format(d.cost(toLevel: 1)))" }
+        guard let d = basesDef else { return LS("这个版本没有基地") }
+        guard state.safehouses.contains(where: { $0.id == id }) else { return LS("找不到这间安全屋") }
+        if base(house: id) != nil { return LS("这里已经是基地了") }
+        if bases.count >= baseCap { return LS("基地最多 {0} 个，渗透过三成的国家多了能再加", baseCap) }
+        if state.cash < d.cost(toLevel: 1) { return LS("改建要 {0}", Money.format(d.cost(toLevel: 1))) }
         return nil
     }
 
     func canUpgradeBase(_ id: Int) -> String? {
-        guard let d = basesDef, let b = base(id) else { return "找不到基地" }
-        if b.level >= 5 { return "已经是最高级" }
-        if state.cash < d.cost(toLevel: b.level + 1) { return "资金不够" }
+        guard let d = basesDef, let b = base(id) else { return LS("找不到基地") }
+        if b.level >= 5 { return LS("已经是最高级") }
+        if state.cash < d.cost(toLevel: b.level + 1) { return LS("资金不够") }
         return nil
     }
 
@@ -148,7 +148,7 @@ extension GameEngine {
         return (b.heat - d.arrestHeat) * d.arrestRate * (1 - 0.5 * boss.stealth) * max(0.3, 1 - 0.15 * police)
     }
 
-    func baseName(_ b: Base) -> String { "\(b.city)基地" }
+    func baseName(_ b: Base) -> String { LS("{0}基地", b.city) }
 
     /// 提拔候选：待命的代理人
     func promotable(for b: Base) -> [Operative] {
@@ -177,14 +177,14 @@ extension GameEngine {
         state.cash -= d.cost(toLevel: 1)
         let b = Base(id: state.nextID, houseID: h.id, country: h.country, city: h.city ?? name(h.country),
                      point: housePoint(h), founded: state.dayInt, lastActDay: state.dayInt,
-                     log: ["第 \(state.dayInt) 天：安全屋改建成基地"])
+                     log: [LS("第 {0} 天：安全屋改建成基地", state.dayInt)])
         state.nextID += 1
         var w = baseWorld
         w.bases.append(b)
         state.baseWorld = w
         withBase(b.id) { $0.candidates = nil }
         refreshCandidates(b.id)
-        news("\(b.city)的安全屋改建成了基地，还缺一个头目", .good)
+        news(LS("{0}的安全屋改建成了基地，还缺一个头目", b.city), .good)
         return true
     }
 
@@ -195,9 +195,9 @@ extension GameEngine {
         let lv = b.level + 1
         withBaseOn(id) {
             $0.level = lv
-            $0.log.append("第 \($1) 天：升到 \(lv) 级")
+            $0.log.append(LS("第 {0} 天：升到 {1} 级", $1, lv))
         }
-        news("\(baseName(b))升到 \(lv) 级", .good)
+        news(LS("{0}升到 {1} 级", baseName(b), lv), .good)
         return true
     }
 
@@ -209,7 +209,7 @@ extension GameEngine {
         let faithIDs = faiths.map(\.id)
         var out: [BaseBoss] = []
         for _ in 0..<d.candidateCount {
-            let n = names.isEmpty ? "无名" : names.remove(at: state.rng.int(names.count))
+            let n = names.isEmpty ? LS("无名") : names.remove(at: state.rng.int(names.count))
             var c = BaseBoss(name: n, origin: "local",
                              business: 0.2 + state.rng.double() * 0.65,
                              stealth: 0.2 + state.rng.double() * 0.65,
@@ -223,9 +223,9 @@ extension GameEngine {
     }
 
     func canHireBoss(_ id: Int) -> String? {
-        guard let d = basesDef, let b = base(id) else { return "找不到基地" }
-        if b.boss != nil { return "已经有头目了" }
-        if state.cash < d.candidateCost { return "资金不够" }
+        guard let d = basesDef, let b = base(id) else { return LS("找不到基地") }
+        if b.boss != nil { return LS("已经有头目了") }
+        if state.cash < d.candidateCost { return LS("资金不够") }
         return nil
     }
 
@@ -238,9 +238,9 @@ extension GameEngine {
         withBaseOn(id) {
             $0.boss = boss
             $0.candidates = nil
-            $0.log.append("第 \($1) 天：请来当地的「\(boss.name)」当头目")
+            $0.log.append(LS("第 {0} 天：请来当地的「{1}」当头目", $1, boss.name))
         }
-        news("「\(boss.name)」当上了\(b.city)基地的头目", .good)
+        news(LS("「{0}」当上了{1}基地的头目", boss.name, b.city), .good)
         return true
     }
 
@@ -252,16 +252,16 @@ extension GameEngine {
         withBaseOn(id) {
             $0.boss = boss
             $0.candidates = nil
-            $0.log.append("第 \($1) 天：代理人「\(boss.name)」升为头目")
+            $0.log.append(LS("第 {0} 天：代理人「{1}」升为头目", $1, boss.name))
         }
-        news("代理人「\(o.codename)」升为\(b.city)基地的头目", .good)
+        news(LS("代理人「{0}」升为{1}基地的头目", o.codename, b.city), .good)
         return true
     }
 
     mutating func setBaseStance(_ id: Int, _ s: String) {
         guard let b = base(id), b.stance != s else { return }
         let n = basesDef?.stance(s).name ?? s
-        withBaseOn(id) { $0.stance = s; $0.log.append("第 \($1) 天：改成「\(n)」") }
+        withBaseOn(id) { $0.stance = s; $0.log.append(LS("第 {0} 天：改成「{1}」", $1, n)) }
     }
 
     mutating func setBaseCut(_ id: Int, _ c: String) {
@@ -272,14 +272,14 @@ extension GameEngine {
         withBaseOn(id) {
             $0.cut = c
             if hit != 0, $0.boss != nil { $0.boss!.loyalty = max(0, $0.boss!.loyalty + hit) }
-            $0.log.append("第 \($1) 天：分成改成「\(n)」")
+            $0.log.append(LS("第 {0} 天：分成改成「{1}」", $1, n))
         }
     }
 
     func canBonus(_ id: Int) -> String? {
-        guard let d = basesDef, let b = base(id), b.boss != nil else { return "还没有头目" }
-        if let l = b.lastBonusDay, state.dayInt - l < d.bonusCooldown { return "\(d.bonusCooldown - (state.dayInt - l)) 天后才能再给" }
-        if state.cash < d.bonusCost { return "资金不够" }
+        guard let d = basesDef, let b = base(id), b.boss != nil else { return LS("还没有头目") }
+        if let l = b.lastBonusDay, state.dayInt - l < d.bonusCooldown { return LS("{0} 天后才能再给", d.bonusCooldown - (state.dayInt - l)) }
+        if state.cash < d.bonusCost { return LS("资金不够") }
         return nil
     }
 
@@ -289,7 +289,7 @@ extension GameEngine {
         withBaseOn(id) {
             $0.boss!.loyalty = min(100, $0.boss!.loyalty + d.bonusLoyalty)
             $0.lastBonusDay = $1
-            $0.log.append("第 \($1) 天：给头目发了红包")
+            $0.log.append(LS("第 {0} 天：给头目发了红包", $1))
         }
     }
 
@@ -298,7 +298,7 @@ extension GameEngine {
         let a = min(amount, state.cash, max(0, d.cap(b.level) - b.treasury))
         guard a > 0 else { return }
         state.cash -= a
-        withBaseOn(id) { $0.treasury += a; $0.log.append("第 \($1) 天：你往金库放了 \(Money.format(a))") }
+        withBaseOn(id) { $0.treasury += a; $0.log.append(LS("第 {0} 天：你往金库放了 {1}", $1, Money.format(a))) }
     }
 
     /// 从金库拿钱：拿得多头目不高兴
@@ -309,7 +309,7 @@ extension GameEngine {
         withBaseOn(id) {
             $0.treasury -= a
             if $0.boss != nil { $0.boss!.loyalty = max(0, $0.boss!.loyalty - 5) }
-            $0.log.append("第 \($1) 天：你从金库拿走 \(Money.format(a))")
+            $0.log.append(LS("第 {0} 天：你从金库拿走 {1}", $1, Money.format(a)))
         }
     }
 
@@ -319,21 +319,21 @@ extension GameEngine {
         if boss.loyalty < 40 && state.rng.chance(0.5) {
             addExposure(5)
             if let ci = idx(b.country) { state.countries[ci].alert = min(100, state.countries[ci].alert + 6) }
-            news("被换掉的「\(boss.name)」到处说你的坏话，\(name(b.country))的警方听到了风声", .bad)
+            news(LS("被换掉的「{0}」到处说你的坏话，{1}的警方听到了风声", boss.name, name(b.country)), .bad)
         } else {
-            news("「\(boss.name)」交出了\(b.city)基地", .info)
+            news(LS("「{0}」交出了{1}基地", boss.name, b.city), .info)
         }
         withBaseOn(id) {
             $0.boss = nil
-            $0.log.append("第 \($1) 天：换掉了头目「\(boss.name)」")
+            $0.log.append(LS("第 {0} 天：换掉了头目「{1}」", $1, boss.name))
         }
         refreshCandidates(id)
     }
 
     func canTurf(_ id: Int) -> String? {
-        guard let b = base(id), b.boss != nil else { return "还没有头目" }
-        if b.treasury < 20 { return "金库至少要有 \(Money.format(20))" }
-        if turfTarget(b) == nil { return "附近没有对手的地盘" }
+        guard let b = base(id), b.boss != nil else { return LS("还没有头目") }
+        if b.treasury < 20 { return LS("金库至少要有 {0}", Money.format(20)) }
+        if turfTarget(b) == nil { return LS("附近没有对手的地盘") }
         return nil
     }
 
@@ -368,7 +368,7 @@ extension GameEngine {
         if !lost.isEmpty {
             w.bases.removeAll { !houseIDs.contains($0.houseID) }
             state.baseWorld = w
-            for b in lost { news("\(b.city)的安全屋被端，基地也跟着没了\(b.treasury > 1 ? "，金库里的 \(Money.format(b.treasury)) 被没收" : "")", .bad) }
+            for b in lost { news(LS("{0}的安全屋被端，基地也跟着没了{1}", b.city, b.treasury > 1 ? LS("，金库里的 {0} 被没收", Money.format(b.treasury)) : ""), .bad) }
         }
         let day = state.dayInt
         for b in bases {
@@ -410,7 +410,7 @@ extension GameEngine {
             guard let nb = base(ib), let nboss = nb.boss else { continue }
             if nboss.loyalty < 35 && nboss.warned != true {
                 withBase(ib) { $0.boss!.warned = true }
-                news("「\(nboss.name)」最近不太听话，\(nb.city)基地交上来的账越来越含糊", .warn)
+                news(LS("「{0}」最近不太听话，{1}基地交上来的账越来越含糊", nboss.name, nb.city), .warn)
             }
             if nboss.loyalty < d.defectLoyalty, state.rng.chance((d.defectLoyalty - nboss.loyalty) / 500 * (0.5 + nboss.ambition)) {
                 bossDefects(ib); continue
@@ -428,7 +428,7 @@ extension GameEngine {
         let maxC = d.maxContacts(b.level)
         let wantContact = b.contacts.count < maxC && b.treasury >= d.contactCost && (state.rng.chance(0.35 + 0.3 * boss.network) || b.stance == "stealth")
         if b.stance == "stealth" && !wantContact {
-            withBaseOn(id) { $0.log.append("第 \($1) 天：「\(boss.name)」按兵不动") }
+            withBaseOn(id) { $0.log.append(LS("第 {0} 天：「{1}」按兵不动", $1, boss.name)) }
             trimBaseLog(id); return
         }
         if wantContact {
@@ -447,13 +447,13 @@ extension GameEngine {
                 $0.treasury -= d.contactCost
                 $0.contacts.append(ct)
                 $0.heat = min(100, $0.heat + st.heatPerAct * 0.4)
-                $0.log.append("第 \($1) 天：在\(cn)结交了一位\(ct.name)")
+                $0.log.append(LS("第 {0} 天：在{1}结交了一位{2}", $1, cn, ct.name))
             }
             trimBaseLog(id); return
         }
         // 扩张
         guard b.treasury >= d.expandCost else {
-            withBaseOn(id) { $0.log.append("第 \($1) 天：金库不够，没法扩张") }
+            withBaseOn(id) { $0.log.append(LS("第 {0} 天：金库不够，没法扩张", $1)) }
             trimBaseLog(id); return
         }
         let reach = baseReach(b)
@@ -482,7 +482,7 @@ extension GameEngine {
             $0.treasury -= d.expandCost
             $0.expanded[target, default: 0] += gain
             $0.heat = min(100, $0.heat + st.heatPerAct)
-            $0.log.append("第 \($1) 天：「\(boss.name)」在\(tn)铺开了生意")
+            $0.log.append(LS("第 {0} 天：「{1}」在{2}铺开了生意", $1, boss.name, tn))
         }
         trimBaseLog(id)
     }
@@ -505,9 +505,9 @@ extension GameEngine {
             withBaseOn(id) {
                 $0.heat = min(100, $0.heat + 6)
                 $0.boss!.loyalty = min(100, $0.boss!.loyalty + 3)
-                $0.log.append("第 \($1) 天：在\(place)和\(r.short)抢地盘，赢了")
+                $0.log.append(LS("第 {0} 天：在{1}和{2}抢地盘，赢了", $1, place, r.short))
             }
-            news("\(b.city)基地的「\(boss.name)」在\(place)从\(r.name)手里抢下一块地盘", .good)
+            news(LS("{0}基地的「{1}」在{2}从{3}手里抢下一块地盘", b.city, boss.name, place, r.name), .good)
         } else {
             var w = baseWorld; w.turfLost += 1; state.baseWorld = w
             let lostContact = b.contacts.isEmpty || !state.rng.chance(0.4) ? nil : b.contacts[state.rng.int(b.contacts.count)]
@@ -515,10 +515,10 @@ extension GameEngine {
                 $0.treasury *= 0.7
                 $0.heat = min(100, $0.heat + 12)
                 if let c = lostContact { $0.contacts.removeAll { $0.id == c.id } }
-                $0.log.append("第 \($1) 天：在\(place)和\(r.short)抢地盘，输了\(lostContact.map { "，丢了一位\($0.name)" } ?? "")")
+                $0.log.append(LS("第 {0} 天：在{1}和{2}抢地盘，输了{3}", $1, place, r.short, lostContact.map { LS("，丢了一位{0}", $0.name) } ?? ""))
             }
             if let ci = idx(country) { state.countries[ci].alert = min(100, state.countries[ci].alert + 4) }
-            news("\(b.city)基地在\(place)和\(r.name)起了冲突，吃了亏", .bad)
+            news(LS("{0}基地在{1}和{2}起了冲突，吃了亏", b.city, place, r.name), .bad)
         }
         trimBaseLog(id)
     }
@@ -543,10 +543,10 @@ extension GameEngine {
             $0.treasury *= 0.5
             $0.heat = 30
             $0.contacts.removeAll { ex.contains($0.id) }
-            $0.log.append("第 \($1) 天：头目「\(boss.name)」被抓\(exposed.isEmpty ? "" : "，\(exposed.count) 位人脉暴露")")
+            $0.log.append(LS("第 {0} 天：头目「{1}」被抓{2}", $1, boss.name, exposed.isEmpty ? "" : LS("，{0} 位人脉暴露", exposed.count)))
         }
         refreshCandidates(id)
-        news("\(name(b.country))警方抓走了\(b.city)基地的头目「\(boss.name)」\(exposed.isEmpty ? "" : "，\(exposed.count) 位人脉跟着暴露")\(talks ? "。他开口了，灯塔的身份更危险" : "")", .bad)
+        news(LS("{0}警方抓走了{1}基地的头目「{2}」{3}{4}", name(b.country), b.city, boss.name, exposed.isEmpty ? "" : LS("，{0} 位人脉跟着暴露", exposed.count), talks ? LS("。他开口了，灯塔的身份更危险") : ""), .bad)
     }
 
     mutating func bossDefects(_ id: Int) {
@@ -574,8 +574,8 @@ extension GameEngine {
             if let n = state.safehouses.first { state.agent.location = n.country }
         }
         addExposure(boss.loyalty < 10 ? 10 : 5)
-        let dest = to.map { "投奔了\($0.name)" } ?? "自立门户"
-        news("「\(boss.name)」带着\(b.city)基地和金库里的 \(Money.format(b.treasury)) \(dest)", .bad)
+        let dest = to.map { LS("投奔了{0}", $0.name) } ?? LS("自立门户")
+        news(LS("「{0}」带着{1}基地和金库里的 {2} {3}", boss.name, b.city, Money.format(b.treasury), dest), .bad)
     }
 
     mutating func rivalBasesDaily() {
@@ -601,7 +601,7 @@ extension GameEngine {
                     state.nextID += 1
                     w.rivalBases.append(rb)
                     if rivalsIn(c).count > 0 || (cstate(c)?.penetration ?? 0) > 0.05 {
-                        news("\(r.name)在\(rb.city)立了一个基地", .warn)
+                        news(LS("{0}在{1}立了一个基地", r.name, rb.city), .warn)
                     }
                 }
             }
@@ -631,7 +631,7 @@ extension GameEngine {
         let gone = Set(removed.map(\.id))
         w.rivalBases.removeAll { gone.contains($0.id) }
         state.baseWorld = w
-        for rb in removed { news("警方端掉了\(rival(rb.rival)?.name ?? "对手")在\(rb.city)的基地", .info) }
+        for rb in removed { news(LS("警方端掉了{0}在{1}的基地", rival(rb.rival)?.name ?? LS("对手"), rb.city), .info) }
     }
 
     // MARK: 小工具

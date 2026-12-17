@@ -117,7 +117,7 @@ struct AchievementsSheet: View {
                     .padding(16)
                 }
             }
-            .navigationTitle("勋章墙")
+            .navigationTitle(LS("勋章墙"))
             .navigationBarTitleDisplayMode(.inline)
         }
         .legacySheetGlass()
@@ -128,15 +128,15 @@ struct AchievementsSheet: View {
         return VStack(alignment: .leading, spacing: 8) {
             HStack(alignment: .firstTextBaseline) {
                 Text("\(all.got)").font(.system(size: 40, weight: .heavy, design: .rounded)).monospacedDigit().glassText(GameColor.amber)
-                Text("/ \(all.total) 枚").font(.headline).glassText(.white.opacity(0.7))
+                Text(LS("/ {0} 枚", all.total)).font(.headline).glassText(.white.opacity(0.7))
                 Spacer()
                 if let t = store.title {
-                    Label("称号 · \(t)", systemImage: "sparkles").font(.caption.weight(.bold)).glassText(GameColor.purple)
+                    Label(LS("称号 · {0}", t), systemImage: "sparkles").font(.caption.weight(.bold)).glassText(GameColor.purple)
                         .padding(.horizontal, 10).padding(.vertical, 5).gameCapsule(tint: GameColor.purple)
                 }
             }
             GlassMeter(value: Double(all.got) / Double(max(1, all.total)), color: GameColor.amber, height: 6)
-            Text("开过作弊的局、AI 旁观的局都不算。传说勋章在拿到之前不显示条件。")
+            Text(LS("开过作弊的局、AI 旁观的局都不算。传说勋章在拿到之前不显示条件。"))
                 .font(.caption).glassText(.white.opacity(0.65)).fixedSize(horizontal: false, vertical: true)
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: GameColor.amber)
@@ -151,7 +151,7 @@ struct AchievementsSheet: View {
                 } label: {
                     VStack(spacing: 2) {
                         Image(systemName: AchievementDef.categorySymbol(c)).font(.system(size: 14, weight: .semibold))
-                        Text(AchievementDef.categoryName(c)).font(.caption2.weight(.semibold))
+                        Text(LD(AchievementDef.categoryName(c))).font(.caption2.weight(.semibold))
                         Text("\(n.got)/\(n.total)").font(.system(size: 9, weight: .semibold)).monospacedDigit()
                     }
                     .glassText(category == c ? GameColor.amber : .white.opacity(0.75))
@@ -180,18 +180,18 @@ struct AchievementsSheet: View {
             GlassMedal(a: a, earned: got)
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
-                    Text(secret ? "？？？" : a.name).font(.subheadline.weight(.bold)).glassText(got ? .white : .white.opacity(0.6))
-                    Text(a.tierName).font(.caption2.weight(.heavy)).glassText(MedalStyle.color(a.tier))
+                    Text(LD(secret ? LS("？？？") : a.name)).font(.subheadline.weight(.bold)).glassText(got ? .white : .white.opacity(0.6))
+                    Text(LD(a.tierName)).font(.caption2.weight(.heavy)).glassText(MedalStyle.color(a.tier))
                         .padding(.horizontal, 6).padding(.vertical, 1).gameCapsule()
                     if a.isHidden { Image(systemName: "eye.slash").font(.caption2).glassText(.white.opacity(0.5)) }
                 }
-                Text(secret ? "隐藏成就。达成之后才知道是什么。" : a.text).font(.caption).glassText(.white.opacity(got ? 0.8 : 0.55))
+                Text(LD(secret ? LS("隐藏成就。达成之后才知道是什么。") : a.text)).font(.caption).glassText(.white.opacity(got ? 0.8 : 0.55))
                     .fixedSize(horizontal: false, vertical: true)
                 if let rec {
-                    Text("\(rec.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN")))) · 总部\(world.country(rec.hq)?.name ?? rec.hq) · 第 \(rec.day) 天 · \(cfg.difficulty(rec.difficulty).name)")
+                    Text(LS("{0} · 总部{1} · 第 {2} 天 · {3}", rec.date.formatted(.dateTime.year().month().day().locale(Locale(identifier: "zh_CN"))), world.country(rec.hq)?.name ?? rec.hq, rec.day, cfg.difficulty(rec.difficulty).name))
                         .font(.caption2).monospacedDigit().glassText(MedalStyle.color(a.tier).opacity(0.9))
                 }
-                if let r = a.reward, !secret { Text(rewardText(r)).font(.caption2.weight(.semibold)).glassText(GameColor.purple) }
+                if let r = a.reward, !secret { Text(LD(rewardText(r))).font(.caption2.weight(.semibold)).glassText(GameColor.purple) }
             }
             Spacer(minLength: 0)
         }
@@ -202,24 +202,24 @@ struct AchievementsSheet: View {
     }
 
     private func rewardText(_ r: String) -> String {
-        if r == "title" { return "奖励：称号" }
-        if r.hasPrefix("start:"), let o = cfg.expansion.startOption(String(r.dropFirst(6))) { return "奖励：开局选项「\(o.name)」" }
+        if r == "title" { return LS("奖励：称号") }
+        if r.hasPrefix("start:"), let o = cfg.expansion.startOption(String(r.dropFirst(6))) { return LS("奖励：开局选项「{0}」", o.name) }
         return ""
     }
 
     private var rewards: some View {
         VStack(alignment: .leading, spacing: 8) {
-            Text("奖励只改开局和难度，不改数值强弱").font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
+            Text(LS("奖励只改开局和难度，不改数值强弱")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
             ForEach(cfg.expansion.startOptions) { o in
                 let on = store.has(o.from)
                 HStack(spacing: 8) {
                     Image(systemName: on ? "checkmark.seal.fill" : "lock.fill").glassText(on ? GameColor.mint : .white.opacity(0.4))
-                    Text("\(o.name)：\(o.text)").font(.caption).glassText(on ? .white : .white.opacity(0.5))
+                    Text(LS("{0}：{1}", o.name, o.text)).font(.caption).glassText(on ? .white : .white.opacity(0.5))
                 }
             }
             HStack(spacing: 8) {
                 Image(systemName: store.legendEarned ? "checkmark.seal.fill" : "lock.fill").glassText(store.legendEarned ? GameColor.coral : .white.opacity(0.4))
-                Text("噩梦难度：拿到任意一枚传说勋章后解锁").font(.caption).glassText(store.legendEarned ? .white : .white.opacity(0.5))
+                Text(LS("噩梦难度：拿到任意一枚传说勋章后解锁")).font(.caption).glassText(store.legendEarned ? .white : .white.opacity(0.5))
             }
         }
         .padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22)
@@ -233,9 +233,9 @@ struct MedalToast: View {
         HStack(spacing: 12) {
             GlassMedal(a: a, earned: true, size: 42)
             VStack(alignment: .leading, spacing: 2) {
-                Text("成就解锁 · \(AchievementDef.categoryName(a.category))").font(.caption2.weight(.semibold)).glassText(MedalStyle.color(a.tier))
-                Text(a.name).font(.headline).glassText()
-                Text(a.text).font(.caption2).lineLimit(2).glassText(.white.opacity(0.75))
+                Text(LS("成就解锁 · {0}", AchievementDef.categoryName(a.category))).font(.caption2.weight(.semibold)).glassText(MedalStyle.color(a.tier))
+                Text(LD(a.name)).font(.headline).glassText()
+                Text(LD(a.text)).font(.caption2).lineLimit(2).glassText(.white.opacity(0.75))
             }
             Spacer(minLength: 0)
         }

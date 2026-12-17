@@ -105,9 +105,9 @@ extension GameEngine {
     var reportCost: Double { rivalDef.reportInfluence }
 
     func canCounter(_ id: String) -> String? {
-        guard let r = rival(id), r.relation == .rival else { return "它已经不是对手了" }
-        if sharedCountries(r).isEmpty { return "你们还没有在同一个国家碰面" }
-        if state.cash < rivalDef.counterCost { return "资金不够" }
+        guard let r = rival(id), r.relation == .rival else { return LS("它已经不是对手了") }
+        if sharedCountries(r).isEmpty { return LS("你们还没有在同一个国家碰面") }
+        if state.cash < rivalDef.counterCost { return LS("资金不够") }
         return nil
     }
 
@@ -127,14 +127,14 @@ extension GameEngine {
         rs[i].grudge += 15
         state.rivals = rs
         shockStock(id, -0.05)
-        news("你在和\(rs[i].name)碰面的市场全线压价", .info)
+        news(LS("你在和{0}碰面的市场全线压价", rs[i].name), .info)
         return true
     }
 
     func canReport(_ id: String) -> String? {
-        guard let r = rival(id), r.relation != .destroyed, r.relation != .acquired else { return "它已经不在了" }
-        if r.relation == .allied { return "盟友不能举报" }
-        if state.influence < reportCost { return "影响力不够，要 \(Int(reportCost))" }
+        guard let r = rival(id), r.relation != .destroyed, r.relation != .acquired else { return LS("它已经不在了") }
+        if r.relation == .allied { return LS("盟友不能举报") }
+        if state.influence < reportCost { return LS("影响力不够，要 {0}", Int(reportCost)) }
         return nil
     }
 
@@ -149,7 +149,7 @@ extension GameEngine {
         state.rivals = rs
         shockStock(id, -0.12 - state.rng.double() * 0.08)
         if let ci = idx(rs[i].hq) { state.countries[ci].alert = min(100, state.countries[ci].alert + 4) }
-        news("你匿名举报了\(rs[i].name)，它的仓库被查了好几处", .info)
+        news(LS("你匿名举报了{0}，它的仓库被查了好几处", rs[i].name), .info)
         checkRivalCollapse(id)
         return true
     }
@@ -158,9 +158,9 @@ extension GameEngine {
     func acquireCost(_ r: RivalGroup) -> Double { max(rivalDef.acquireFloor ?? 40, (rivalValuation(r) * rivalDef.acquirePremium).rounded()) }
 
     func canAlly(_ id: String) -> String? {
-        guard let r = rival(id), r.relation == .rival else { return "现在不能结盟" }
-        if r.grudge > 60 { return "\(r.short)还记着你的仇" }
-        if state.cash < allyCost(r) { return "资金不够" }
+        guard let r = rival(id), r.relation == .rival else { return LS("现在不能结盟") }
+        if r.grudge > 60 { return LS("{0}还记着你的仇", r.short) }
+        if state.cash < allyCost(r) { return LS("资金不够") }
         return nil
     }
 
@@ -172,13 +172,13 @@ extension GameEngine {
         rs[i].allyUntil = state.dayInt + rivalDef.allyDays
         rs[i].priceWar = [:]
         state.rivals = rs
-        news("你和\(rs[i].name)握手言和，半年内互不拆台", .good)
+        news(LS("你和{0}握手言和，半年内互不拆台", rs[i].name), .good)
         return true
     }
 
     func canAcquire(_ id: String) -> String? {
-        guard let r = rival(id), r.relation == .rival || r.relation == .allied else { return "现在不能收购" }
-        if state.cash < acquireCost(r) { return "资金不够，要 \(Money.format(acquireCost(r)))" }
+        guard let r = rival(id), r.relation == .rival || r.relation == .allied else { return LS("现在不能收购") }
+        if state.cash < acquireCost(r) { return LS("资金不够，要 {0}", Money.format(acquireCost(r))) }
         return nil
     }
 
@@ -202,7 +202,7 @@ extension GameEngine {
             state.market = m
         }
         state.influence += 2
-        news("你收购了\(rs[i].name)，它的网络并进了你的生意", .good)
+        news(LS("你收购了{0}，它的网络并进了你的生意", rs[i].name), .good)
         return true
     }
 
@@ -238,7 +238,7 @@ extension GameEngine {
             rs[i].relation = .destroyed
             rs[i].presence = [:]
             state.rivals = rs
-            news("\(rs[i].name)被各国联手查封，彻底倒了", .warn)
+            news(LS("{0}被各国联手查封，彻底倒了", rs[i].name), .warn)
         }
     }
 
@@ -274,7 +274,7 @@ extension GameEngine {
             if r.relation == .allied, let u = r.allyUntil, day >= u {
                 r.relation = .rival
                 r.allyUntil = nil
-                news("你和\(r.name)的盟约到期了", .info)
+                news(LS("你和{0}的盟约到期了", r.name), .info)
             }
             // 扩张：份额高的国家往邻国铺，有钱就跳去大经济体
             let expand = boost * d.expandChance * (lv?.expand ?? 1) * (r.personality == "expansion" ? 1.6 : r.personality == "cautious" ? 0.7 : 1)
@@ -304,7 +304,7 @@ extension GameEngine {
                 if let t = target {
                     r.presence[t] = d.entryPresence ?? 0.03
                     r.cash -= d.entryCost ?? 8
-                    r.lastMove = "进入\(name(t))"
+                    r.lastMove = LS("进入{0}", name(t))
                 }
             }
             r.peak = max(r.peak, rivalValuation(r))
@@ -337,9 +337,9 @@ extension GameEngine {
                 let c = shared[state.rng.int(shared.count)]
                 if state.rng.chance(0.55) {
                     // 价格战
-                    let mv = "在\(name(c))压价"
+                    let mv = LS("在{0}压价", name(c))
                     rivalUpdate(r.id) { $0.priceWar[c] = day + d.priceWarDays; $0.lastMove = mv }
-                    news("\(r.name)在\(name(c))大幅压价，抢你的客户", .warn)
+                    news(LS("{0}在{1}大幅压价，抢你的客户", r.name, name(c)), .warn)
                 } else {
                     // 举报你
                     if let ci = idx(c) {
@@ -347,9 +347,9 @@ extension GameEngine {
                         bumpOversight(ci, .police, 0.3)
                     }
                     state.enforcement = min(100, state.enforcement + d.reportEnforcement * difficulty.enforcementScale)
-                    let mv = "向\(name(c))警方举报你"
+                    let mv = LS("向{0}警方举报你", name(c))
                     rivalUpdate(r.id) { $0.lastMove = mv }
-                    news("\(r.name)向\(name(c))警方匿名举报了你的货", .bad)
+                    news(LS("{0}向{1}警方匿名举报了你的货", r.name, name(c)), .bad)
                     // 偶尔挖你的代理人
                     if var ops = state.operatives, let k = ops.indices.filter({ ops[$0].status == .idle }).first {
                         ops[k].loyalty = max(0, ops[k].loyalty - 12)
@@ -362,14 +362,14 @@ extension GameEngine {
                 if let c = common.first {
                     if state.rng.chance(0.5) {
                         rivalUpdate(o.id) { $0.presence[c] = max(0, ($0.presence[c] ?? 0) - 0.06) }
-                        let mv = "在\(name(c))和\(o.short)打价格战"
+                        let mv = LS("在{0}和{1}打价格战", name(c), o.short)
                         rivalUpdate(r.id) { $0.priceWar[c] = day + d.priceWarDays; $0.lastMove = mv }
-                        news("\(r.name)和\(o.name)在\(name(c))打起了价格战", .info)
+                        news(LS("{0}和{1}在{2}打起了价格战", r.name, o.name, name(c)), .info)
                     } else {
                         rivalUpdate(o.id) { $0.heat = min(100, $0.heat + 18) }
-                        rivalUpdate(r.id) { $0.lastMove = "举报了\(o.short)" }
+                        rivalUpdate(r.id) { $0.lastMove = LS("举报了{0}", o.short) }
                         shockStock(o.id, -0.08)
-                        news("\(r.name)举报了\(o.name)", .info)
+                        news(LS("{0}举报了{1}", r.name, o.name), .info)
                         checkRivalCollapse(o.id)
                     }
                 } else if r.cash > rivalValuation(o) * 1.4 && state.rng.chance(0.25) {
@@ -378,10 +378,10 @@ extension GameEngine {
                     rivalUpdate(r.id) { me in
                         for (c, p) in o.presence { me.presence[c] = min(1, (me.presence[c] ?? 0) + p * 0.6) }
                         me.cash -= price
-                        me.lastMove = "收购了\(o.short)"
+                        me.lastMove = LS("收购了{0}", o.short)
                     }
                     rivalUpdate(o.id) { $0.relation = .destroyed; $0.presence = [:] }
-                    news("\(r.name)吞并了\(o.name)", .warn)
+                    news(LS("{0}吞并了{1}", r.name, o.name), .warn)
                 }
             }
         }
@@ -401,7 +401,7 @@ extension GameEngine {
 
     /// 旁观和普通模式都用：现在谁领先（你的集团 + 各对手）
     var standings: [(name: String, value: Double, countries: Int, alive: Bool, me: Bool)] {
-        var out = [(name: "暗流（灯塔）", value: netWorth, countries: countriesAtTarget, alive: !state.outcome.isOver || state.outcome == .won, me: true)]
+        var out = [(name: LS("暗流（灯塔）"), value: netWorth, countries: countriesAtTarget, alive: !state.outcome.isOver || state.outcome == .won, me: true)]
         for r in rivals where r.relation != .acquired {
             out.append((r.name, rivalValuation(r), rivalShare(r), r.relation != .destroyed, false))
         }
