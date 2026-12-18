@@ -6,7 +6,7 @@ a 2:1 global map (equirectangular), at least 1024 px wide, and marked public dom
 the app draws a procedural texture instead, so a miss never breaks the build.
 Usage: fetch_planets.py <output dir>
 """
-import json, os, subprocess, sys, urllib.parse, urllib.request
+import json, os, subprocess, sys, time, urllib.error, urllib.parse, urllib.request
 
 API = "https://commons.wikimedia.org/w/api.php"
 UA = "WorldEconomyCI/1.0 (GitHub Actions build)"
@@ -32,11 +32,28 @@ BODIES = {
 }
 
 
+def get(url, timeout):
+    """GET with polite pacing and backoff on HTTP 429 / 5xx (Wikimedia rate limits)."""
+    delay = 3
+    for attempt in range(6):
+        time.sleep(1.5)
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": UA})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.HTTPError as e:
+            if e.code in (429, 500, 502, 503, 504) and attempt < 5:
+                wait = int(e.headers.get("Retry-After") or delay) if (e.headers.get("Retry-After") or "").isdigit() else delay
+                print(f"  HTTP {e.code}, waiting {wait}s")
+                time.sleep(min(wait, 60))
+                delay *= 2
+                continue
+            raise
+
+
 def api(params):
     params = dict(params, format="json", formatversion="2")
-    req = urllib.request.Request(API + "?" + urllib.parse.urlencode(params), headers={"User-Agent": UA})
-    with urllib.request.urlopen(req, timeout=40) as r:
-        return json.load(r)
+    return json.loads(get(API + "?" + urllib.parse.urlencode(params), 40))
 
 
 def info(titles):
@@ -85,9 +102,9 @@ def fetch(name, spec, outdir):
             url = ii.get("thumburl") or ii["url"]
             tmp = f"/tmp/{name}.src"
             try:
-                req = urllib.request.Request(url, headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
-                    f.write(r.read())
+                data = get(url, 120)
+                with open(tmp, "wb") as f:
+                    f.write(data)
             except Exception as e:
                 print(f"{name}: download failed for {title}: {e}")
                 continue

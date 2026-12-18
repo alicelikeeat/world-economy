@@ -77,7 +77,7 @@ struct LaunchPadDef: Codable, Hashable {
 }
 
 /// 外星商船带来的东西
-struct AlienBoonDef: Codable, Hashable, Identifiable {
+struct SpaceBoonDef: Codable, Hashable, Identifiable {
     let id: String
     let name: String
     let text: String
@@ -92,7 +92,7 @@ struct SpaceDef: Codable, Hashable {
     let colonies: [ColonyDef]
     let resources: [SpaceResourceDef]
     let pads: [LaunchPadDef]
-    let boons: [AlienBoonDef]
+    let boons: [SpaceBoonDef]
     /// 每个地球货舱值多少（货物 value × 这个数）
     let podValue: Double
     /// 在地球进货花多少（货值的几成）
@@ -126,6 +126,6 @@ struct SpaceDef: Codable, Hashable {
     func body(_ id: String) -> SpaceBodyDef? { bodies.first { $0.id == id } }
     func colony(_ id: String) -> ColonyDef? { colonies.first { $0.id == id } }
     func resource(_ id: String) -> SpaceResourceDef? { resources.first { $0.id == id } }
-    func boon(_ id: String) -> AlienBoonDef? { boons.first { $0.id == id } }
+    func boon(_ id: String) -> SpaceBoonDef? { boons.first { $0.id == id } }
     func pad(_ level: Int) -> LaunchPadDef { pads[max(0, min(pads.count - 1, level - 1))] }
 }
