@@ -39,7 +39,7 @@ extension GameEngine {
                     guard let q = quote(colony: c.id, good: g, pods: podCapacity, smuggle: smug, escort: smug, slingshot: false),
                           q.total < state.cash - 20 else { continue }
                     var perDay = q.net / Double(max(1, q.days))
-                    if needBodies && !coveredBodies.contains(c.body) && q.net > 0 { perDay = perDay * 4 + 1 }
+                    if needBodies && !coveredBodies.contains(c.body) && q.net > 0 { perDay = perDay * 20 + 5 }
                     else if needPosts && outpost(c.id) == nil && q.net > 0 { perDay = perDay * 2.5 + 0.5 }
                     if perDay > (best?.3 ?? 0) { best = (c.id, g, smug, perDay) }
                 }
