@@ -4172,7 +4172,7 @@
     "tax": 0.22,
     "customs": 0.5,
     "patrol": 0.4,
-    "outpostCost": 60,
+    "outpostCost": 110,
     "authority": "月面殖民管理局"
    },
    {
@@ -4191,7 +4191,7 @@
     "tax": 0.18,
     "customs": 0.35,
     "patrol": 0.3,
-    "outpostCost": 70,
+    "outpostCost": 125,
     "authority": "月面殖民管理局"
    },
    {
@@ -4210,7 +4210,7 @@
     "tax": 0.2,
     "customs": 0.3,
     "patrol": 0.35,
-    "outpostCost": 75,
+    "outpostCost": 135,
     "authority": "月面殖民管理局"
    },
    {
@@ -4229,7 +4229,7 @@
     "tax": 0.32,
     "customs": 0.4,
     "patrol": 0.35,
-    "outpostCost": 110,
+    "outpostCost": 200,
     "authority": "金星浮空城议会"
    },
    {
@@ -4248,7 +4248,7 @@
     "tax": 0.28,
     "customs": 0.55,
     "patrol": 0.5,
-    "outpostCost": 120,
+    "outpostCost": 215,
     "authority": "火星殖民管理局"
    },
    {
@@ -4267,7 +4267,7 @@
     "tax": 0.25,
     "customs": 0.45,
     "patrol": 0.55,
-    "outpostCost": 130,
+    "outpostCost": 235,
     "authority": "火星殖民管理局"
    },
    {
@@ -4286,7 +4286,7 @@
     "tax": 0.3,
     "customs": 0.6,
     "patrol": 0.45,
-    "outpostCost": 140,
+    "outpostCost": 250,
     "authority": "火星殖民管理局"
    },
    {
@@ -4305,7 +4305,7 @@
     "tax": 0.15,
     "customs": 0.3,
     "patrol": 0.6,
-    "outpostCost": 160,
+    "outpostCost": 290,
     "authority": "小行星带采矿联合会"
    }
   ],
@@ -4362,21 +4362,21 @@
     "defense": 0
    },
    {
-    "cost": 90,
+    "cost": 160,
     "pods": 6,
     "flights": 3,
     "fuelDiscount": 0.08,
     "defense": 0.1
    },
    {
-    "cost": 200,
+    "cost": 450,
     "pods": 9,
     "flights": 4,
     "fuelDiscount": 0.15,
     "defense": 0.2
    },
    {
-    "cost": 380,
+    "cost": 1000,
     "pods": 12,
     "flights": 5,
     "fuelDiscount": 0.22,
@@ -4423,7 +4423,7 @@
   "outputPerLevel": 0.12,
   "stockPerLevel": 8,
   "incomePerLevel": 0.25,
-  "upgradeMult": 0.9,
+  "upgradeMult": 1.3,
   "maxOutpostLevel": 3,
   "interceptBase": 0.55,
   "heatDecay": 0.5,
@@ -4434,7 +4434,7 @@
    "hard": 5,
    "nightmare": 6
   },
-  "winRevenueShare": 2.0,
+  "winRevenueShare": 6.0,
   "startCash": 80,
   "startInfluence": 6,
   "prestigeMax": 200,
@@ -4463,6 +4463,6 @@
    "hard": 3,
    "nightmare": 4
   },
-  "outpostDeliveries": 3
+  "outpostDeliveries": 2
  }
 }
