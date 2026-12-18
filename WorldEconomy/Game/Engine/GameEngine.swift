@@ -40,11 +40,17 @@ struct GameEngine {
         eng.state.expansion = ExpansionState()
         if let id = eng.state.agent.identity { eng.state.ex.stats.identitiesUsed.insert(id) }
         let aiOpts = startOptions.filter { $0.hasPrefix("ai") || $0.hasPrefix("pilot") || $0 == "rubber" }
-        let others = startOptions.filter { !aiOpts.contains($0) && !$0.hasPrefix("meddle") }
+        let spaceOpts = startOptions.filter { $0 == "space" || $0.hasPrefix("prestige") }
+        let others = startOptions.filter { !aiOpts.contains($0) && !$0.hasPrefix("meddle") && !spaceOpts.contains($0) }
         eng.applyAIOptions(aiOpts)
         if !spectator && !others.isEmpty { eng.applyStartOptions(others) }
         let name = world.country(hq)?.name ?? hq
         eng.news(LS("你在{0}成立了贸易公司。先开一条航线，把货卖出去。", name), .info)
+        // 1.14：太空篇
+        if !spectator && spaceOpts.contains("space") {
+            let p = spaceOpts.first { $0.hasPrefix("prestige") }.flatMap { Double($0.dropFirst("prestige".count)) } ?? 0
+            eng.setupSpace(prestige: p)
+        }
         return eng
     }
 
@@ -107,7 +113,7 @@ struct GameEngine {
     }
 
     var routeAssets: Double { state.routes.reduce(0) { $0 + $1.openCost * 0.5 } }
-    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets + stockValue() * 0.5 + basesValue }
+    var netWorth: Double { state.cash + routeAssets + dailyPassive * 60 + portfolioValue + max(0, state.nations?.mine?.treasury ?? 0) + estateAssets + stockValue() * 0.5 + basesValue + spaceAssets }
 
     /// 下一条航线的开通费（航线越多越贵）
     func openCost(_ mode: TransportMode) -> Double {
@@ -706,6 +712,7 @@ struct GameEngine {
         nationDaily()
         aiCommentaryDaily()
         meddleDaily()
+        spaceDaily()
         if state.outcome.isOver { return }
 
         // 1.6：战区、地方势力、政府合作、通缉、外星信号、成就
@@ -765,7 +772,8 @@ struct GameEngine {
         checkHQ()
         if state.enforcement >= 100 { finish(.lostEnforcement) }
         else if state.negativeCashDays >= 30 { finish(.lostBankrupt) }
-        else if !state.isEndless && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
+        else if !state.isEndless && state.space == nil && netWorth >= difficulty.targetNetWorth && countriesAtTarget >= difficulty.targetCountries { finish(.won) }
+        else if !state.isEndless && spaceWon { finish(.won) }
         else if state.isSpectator, let r = rivalsAlive.first(where: { rivalValuation($0) >= difficulty.targetNetWorth * (rivalDef.winNetWorthShare ?? 1) && Double(rivalShare($0)) >= Double(difficulty.targetCountries) * (rivalDef.winCountryShare ?? 1) }) {
             state.winnerName = r.name
             finish(.rivalWon)
@@ -963,6 +971,7 @@ struct GameEngine {
     mutating func resolvePending(choice: Int?) {
         guard let p = state.pending else { return }
         if resolveConflictIfNeeded(p, choice: choice) { return }
+        if resolveSpaceIfNeeded(p, choice: choice) { return }
         state.pending = nil
         guard let choice, choice >= 0, choice < p.choices.count else { return }
         // 条件不够的选项不能选；万一传进来了，就当没选

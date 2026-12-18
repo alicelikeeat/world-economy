@@ -47,7 +47,7 @@ struct DarkCurrentHome: View {
     private let cfg = GameConfig.shared
 
     enum HomeSheet: Identifiable {
-        case newGame(Int), board, how, medals, maps, settings, saves
+        case newGame(Int), board, how, medals, maps, settings, saves, space
         var id: String {
             switch self {
             case .newGame(let m): return "new-\(m)"
@@ -57,6 +57,7 @@ struct DarkCurrentHome: View {
             case .maps: return "maps"
             case .settings: return "settings"
             case .saves: return "saves"
+            case .space: return "space"
             }
         }
     }
@@ -86,6 +87,7 @@ struct DarkCurrentHome: View {
                     if crashed && save != nil { safeOpenCard }
                     heroCard
                     tiles
+                    SpaceHomeStrip { sheet = .space }.gameGlassID("space-strip", in: ns)
                     dock
                 }
                 .padding(.horizontal, 16)
@@ -321,6 +323,13 @@ struct DarkCurrentHome: View {
                 .presentationDetents([.large])
                 .legacySheetGlass()
                 .onDisappear { save = Self.currentSave() }
+        case .space:
+            SpaceStartSheet { hq, diff in
+                sheet = nil
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, startOptions: ["space", "prestige\(Int(SpaceUnlock.prestige))"])
+            }
+            .presentationDetents([.large])
+            .legacySheetGlass()
         }
     }
 }
@@ -425,7 +434,7 @@ struct DarkCurrentSettings: View {
                             Text(LS("暗流 {0}", version)).font(.subheadline.weight(.semibold)).glassText()
                             Text(LS("存档、排行榜和勋章都只存在这台设备上。"))
                                 .font(.caption).glassText(.white.opacity(0.7))
-                            Text(LS("数据和地图：世界银行（经济数据）、Natural Earth（城市港口机场，公有领域）、NASA Blue Marble（地球贴图，公有领域）、Apple 地图、{0}。{1}", OfflineMapSource.attribution, OfflineMapSource.license))
+                            Text(LS("数据和地图：世界银行（经济数据）、Natural Earth（城市港口机场，公有领域）、NASA Blue Marble（地球贴图，公有领域）、NASA / USGS 行星贴图（月球、火星、金星、谷神星，公有领域）、Apple 地图、{0}。{1}", OfflineMapSource.attribution, OfflineMapSource.license))
                                 .font(.caption2).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
                         }
                     }

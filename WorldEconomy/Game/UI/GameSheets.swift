@@ -13,6 +13,7 @@ struct GameSheetHost: View {
             case .routes: RoutesSheet(game: game, open: open)
             case .flow(let t): FlowSheet(game: game, tab: t)
             case .base(let id): BaseSheet(game: game, id: id)
+            case .space(let t): SpaceSheet(game: game, tab: t)
             case .upgrades: UpgradesSheet(game: game)
             case .world: WorldSheet(game: game)
             case .intel: IntelSheet(game: game, open: open)
@@ -38,7 +39,7 @@ struct GameSheetHost: View {
 
     private var detents: Set<PresentationDetent> {
         switch sheet {
-        case .newRoute, .editRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle, .saves: return [.large]
+        case .newRoute, .editRoute, .concept, .howTo, .agent, .empire, .offlineMaps, .meddle, .saves, .space: return [.large]
         case .cheats: return [.medium, .large]
         default: return [.medium, .large]
         }
@@ -983,7 +984,7 @@ struct WorldSheet: View {
                     SheetTitle(title: LS("世界"), subtitle: e.state.isEndless
                         ? LS("无限模式 · 进入 {0} 国 · 分部 {1} · 身家 {2} · 压力 ×{3}", e.countriesEntered, e.countriesAtTarget, Money.format(e.netWorth), String(format: "%.1f", e.pressureScale))
                         : LS("进入 {0} 国 · 分部 {1}/{2} · 身家 {3}/{4}", e.countriesEntered, e.countriesAtTarget, e.difficulty.targetCountries, Money.format(e.netWorth), Money.format(e.difficulty.targetNetWorth)))
-                    goalCard(e)
+                    if e.isSpaceGame { AnyView(SpaceGoalCard(e: e)) } else { AnyView(goalCard(e)) }
                     VStack(spacing: 0) {
                         ForEach(rows, id: \.self) { i in
                             let c = e.world.countries[i], s = e.state.countries[i]

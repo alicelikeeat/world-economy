@@ -277,6 +277,8 @@ struct GameConfig: Codable {
     var flow: FlowDef? = nil
     /// 1.12：基地和头目
     var bases: BasesDef? = nil
+    /// 1.14：太空篇
+    var space: SpaceDef? = nil
 
     func identity(_ id: String) -> IdentityDef { identities.first { $0.id == id } ?? identities[0] }
     func huntLevel(_ level: Int) -> HuntLevelDef {

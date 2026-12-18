@@ -46,6 +46,8 @@ enum DarkShot: String {
     case gamenation, gamenationmap, gameaistrength, gameroutepanel, gamerouteedit, gameautomanage
     case gamecity, gamecitysheet, gameflow, gameflowbatch, gameflowmarket, gameflowmap, gamebases, gamebasesheet, gamebasehire, gamebasemap
     case gamestress, gameload, gamecontinue
+    /// 1.14 太空篇
+    case gamespace, gamespacehud, gamespaceplanet, gamespacemoon, gamespacecolonies, gamespacelaunch, gamespacepad, gamespaceincident, gamespacestart, gamespacesim, gamespacehome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
 }
@@ -62,6 +64,11 @@ struct DarkShotHost: View {
         if screen == .realcontinue { RealFlowTest.mode = "continue" }
         if screen == .offlinemaps { Self.seedPacks() }
         if screen == .gamesaves { Self.seedSlots() }
+        if screen == .gamespacestart || screen == .gamespacehome {
+            UserDefaults.standard.set(true, forKey: SpaceUnlock.key)
+            UserDefaults.standard.set(60.0, forKey: SpaceUnlock.prestigeKey)
+            if screen == .gamespacehome { Self.seedSave() }
+        }
     }
 
     var body: some View {
@@ -110,6 +117,22 @@ struct DarkShotHost: View {
         case .gameload: DarkCurrentTab(autoDemo: true, demoMode: "load")
         case .gamecontinue: DarkCurrentTab(autoDemo: true, demoMode: "continue")
         case .gamegoods: DarkCurrentTab(autoDemo: true, demoSheet: .newRoute(origin: "CHN", dest: "BRA"))
+        case .gamespace: DarkCurrentTab(autoDemo: true, demoSheet: .space(.map), demoMode: "space")
+        case .gamespacehud: DarkCurrentTab(autoDemo: true, demoMode: "spacehud")
+        case .gamespaceplanet: DarkCurrentTab(autoDemo: true, demoSheet: .space(.map), demoMode: "spaceplanet")
+        case .gamespacemoon: DarkCurrentTab(autoDemo: true, demoSheet: .space(.map), demoMode: "spacemoon")
+        case .gamespacecolonies: DarkCurrentTab(autoDemo: true, demoSheet: .space(.colonies), demoMode: "space")
+        case .gamespacelaunch: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacelaunch")
+        case .gamespacepad: DarkCurrentTab(autoDemo: true, demoSheet: .space(.pad), demoMode: "space")
+        case .gamespaceincident: DarkCurrentTab(autoDemo: true, demoMode: "spaceincident")
+        case .gamespacesim: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacesim")
+        case .gamespacehome: DarkCurrentTab(standalone: true)
+        case .gamespacestart:
+            ZStack {
+                StarfieldBackground().ignoresSafeArea()
+                SpaceStartSheet { _, _ in }
+            }
+            .preferredColorScheme(.dark)
         case .gamemedals:
             ZStack {
                 StarfieldBackground().ignoresSafeArea()

@@ -57,6 +57,10 @@ jobs:
           done
           [ -f "$OUT" ] || echo "Blue Marble unavailable, using bundled fallback texture"
 
+      - name: Fetch NASA / USGS planet textures (1.14)
+        continue-on-error: true
+        run: python3 scripts/fetch_planets.py WorldEconomy/Resources/Game
+
       - name: Generate Xcode project
         run: xcodegen generate
 

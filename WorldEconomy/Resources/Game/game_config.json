@@ -1,5 +1,5 @@
 {
- "version": 11,
+ "version": 12,
  "goods": [
   {
    "id": "electronics",
@@ -4074,5 +4074,382 @@
    "绿萝",
    "竹影"
   ]
+ },
+ "space": {
+  "bodies": [
+   {
+    "id": "moon",
+    "name": "月球",
+    "symbol": "moon.fill",
+    "blurb": "离地球最近，随时能飞。冰井城有水，静海港是太空的集市，风暴洋下面埋着氦-3。",
+    "travelDays": 6,
+    "fuelPerPod": 1.2,
+    "markup": 1.7,
+    "color": [
+     0.8,
+     0.8,
+     0.82
+    ],
+    "orbit": 0,
+    "period": 27,
+    "texture": "planet_moon"
+   },
+   {
+    "id": "venus",
+    "name": "金星",
+    "symbol": "cloud.fill",
+    "blurb": "地面是地狱，五十公里高空却和地球差不多。浮空城靠化工原料过日子，最爱地球的奢侈品。",
+    "travelDays": 26,
+    "fuelPerPod": 2.8,
+    "markup": 2.3,
+    "windowEvery": 90,
+    "windowDays": 24,
+    "slingshot": true,
+    "color": [
+     0.95,
+     0.82,
+     0.55
+    ],
+    "orbit": 0.72,
+    "period": 225,
+    "texture": "planet_venus"
+   },
+   {
+    "id": "mars",
+    "name": "火星",
+    "symbol": "circle.hexagongrid.fill",
+    "blurb": "三座城都缺药、缺芯片、缺一口真咖啡。发射窗口一过，就得等下一次。",
+    "travelDays": 34,
+    "fuelPerPod": 3.4,
+    "markup": 2.5,
+    "windowEvery": 110,
+    "windowDays": 28,
+    "slingshot": true,
+    "color": [
+     0.86,
+     0.43,
+     0.26
+    ],
+    "orbit": 1.52,
+    "period": 687,
+    "texture": "planet_mars"
+   },
+   {
+    "id": "belt",
+    "name": "小行星带",
+    "symbol": "aqi.medium",
+    "blurb": "谷神星上的矿站离家最远，什么都缺，什么都贵。铂族金属运回地球，一舱顶好几船。",
+    "travelDays": 52,
+    "fuelPerPod": 4.6,
+    "markup": 2.9,
+    "windowEvery": 140,
+    "windowDays": 32,
+    "slingshot": true,
+    "color": [
+     0.62,
+     0.6,
+     0.57
+    ],
+    "orbit": 2.77,
+    "period": 1680,
+    "texture": "planet_ceres"
+   }
+  ],
+  "colonies": [
+   {
+    "id": "moonIce",
+    "name": "南极冰井城",
+    "body": "moon",
+    "blurb": "建在永久阴影的环形山里，靠挖冰活着。",
+    "lat": -88,
+    "lon": 10,
+    "resource": "ice",
+    "demand": {
+     "coffee": 1.35,
+     "medicine": 1.4,
+     "wine": 1.2
+    },
+    "tax": 0.22,
+    "customs": 0.5,
+    "patrol": 0.4,
+    "outpostCost": 60,
+    "authority": "月面殖民管理局"
+   },
+   {
+    "id": "moonPort",
+    "name": "静海港",
+    "body": "moon",
+    "blurb": "月球上最热闹的港口，地月货运都在这里中转。",
+    "lat": 0.7,
+    "lon": 23.5,
+    "resource": "he3",
+    "demand": {
+     "luxury": 1.4,
+     "electronics": 1.25,
+     "fashion": 1.3
+    },
+    "tax": 0.18,
+    "customs": 0.35,
+    "patrol": 0.3,
+    "outpostCost": 70,
+    "authority": "月面殖民管理局"
+   },
+   {
+    "id": "moonOre",
+    "name": "风暴洋矿城",
+    "body": "moon",
+    "blurb": "矿工多，规矩少，氦-3 从这里一船船运走。",
+    "lat": 18,
+    "lon": -57,
+    "resource": "he3",
+    "demand": {
+     "wine": 1.45,
+     "coffee": 1.3,
+     "batteries": 1.3
+    },
+    "tax": 0.2,
+    "customs": 0.3,
+    "patrol": 0.35,
+    "outpostCost": 75,
+    "authority": "月面殖民管理局"
+   },
+   {
+    "id": "venusCloud",
+    "name": "云端浮空城",
+    "body": "venus",
+    "blurb": "漂在金星五十公里高的云海上，城里人讲究体面。",
+    "lat": 4,
+    "lon": -30,
+    "resource": "feedstock",
+    "demand": {
+     "luxury": 1.6,
+     "art": 1.55,
+     "fashion": 1.4
+    },
+    "tax": 0.32,
+    "customs": 0.4,
+    "patrol": 0.35,
+    "outpostCost": 110,
+    "authority": "金星浮空城议会"
+   },
+   {
+    "id": "marsValley",
+    "name": "水手谷城",
+    "body": "mars",
+    "blurb": "大峡谷的崖壁里挖出来的城，火星最大的居民点。",
+    "lat": -14,
+    "lon": -59,
+    "resource": "iron",
+    "demand": {
+     "medicine": 1.55,
+     "solar": 1.4,
+     "coffee": 1.35
+    },
+    "tax": 0.28,
+    "customs": 0.55,
+    "patrol": 0.5,
+    "outpostCost": 120,
+    "authority": "火星殖民管理局"
+   },
+   {
+    "id": "marsOlympus",
+    "name": "奥林匹斯山下",
+    "body": "mars",
+    "blurb": "太阳系最高的火山脚下，工程师和工厂扎堆。",
+    "lat": 18,
+    "lon": -134,
+    "resource": "rare",
+    "demand": {
+     "chips": 1.55,
+     "batteries": 1.45,
+     "electronics": 1.3
+    },
+    "tax": 0.25,
+    "customs": 0.45,
+    "patrol": 0.55,
+    "outpostCost": 130,
+    "authority": "火星殖民管理局"
+   },
+   {
+    "id": "marsJezero",
+    "name": "耶泽罗湖城",
+    "body": "mars",
+    "blurb": "干涸古湖床上的新城，有钱人和收藏家都住这里。",
+    "lat": 18.4,
+    "lon": 77.5,
+    "resource": "ice",
+    "demand": {
+     "art": 1.6,
+     "wine": 1.5,
+     "luxury": 1.35
+    },
+    "tax": 0.3,
+    "customs": 0.6,
+    "patrol": 0.45,
+    "outpostCost": 140,
+    "authority": "火星殖民管理局"
+   },
+   {
+    "id": "ceres",
+    "name": "谷神星矿站",
+    "body": "belt",
+    "blurb": "小行星带的采矿前线，离家最远，规矩最松，巡逻舰最狠。",
+    "lat": 10,
+    "lon": 60,
+    "resource": "pgm",
+    "demand": {
+     "medicine": 1.65,
+     "coffee": 1.5,
+     "electronics": 1.3
+    },
+    "tax": 0.15,
+    "customs": 0.3,
+    "patrol": 0.6,
+    "outpostCost": 160,
+    "authority": "小行星带采矿联合会"
+   }
+  ],
+  "resources": [
+   {
+    "id": "ice",
+    "name": "水冰",
+    "symbol": "snowflake",
+    "blurb": "喝的水、呼吸的氧、火箭的燃料，都从冰里来。运回地球卖给研究所和富豪。",
+    "price": 3.5
+   },
+   {
+    "id": "he3",
+    "name": "氦-3",
+    "symbol": "atom",
+    "blurb": "聚变电站的燃料，地球上几乎没有。",
+    "price": 12
+   },
+   {
+    "id": "iron",
+    "name": "火星铁矿",
+    "symbol": "cube.fill",
+    "blurb": "红色的铁，地球上的设计师抢着要。",
+    "price": 7
+   },
+   {
+    "id": "rare",
+    "name": "稀有矿",
+    "symbol": "diamond.fill",
+    "blurb": "火山口挖出的稀有元素，芯片厂离不开。",
+    "price": 11
+   },
+   {
+    "id": "feedstock",
+    "name": "化工原料",
+    "symbol": "flask.fill",
+    "blurb": "从金星大气里提炼的硫和碳，化工厂按吨收。",
+    "price": 7.5
+   },
+   {
+    "id": "pgm",
+    "name": "铂族金属",
+    "symbol": "sparkle",
+    "blurb": "铂、钯、铑。一个货舱顶得上一整船黄金。",
+    "price": 16
+   }
+  ],
+  "pads": [
+   {
+    "cost": 0,
+    "pods": 4,
+    "flights": 2,
+    "fuelDiscount": 0,
+    "defense": 0
+   },
+   {
+    "cost": 90,
+    "pods": 6,
+    "flights": 3,
+    "fuelDiscount": 0.08,
+    "defense": 0.1
+   },
+   {
+    "cost": 200,
+    "pods": 9,
+    "flights": 4,
+    "fuelDiscount": 0.15,
+    "defense": 0.2
+   },
+   {
+    "cost": 380,
+    "pods": 12,
+    "flights": 5,
+    "fuelDiscount": 0.22,
+    "defense": 0.3
+   }
+  ],
+  "boons": [
+   {
+    "id": "ionDrive",
+    "name": "离子推进器图纸",
+    "text": "以后每班燃料少两成",
+    "cost": 80,
+    "kind": "fuel",
+    "value": 0.2
+   },
+   {
+    "id": "foldPods",
+    "name": "折叠货舱",
+    "text": "每班多装 2 个货舱",
+    "cost": 70,
+    "kind": "pods",
+    "value": 2
+   },
+   {
+    "id": "quietHull",
+    "name": "静默涂层",
+    "text": "轨道海关查到你的概率少四分之一",
+    "cost": 90,
+    "kind": "stealth",
+    "value": 0.25
+   },
+   {
+    "id": "selfDrill",
+    "name": "自组装钻机",
+    "text": "所有前哨多产三成",
+    "cost": 100,
+    "kind": "yield",
+    "value": 0.3
+   }
+  ],
+  "podValue": 4,
+  "buyShare": 0.4,
+  "escortPerDay": 0.35,
+  "outputPerLevel": 0.12,
+  "stockPerLevel": 8,
+  "incomePerLevel": 0.25,
+  "upgradeMult": 0.9,
+  "maxOutpostLevel": 3,
+  "interceptBase": 0.45,
+  "heatDecay": 0.5,
+  "raidHeat": 85,
+  "winColonies": {
+   "easy": 3,
+   "normal": 4,
+   "hard": 5,
+   "nightmare": 6
+  },
+  "winRevenueShare": 0.3,
+  "startCash": 80,
+  "startInfluence": 6,
+  "prestigeMax": 200,
+  "alienEvery": 75,
+  "alienStay": 20,
+  "alienBuyMult": 1.8,
+  "launchSites": {
+   "USA": "卡纳维拉尔角发射场",
+   "CHN": "文昌发射场",
+   "IND": "斯里哈里科塔发射场",
+   "JPN": "种子岛发射场",
+   "BRA": "阿尔坎塔拉发射场",
+   "NZL": "马希亚半岛发射场",
+   "FRA": "库鲁太空港",
+   "RUS": "东方航天发射场"
+  }
  }
 }

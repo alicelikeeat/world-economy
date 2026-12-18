@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 9
+    static let currentVersion = 10
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -243,6 +243,10 @@ struct GameState: Codable {
     // 1.12
     /// 基地和头目，还有 AI 商会的基地
     var baseWorld: BaseState? = nil
+
+    // 1.14
+    /// 太空篇：发射场、星城前哨、在天上的货船、轨道海关的热度、外星商船
+    var space: SpaceState? = nil
 
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）

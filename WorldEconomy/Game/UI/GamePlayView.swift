@@ -11,6 +11,8 @@ enum GameSheet: Identifiable, Equatable {
     case flow(FlowTab)
     /// 1.12：基地详情
     case base(Int)
+    /// 1.14：太空篇
+    case space(SpaceTab)
 
     var id: String {
         switch self {
@@ -32,6 +34,7 @@ enum GameSheet: Identifiable, Equatable {
         case .city(let c, let n): return "city-\(n)-\(c)"
         case .flow(let t): return "flow-\(t.rawValue)"
         case .base(let id): return "base-\(id)"
+        case .space(let t): return "space-\(t.rawValue)"
         }
     }
 }
@@ -240,6 +243,7 @@ struct GamePlayView: View {
             AnyView(agentChip(e))
             if e.isAutoManaged { AnyView(AutoManageBanner(game: game, engine: e, open: { sheet = $0 }).gameGlassID("auto", in: glassNS)) }
             if e.ex.wanted { AnyView(wantedBanner(e)) }
+            if e.isSpaceGame { AnyView(SpaceBanner(e: e, open: { sheet = .space(.map) }).gameGlassID("space", in: glassNS)) }
         }
     }
 
@@ -463,6 +467,7 @@ struct GamePlayView: View {
                 .buttonStyle(.plain)
                 .gameGlass(Circle(), tint: e.isAutoManaged ? GameColor.mint : nil, interactive: true)
                 .gameGlassID("autoBtn", in: glassNS)
+                if e.isSpaceGame { AnyView(SpaceRocketButton(open: { sheet = .space(.flights) }).gameGlassID("rocket", in: glassNS)) }
             }
         }
     }

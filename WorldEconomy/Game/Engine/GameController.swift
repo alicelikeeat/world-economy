@@ -288,6 +288,8 @@ final class GameController: ObservableObject {
         guard let e = engine else { return }
         SaveStore.finish(e.state)
         if e.state.cheated == true || e.state.isSpectator { return }
+        // 1.14：建了国又赢下来，就解锁太空篇
+        SpaceUnlock.record(won: e.state.outcome == .won, nation: e.myNation != nil, score: e.score)
         let entry = ScoreEntry(week: e.state.weekly, player: LS("我"), score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
         Task { await cloud.submit(entry) }
@@ -506,6 +508,7 @@ final class GameController: ObservableObject {
 
     func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
         if mode == "spectate" { demoSpectate(sheet: sheet); return }
+        if let m = mode, m.hasPrefix("space") { demoSpace(mode: m, sheet: sheet); return }
         if mode == "load" { demoLoad(); return }
         if mode == "continue" {
             // 测试用：读手机上已有的存档（比如旧版本存的），然后高速连续跑
@@ -979,5 +982,83 @@ private final class DisplayLinkProxy: NSObject {
     init(_ o: GameController) { owner = o }
     @objc func tick(_ l: CADisplayLink) {
         MainActor.assumeIsolated { owner?.frame(l.targetTimestamp) }
+    }
+}
+
+// MARK: - 1.14 太空篇：截图演示和胜率模拟
+
+extension GameController {
+    /// 截图用：一局进行到中段的太空篇
+    func demoSpace(mode: String, sheet: GameSheet?) {
+        if mode == "spacesim" { Self.runSpaceSim() }
+        newGame(hq: "USA", difficultyID: "normal", weekly: nil, store: nil, startOptions: ["space", "prestige60"])
+        stop()
+        guard var e = engine else { return }
+        var n = 0
+        let target = mode == "spaceearly" ? 20.0 : 170.0
+        while e.state.day < target && n < 4000 {
+            e.spaceAutoStep()
+            e.advance(0.5)
+            if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 1 : nil) }
+            if e.state.chase != nil {
+                let c = e.safestChaseChoice()
+                e.resolveChase(exitID: c.exitID, detour: c.detour)
+                e.endChase()
+            }
+            n += 1
+        }
+        if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+        e.state.seenTutorial = true
+        e.state.pending = nil
+        e.state.cash = max(e.state.cash, 260)
+        // 让截图里有几班在天上、一艘外星商船
+        e.spaceAutoStep(smuggleEvery: 2)
+        if e.space?.alien == nil, let d = e.spaceDef {
+            let col = e.space?.outposts.first?.colony ?? d.colonies[0].id
+            let boon = d.boons.first { !(e.space?.boons.contains($0.id) ?? false) }?.id
+            let until = e.state.dayInt + 15
+            e.withSpace { $0.alien = AlienVisit(colony: col, until: until, boon: boon) }
+        }
+        if mode == "spaceincident", let d = e.spaceDef, let c = d.colony("marsValley") {
+            let f = SpaceFlight(id: e.state.nextID, colony: c.id, outbound: true, good: "electronics", pods: 6, value: e.podValue("electronics") * 6,
+                                departDay: e.state.day - 30, arriveDay: e.state.day, smuggle: true, escort: false, slingshot: false)
+            e.state.nextID += 1
+            e.holdFlight(f, c)
+        }
+        engine = e
+        SpaceSheet.demoPlanet = mode == "spaceplanet" ? "mars" : (mode == "spacemoon" ? "moon" : nil)
+        SpaceSheet.demoLaunch = mode == "spacelaunch" ? "marsValley" : nil
+        requestedSheet = sheet
+        speed = (mode == "spaceincident" || mode == "spacehud") ? 0 : 1
+        bumpStructure()
+        start()
+    }
+
+    /// 胜率模拟：每个难度跑几局，打印结果（在截图流程的日志里看）
+    static func runSpaceSim() {
+        let world = WorldData.shared, cfg = GameConfig.shared
+        for diff in ["easy", "normal", "hard", "nightmare"] {
+            var wins = 0, days: [Int] = []
+            for seed in 1...6 {
+                var e = GameEngine.newGame(world: world, cfg: cfg, hq: ["USA", "CHN", "FRA", "IND", "JPN", "BRA"][seed - 1], difficultyID: diff,
+                                           seed: UInt64(seed * 7919), weekly: nil, startOptions: ["space", "prestige40"])
+                var n = 0
+                while !e.state.outcome.isOver && e.state.day < 1500 && n < 7000 {
+                    e.spaceAutoStep()
+                    e.advance(0.5)
+                    if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 2 : nil) }
+                    if e.state.chase != nil {
+                        let c = e.safestChaseChoice()
+                        e.resolveChase(exitID: c.exitID, detour: c.detour)
+                        e.endChase()
+                    }
+                    n += 1
+                }
+                let s = e.space
+                if e.state.outcome == .won { wins += 1; days.append(e.state.dayInt) }
+                print("DCSPACE \(diff) seed \(seed) outcome \(e.state.outcome) day \(e.state.dayInt) outposts \(s?.outposts.count ?? 0)/\(e.spaceWinColonies) revenue \(Int(s?.revenue ?? 0))/\(Int(e.spaceRevenueTarget)) cash \(Int(e.state.cash)) landed \(s?.landed ?? 0) seized \(s?.seized ?? 0) pad \(s?.padLevel ?? 0) enforcement \(Int(e.state.enforcement))")
+            }
+            print("DCSPACE SUMMARY \(diff) wins \(wins)/6 days \(days)")
+        }
     }
 }

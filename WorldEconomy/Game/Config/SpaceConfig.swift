@@ -1,0 +1,131 @@
+import Foundation
+
+// MARK: - 1.14 太空篇的配置
+// 星球、星城、太空资源、发射场等级、外星商船，全部写在 game_config.json 的 "space" 里。
+
+/// 一颗星球（或者小行星带）
+struct SpaceBodyDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let symbol: String
+    let blurb: String
+    /// 单程要几天（普通轨道）
+    let travelDays: Int
+    /// 每个货舱的燃料单价（百万美元）
+    let fuelPerPod: Double
+    /// 地球货在这里卖的倍数
+    let markup: Double
+    /// 发射窗口：每隔几天开一次、开几天；没有就是随时能飞
+    var windowEvery: Int? = nil
+    var windowDays: Int? = nil
+    /// 能不能走引力弹弓（省燃料、慢）
+    var slingshot: Bool? = nil
+    /// 颜色（太阳系图和 3D 星球的底色），RGB 0…1
+    let color: [Double]
+    /// 太阳系图上离太阳多远（只是示意，不按比例）
+    let orbit: Double
+    /// 绕太阳一圈要几天（示意）
+    let period: Double
+    /// 3D 星球贴图的文件名（打包时下载的公有领域 NASA / USGS 贴图，没有就用程序生成的）
+    var texture: String? = nil
+}
+
+/// 一座星城
+struct ColonyDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let body: String
+    let blurb: String
+    /// 星城在星球上的位置（3D 星球上画标记用）
+    let lat: Double
+    let lon: Double
+    /// 这里产的太空资源
+    let resource: String
+    /// 想要的地球货，和额外倍数
+    let demand: [String: Double]
+    /// 殖民管理局的税、轨道海关有多严、太空巡逻舰有多强（0…1）
+    let tax: Double
+    let customs: Double
+    let patrol: Double
+    /// 建前哨要多少钱
+    let outpostCost: Double
+    /// 殖民管理局的名字
+    let authority: String
+}
+
+/// 太空资源（从星城运回地球卖）
+struct SpaceResourceDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let symbol: String
+    let blurb: String
+    /// 每个货舱在地球卖多少钱
+    let price: Double
+}
+
+/// 发射场的一个等级
+struct LaunchPadDef: Codable, Hashable {
+    let cost: Double
+    /// 一次能装几个货舱
+    let pods: Int
+    /// 同时能有几班在天上
+    let flights: Int
+    /// 燃料打几折
+    let fuelDiscount: Double
+    /// 轨道防卫站：被查的概率少几成
+    let defense: Double
+}
+
+/// 外星商船带来的东西
+struct AlienBoonDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let text: String
+    let cost: Double
+    /// fuel：燃料打折；pods：每班多装；stealth：被查少；yield：前哨多产
+    let kind: String
+    let value: Double
+}
+
+struct SpaceDef: Codable, Hashable {
+    let bodies: [SpaceBodyDef]
+    let colonies: [ColonyDef]
+    let resources: [SpaceResourceDef]
+    let pads: [LaunchPadDef]
+    let boons: [AlienBoonDef]
+    /// 每个地球货舱值多少（货物 value × 这个数）
+    let podValue: Double
+    /// 在地球进货花多少（货值的几成）
+    let buyShare: Double
+    /// 护航一班多少钱（按单程天数）
+    let escortPerDay: Double
+    /// 前哨：每级每天产多少货舱、每级能存多少、每级每天的小收入、升级花费倍数
+    let outputPerLevel: Double
+    let stockPerLevel: Double
+    let incomePerLevel: Double
+    let upgradeMult: Double
+    let maxOutpostLevel: Int
+    /// 走私被查的基础概率、热度每天降多少、到多少会突袭前哨
+    let interceptBase: Double
+    let heatDecay: Double
+    let raidHeat: Double
+    /// 太空篇的胜利：几个星城有前哨（按难度）、太空收入要到普通目标的几成
+    let winColonies: [String: Int]
+    let winRevenueShare: Double
+    /// 开局：发射场在你总部的国家，额外给的钱和影响力；上一局的声望最多折算多少
+    let startCash: Double
+    let startInfluence: Double
+    let prestigeMax: Double
+    /// 外星商船：平均隔几天来一次、停几天、收太空资源的倍数
+    let alienEvery: Int
+    let alienStay: Int
+    let alienBuyMult: Double
+    /// 可以当发射场的国家
+    let launchSites: [String: String]
+
+    func body(_ id: String) -> SpaceBodyDef? { bodies.first { $0.id == id } }
+    func colony(_ id: String) -> ColonyDef? { colonies.first { $0.id == id } }
+    func resource(_ id: String) -> SpaceResourceDef? { resources.first { $0.id == id } }
+    func boon(_ id: String) -> AlienBoonDef? { boons.first { $0.id == id } }
+    func pad(_ level: Int) -> LaunchPadDef { pads[max(0, min(pads.count - 1, level - 1))] }
+}
