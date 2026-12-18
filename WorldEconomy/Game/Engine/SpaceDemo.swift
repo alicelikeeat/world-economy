@@ -24,7 +24,9 @@ extension GameEngine {
         // 外星商船
         if let a = space?.alien, !a.traded, alienStock().pods >= 4 { sellToAlien() }
         if canBuyBoon() == nil, let b = space?.alien?.boon, let def = d.boon(b), state.cash > def.cost * 2 { buyBoon() }
-        // 发货：挑一路平安时赚得最多的
+        // 发货：挑一路平安时赚得最多的；还差星球时，优先往还没前哨的星球送货
+        let coveredBodies = Set((space?.outposts ?? []).compactMap { d.colony($0.colony)?.body })
+        let needBodies = coveredBodies.count < spaceWinBodies
         var tries = 0
         while flightsInAir < flightSlots && tries < 4 {
             tries += 1
@@ -35,7 +37,8 @@ extension GameEngine {
                     let smug = state.nextID % smuggleEvery == 0 && heat(c.id) < 50
                     guard let q = quote(colony: c.id, good: g, pods: podCapacity, smuggle: smug, escort: smug, slingshot: false),
                           q.total < state.cash - 20 else { continue }
-                    let perDay = q.net / Double(max(1, q.days))
+                    var perDay = q.net / Double(max(1, q.days))
+                    if needBodies && !coveredBodies.contains(c.body) && q.net > 0 { perDay = perDay * 4 + 1 }
                     if perDay > (best?.3 ?? 0) { best = (c.id, g, smug, perDay) }
                 }
             }

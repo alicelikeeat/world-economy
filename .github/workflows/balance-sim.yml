@@ -9,6 +9,10 @@ on:
       - "scripts/balance-sim/**"
       - ".github/workflows/balance-sim.yml"
   workflow_dispatch:
+    inputs:
+      only_space:
+        description: "只跑太空篇"
+        default: "false"
 
 jobs:
   sim:
@@ -25,7 +29,15 @@ jobs:
             scripts/balance-sim/*.swift 2>&1 | tee build.log
           grep -E "error:" build.log | head -20 | while read -r l; do echo "::error title=build::$l"; done
           test -x balance-sim
+      - name: Run space chapter
+        env:
+          DARKCURRENT_RESOURCES: WorldEconomy/Resources/Game
+        run: |
+          ./balance-sim 12 space 2>&1 | tee space.txt
+          grep "^==" space.txt >> "$GITHUB_STEP_SUMMARY"
+          grep "^==" space.txt | while read -r l; do echo "::notice title=space::$l"; done
       - name: Run
+        if: ${{ inputs.only_space != 'true' }}
         env:
           DARKCURRENT_RESOURCES: WorldEconomy/Resources/Game
         run: |
@@ -42,4 +54,5 @@ jobs:
           name: balance-sim
           path: |
             sim.txt
+            space.txt
             build.log

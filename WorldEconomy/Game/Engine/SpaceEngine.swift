@@ -55,6 +55,8 @@ struct SpaceState: Codable, Hashable {
     var revenue = 0.0
     var landed = 0
     var seized = 0
+    /// 每座星城成功送到过几批地球货
+    var delivered: [String: Int]? = nil
     var boons: [String] = []
     var alien: AlienVisit? = nil
     var nextAlienDay = 60
@@ -133,6 +135,7 @@ extension GameEngine {
     func colonyBody(_ c: ColonyDef) -> SpaceBodyDef? { spaceDef?.body(c.body) }
     func outpost(_ colony: String) -> Outpost? { space?.outposts.first { $0.colony == colony } }
     func heat(_ colony: String) -> Double { space?.heat[colony] ?? 0 }
+    func deliveries(_ colony: String) -> Int { space?.delivered?[colony] ?? 0 }
 
     /// 发射窗口现在开着吗
     func windowOpen(_ b: SpaceBodyDef, day: Int? = nil) -> Bool {
@@ -249,6 +252,9 @@ extension GameEngine {
         guard let c = spaceDef?.colony(colony) else { return LS("这局不是太空篇") }
         if state.isSpectator { return LS("旁观模式里只能看") }
         if outpost(colony) != nil { return LS("这里已经有前哨了") }
+        let need = spaceDef?.outpostDeliveries ?? 0
+        let done = deliveries(colony)
+        if done < need { return LS("先往这里送 {0} 批货才能建前哨（已送 {1} 批）", need, done) }
         if state.cash < c.outpostCost { return LS("钱不够，要 {0}", Money.format(c.outpostCost)) }
         return nil
     }
@@ -385,10 +391,19 @@ extension GameEngine {
     // MARK: 胜负
 
     var spaceWinColonies: Int { spaceDef?.winColonies[state.difficultyID] ?? 4 }
+    var spaceWinLevel: Int { spaceDef?.winLevel?[state.difficultyID] ?? 1 }
+    var spaceWinBodies: Int { spaceDef?.winBodies?[state.difficultyID] ?? 1 }
     var spaceRevenueTarget: Double { difficulty.targetNetWorth * (spaceDef?.winRevenueShare ?? 0.3) }
+    /// 够级别、算进胜利的前哨
+    var spaceGoalOutposts: [Outpost] { (space?.outposts ?? []).filter { $0.level >= spaceWinLevel } }
+    /// 这些前哨分布在几颗星球上
+    var spaceGoalBodies: Int {
+        guard let d = spaceDef else { return 0 }
+        return Set(spaceGoalOutposts.compactMap { d.colony($0.colony)?.body }).count
+    }
     var spaceWon: Bool {
         guard let s = space else { return false }
-        return s.outposts.count >= spaceWinColonies && s.revenue >= spaceRevenueTarget
+        return spaceGoalOutposts.count >= spaceWinColonies && spaceGoalBodies >= spaceWinBodies && s.revenue >= spaceRevenueTarget
     }
 
     /// 前哨和存货也算身家
@@ -513,6 +528,7 @@ extension GameEngine {
             withSpace { s in
                 s.revenue += sale
                 s.landed += 1
+                s.delivered = (s.delivered ?? [:]).merging([c.id: 1], uniquingKeysWith: +)
                 s.heat[c.id] = min(100, (s.heat[c.id] ?? 0) + c.customs * 14)
             }
             news(LS("{0} 舱{1}躲过{2}的轨道海关，在黑市卖了 {3}", f.pods, gname, LD(c.name), Money.format(sale)), .good)
@@ -524,6 +540,7 @@ extension GameEngine {
             withSpace { s in
                 s.revenue += sale - tax
                 s.landed += 1
+                s.delivered = (s.delivered ?? [:]).merging([c.id: 1], uniquingKeysWith: +)
                 s.heat[c.id] = max(0, (s.heat[c.id] ?? 0) - 3)
             }
             news(LS("{0} 舱{1}在{2}卖了 {3}，{4}收税 {5}", f.pods, gname, LD(c.name), Money.format(sale), LD(c.authority), Money.format(tax)), .good)
@@ -570,6 +587,7 @@ extension GameEngine {
             withSpace { s in
                 s.revenue += sale
                 s.landed += 1
+                s.delivered = (s.delivered ?? [:]).merging([c.id: 1], uniquingKeysWith: +)
                 s.heat[c.id] = min(100, (s.heat[c.id] ?? 0) + extraHeat)
             }
             news(text, .good)

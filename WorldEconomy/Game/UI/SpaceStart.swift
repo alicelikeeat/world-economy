@@ -100,7 +100,7 @@ struct SpaceDifficultyPicker: View {
             Text(LS("难度")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.7))
             LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
                 ForEach(cfg.difficulties) { d in
-                    SpaceDifficultyChip(name: LD(d.name), note: LS("{0} 座星城有前哨", cfg.space?.winColonies[d.id] ?? 4), open: medals.unlocked(d), on: difficulty == d.id) {
+                    SpaceDifficultyChip(name: LD(d.name), note: LS("{0} 座星城、{1} 颗星球", cfg.space?.winColonies[d.id] ?? 4, cfg.space?.winBodies?[d.id] ?? 1), open: medals.unlocked(d), on: difficulty == d.id) {
                         if medals.unlocked(d) { difficulty = d.id }
                     }
                 }

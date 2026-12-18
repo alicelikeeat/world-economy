@@ -124,11 +124,15 @@ struct SpaceGoalMeters: View {
     let e: GameEngine
     var body: some View {
         let s = e.space
-        let posts = s?.outposts.count ?? 0
+        let posts = e.spaceGoalOutposts.count
+        let bodies = e.spaceGoalBodies
         let rev = s?.revenue ?? 0
+        let postLabel = e.spaceWinLevel > 1 ? LS("{0} 级以上的前哨", e.spaceWinLevel) : LS("有前哨的星城")
         return VStack(alignment: .leading, spacing: 6) {
-            HStack { Text(LS("有前哨的星城")).font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(posts) / \(e.spaceWinColonies)").font(.caption.bold()).monospacedDigit().glassText(GameColor.mint) }
+            HStack { Text(postLabel).font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(posts) / \(e.spaceWinColonies)").font(.caption.bold()).monospacedDigit().glassText(GameColor.mint) }
             GlassMeter(value: Double(posts) / Double(max(1, e.spaceWinColonies)), color: GameColor.mint)
+            HStack { Text(LS("这些前哨分布的星球")).font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(bodies) / \(e.spaceWinBodies)").font(.caption.bold()).monospacedDigit().glassText(GameColor.amber) }
+            GlassMeter(value: Double(bodies) / Double(max(1, e.spaceWinBodies)), color: GameColor.amber)
             HStack { Text(LS("太空营收")).font(.caption).glassText(.white.opacity(0.7)); Spacer(); Text("\(Money.format(rev)) / \(Money.format(e.spaceRevenueTarget))").font(.caption.bold()).monospacedDigit().glassText(GameColor.sky) }
             GlassMeter(value: rev / max(1, e.spaceRevenueTarget), color: GameColor.sky)
         }
@@ -156,7 +160,7 @@ struct SpaceBanner: View {
         Button(action: open) {
             HStack(spacing: 8) {
                 Image(systemName: "airplane.departure").font(.caption.weight(.bold)).glassText(GameColor.sky)
-                Text(LS("前哨 {0}/{1}", e.space?.outposts.count ?? 0, e.spaceWinColonies)).font(.caption.weight(.bold)).monospacedDigit().glassText()
+                Text(LS("前哨 {0}/{1}", e.spaceGoalOutposts.count, e.spaceWinColonies)).font(.caption.weight(.bold)).monospacedDigit().glassText()
                 Text(LS("营收 {0}", Money.format(e.space?.revenue ?? 0))).font(.caption.weight(.semibold)).monospacedDigit().glassText(GameColor.sky)
                 Spacer(minLength: 4)
                 Text(LS("在天上 {0}", e.flightsInAir)).font(.caption2).glassText(.white.opacity(0.75))

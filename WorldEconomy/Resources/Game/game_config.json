@@ -4425,7 +4425,7 @@
   "incomePerLevel": 0.25,
   "upgradeMult": 0.9,
   "maxOutpostLevel": 3,
-  "interceptBase": 0.45,
+  "interceptBase": 0.55,
   "heatDecay": 0.5,
   "raidHeat": 85,
   "winColonies": {
@@ -4434,7 +4434,7 @@
    "hard": 5,
    "nightmare": 6
   },
-  "winRevenueShare": 0.3,
+  "winRevenueShare": 1.0,
   "startCash": 80,
   "startInfluence": 6,
   "prestigeMax": 200,
@@ -4450,6 +4450,19 @@
    "NZL": "马希亚半岛发射场",
    "FRA": "库鲁太空港",
    "RUS": "东方航天发射场"
-  }
+  },
+  "winLevel": {
+   "easy": 2,
+   "normal": 2,
+   "hard": 3,
+   "nightmare": 3
+  },
+  "winBodies": {
+   "easy": 2,
+   "normal": 3,
+   "hard": 3,
+   "nightmare": 4
+  },
+  "outpostDeliveries": 2
  }
 }

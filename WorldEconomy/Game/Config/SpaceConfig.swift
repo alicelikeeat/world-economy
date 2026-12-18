@@ -112,6 +112,11 @@ struct SpaceDef: Codable, Hashable {
     /// 太空篇的胜利：几个星城有前哨（按难度）、太空收入要到普通目标的几成
     let winColonies: [String: Int]
     let winRevenueShare: Double
+    /// 1.14：算进胜利的前哨至少几级、要分布在几颗星球上（按难度）
+    var winLevel: [String: Int]? = nil
+    var winBodies: [String: Int]? = nil
+    /// 往一座星城送过几批货以后才能在那里建前哨
+    var outpostDeliveries: Int? = nil
     /// 开局：发射场在你总部的国家，额外给的钱和影响力；上一局的声望最多折算多少
     let startCash: Double
     let startInfluence: Double
