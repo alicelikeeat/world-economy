@@ -27,6 +27,7 @@ extension GameEngine {
         // 发货：挑一路平安时赚得最多的；还差星球时，优先往还没前哨的星球送货
         let coveredBodies = Set((space?.outposts ?? []).compactMap { d.colony($0.colony)?.body })
         let needBodies = coveredBodies.count < spaceWinBodies
+        let needPosts = (space?.outposts.count ?? 0) < spaceWinColonies
         var tries = 0
         while flightsInAir < flightSlots && tries < 4 {
             tries += 1
@@ -39,6 +40,7 @@ extension GameEngine {
                           q.total < state.cash - 20 else { continue }
                     var perDay = q.net / Double(max(1, q.days))
                     if needBodies && !coveredBodies.contains(c.body) && q.net > 0 { perDay = perDay * 4 + 1 }
+                    else if needPosts && outpost(c.id) == nil && q.net > 0 { perDay = perDay * 2.5 + 0.5 }
                     if perDay > (best?.3 ?? 0) { best = (c.id, g, smug, perDay) }
                 }
             }

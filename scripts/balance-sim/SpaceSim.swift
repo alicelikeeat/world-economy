@@ -13,6 +13,8 @@ func runSpaceBalance(runs: Int) {
             var e = GameEngine.newGame(world: world, cfg: cfg, hq: sites[r % sites.count], difficultyID: diff,
                                        seed: seed, weekly: nil, startOptions: ["space", "prestige60"])
             e.state.seenTutorial = true
+            // 和地球上的平衡测试一样：地球那边的事务交给 AI 代管
+            e.state.autoManage = AutoManage(on: true, scope: AutoManage.areas.map(\.id))
             var firstPost = -1, bodies2 = -1
             while !e.state.outcome.isOver && e.state.day < 2500 {
                 e.spaceAutoStep()

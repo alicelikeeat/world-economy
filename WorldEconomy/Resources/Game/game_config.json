@@ -4434,7 +4434,7 @@
    "hard": 5,
    "nightmare": 6
   },
-  "winRevenueShare": 1.0,
+  "winRevenueShare": 2.0,
   "startCash": 80,
   "startInfluence": 6,
   "prestigeMax": 200,
@@ -4463,6 +4463,6 @@
    "hard": 3,
    "nightmare": 4
   },
-  "outpostDeliveries": 2
+  "outpostDeliveries": 3
  }
 }
