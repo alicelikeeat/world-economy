@@ -1,6 +1,7 @@
 import Foundation
 import Combine
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 
 // MARK: - 画面档位：控制发热和耗电
 // 地图和模拟每秒刷新多少次、地图上放多少个城市标记、要不要立体地形，都按档位来。
@@ -98,4 +99,32 @@ final class EnergyMonitor: ObservableObject {
         let i = all.firstIndex(of: chosen) ?? 0
         chosen = all[(i + 1) % all.count]
     }
+}
+
+// MARK: - 1.17 记下最后一次碰屏幕的时间
+// 装在窗口上的手势识别器，只记时间，一碰就放手，不拦任何点击和滑动。
+
+@MainActor
+final class TouchWatcher: UIGestureRecognizer {
+    static var last: CFTimeInterval = CACurrentMediaTime()
+    private static var installed = false
+
+    static func install() {
+        guard !installed else { return }
+        let windows = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.flatMap(\.windows)
+        guard let w = windows.first(where: \.isKeyWindow) ?? windows.first else { return }
+        let g = TouchWatcher(target: nil, action: nil)
+        g.cancelsTouchesInView = false
+        g.delaysTouchesBegan = false
+        g.delaysTouchesEnded = false
+        w.addGestureRecognizer(g)
+        installed = true
+    }
+
+    override func touchesBegan(_ touches: Set<UITouch>, with event: UIEvent) {
+        Self.last = CACurrentMediaTime()
+        state = .failed
+    }
+
+    override func canPrevent(_ preventedGestureRecognizer: UIGestureRecognizer) -> Bool { false }
 }

@@ -85,6 +85,9 @@ final class GameController: ObservableObject {
 
     /// 当前用的画面档位（地图那边按它调刷新频率和标记数量）
     var energyMode: EnergyMode { energy }
+    /// 1.17：AI 代管或旁观时，90 秒没碰屏幕就降低刷新频率，长时间挂着也不烫手
+    private(set) var autoIdle = false
+    static let autoIdleAfter: CFTimeInterval = 90
 
     /// 时间是不是在走（船和飞机只有这时才会动）
     var advancing: Bool {
@@ -220,6 +223,9 @@ final class GameController: ObservableObject {
         l.isPaused = suspended
         link = l
         linkIdle = false
+        TouchWatcher.install()
+        TouchWatcher.last = CACurrentMediaTime()
+        autoIdle = false
         applyRate()
     }
 
@@ -228,7 +234,7 @@ final class GameController: ObservableObject {
         if linkIdle {
             l.preferredFrameRateRange = CAFrameRateRange(minimum: 2, maximum: 4, preferred: 4)
         } else {
-            let f = energy.simFPS
+            let f = autoIdle ? min(15, energy.simFPS) : energy.simFPS
             l.preferredFrameRateRange = CAFrameRateRange(minimum: min(15, f), maximum: f, preferred: f)
         }
     }
@@ -251,6 +257,8 @@ final class GameController: ObservableObject {
         }
         let running = advancing
         if running == linkIdle { linkIdle = !running; applyRate() }
+        let idleNow = (e.isAutoManaged || e.state.isSpectator) && t - TouchWatcher.last > Self.autoIdleAfter
+        if idleNow != autoIdle { autoIdle = idleNow; applyRate(); objectWillChange.send() }
         if running {
             let before = e.state.routes.count
             e.advance(dt * speed * Self.daysPerSecond)
@@ -258,7 +266,7 @@ final class GameController: ObservableObject {
             engine = e
             publishNow = true
             if !(e.state.expansion?.fresh.isEmpty ?? true) { harvestAchievements() }
-            if t - lastPublish > energy.publishInterval { lastPublish = t; objectWillChange.send() }
+            if t - lastPublish > (autoIdle ? max(1.0, energy.publishInterval) : energy.publishInterval) { lastPublish = t; objectWillChange.send() }
             if e.state.routes.count != before || e.state.dayInt != lastStructureDay { bumpStructure() }
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }

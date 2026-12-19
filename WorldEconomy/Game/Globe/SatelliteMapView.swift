@@ -587,6 +587,12 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
                 updatePlaces()
             }
         }
+        // 1.17：AI 代管挂着没人看时，船和飞机每秒只挪 4 次
+        let hz = c.autoIdle ? min(4, mode.vehicleHz) : mode.vehicleHz
+        if let l = link, linkHz != hz {
+            linkHz = hz
+            l.preferredFrameRateRange = CAFrameRateRange(minimum: min(4, hz), maximum: hz, preferred: hz)
+        }
         guard let e = c.engine else { return }
         placeCamera(e)
         // 1.10：演示或别处要求把镜头拉到某座城市
