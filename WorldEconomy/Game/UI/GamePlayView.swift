@@ -13,6 +13,8 @@ enum GameSheet: Identifiable, Equatable {
     case base(Int)
     /// 1.14：太空篇
     case space(SpaceTab)
+    /// 1.15：多重宇宙篇
+    case rift(RiftTab)
 
     var id: String {
         switch self {
@@ -35,6 +37,7 @@ enum GameSheet: Identifiable, Equatable {
         case .flow(let t): return "flow-\(t.rawValue)"
         case .base(let id): return "base-\(id)"
         case .space(let t): return "space-\(t.rawValue)"
+        case .rift(let t): return "rift-\(t.rawValue)"
         }
     }
 }
@@ -244,6 +247,7 @@ struct GamePlayView: View {
             if e.isAutoManaged { AnyView(AutoManageBanner(game: game, engine: e, open: { sheet = $0 }).gameGlassID("auto", in: glassNS)) }
             if e.ex.wanted { AnyView(wantedBanner(e)) }
             if e.isSpaceGame { AnyView(SpaceBanner(e: e, open: { sheet = .space(.map) }).gameGlassID("space", in: glassNS)) }
+            if e.isRiftGame { AnyView(RiftBanner(e: e, open: { sheet = .rift(.worlds) }).gameGlassID("rift", in: glassNS)) }
         }
     }
 
@@ -468,6 +472,7 @@ struct GamePlayView: View {
                 .gameGlass(Circle(), tint: e.isAutoManaged ? GameColor.mint : nil, interactive: true)
                 .gameGlassID("autoBtn", in: glassNS)
                 if e.isSpaceGame { AnyView(SpaceRocketButton(open: { sheet = .space(.flights) }).gameGlassID("rocket", in: glassNS)) }
+                if e.isRiftGame { AnyView(RiftButton(open: { sheet = .rift(.runs) }).gameGlassID("riftBtn", in: glassNS)) }
             }
         }
     }

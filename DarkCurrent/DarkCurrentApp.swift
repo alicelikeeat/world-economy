@@ -48,6 +48,8 @@ enum DarkShot: String {
     case gamestress, gameload, gamecontinue
     /// 1.14 太空篇
     case gamespace, gamespacehud, gamespaceplanet, gamespacemoon, gamespacecolonies, gamespacelaunch, gamespacepad, gamespaceincident, gamespacestart, gamespacesim, gamespacehome
+    /// 1.15 多重宇宙篇
+    case gamerift, gamerifthud, gameriftworld, gameriftcold, gameriftfuture, gameriftruns, gameriftsend, gameriftechoes, gameriftchrono, gameriftincident, gameriftstart, gamerifthome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
 }
@@ -64,6 +66,12 @@ struct DarkShotHost: View {
         if screen == .realcontinue { RealFlowTest.mode = "continue" }
         if screen == .offlinemaps { Self.seedPacks() }
         if screen == .gamesaves { Self.seedSlots() }
+        if screen == .gameriftstart || screen == .gamerifthome {
+            UserDefaults.standard.set(true, forKey: SpaceUnlock.key)
+            UserDefaults.standard.set(true, forKey: RiftUnlock.key)
+            UserDefaults.standard.set(60.0, forKey: RiftUnlock.prestigeKey)
+            if screen == .gamerifthome { Self.seedSave() }
+        }
         if screen == .gamespacestart || screen == .gamespacehome {
             UserDefaults.standard.set(true, forKey: SpaceUnlock.key)
             UserDefaults.standard.set(60.0, forKey: SpaceUnlock.prestigeKey)
@@ -127,6 +135,23 @@ struct DarkShotHost: View {
         case .gamespaceincident: DarkCurrentTab(autoDemo: true, demoMode: "spaceincident")
         case .gamespacesim: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacesim")
         case .gamespacehome: DarkCurrentTab(standalone: true)
+        case .gamerift: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "rift")
+        case .gamerifthud: DarkCurrentTab(autoDemo: true, demoMode: "rifthud")
+        case .gameriftworld: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "riftworld")
+        case .gameriftcold: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "riftcold")
+        case .gameriftfuture: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "riftfuture")
+        case .gameriftruns: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.runs), demoMode: "rift")
+        case .gameriftsend: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.runs), demoMode: "riftsend")
+        case .gameriftechoes: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.echoes), demoMode: "rift")
+        case .gameriftchrono: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.chrono), demoMode: "rift")
+        case .gameriftincident: DarkCurrentTab(autoDemo: true, demoMode: "riftincident")
+        case .gamerifthome: DarkCurrentTab(standalone: true)
+        case .gameriftstart:
+            ZStack {
+                StarfieldBackground().ignoresSafeArea()
+                RiftStartSheet { _, _ in }
+            }
+            .preferredColorScheme(.dark)
         case .gamespacestart:
             ZStack {
                 StarfieldBackground().ignoresSafeArea()

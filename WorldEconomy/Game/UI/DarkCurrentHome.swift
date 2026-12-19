@@ -47,7 +47,7 @@ struct DarkCurrentHome: View {
     private let cfg = GameConfig.shared
 
     enum HomeSheet: Identifiable {
-        case newGame(Int), board, how, medals, maps, settings, saves, space
+        case newGame(Int), board, how, medals, maps, settings, saves, space, rift
         var id: String {
             switch self {
             case .newGame(let m): return "new-\(m)"
@@ -58,6 +58,7 @@ struct DarkCurrentHome: View {
             case .settings: return "settings"
             case .saves: return "saves"
             case .space: return "space"
+            case .rift: return "rift"
             }
         }
     }
@@ -88,6 +89,8 @@ struct DarkCurrentHome: View {
                     heroCard
                     tiles
                     SpaceHomeStrip { sheet = .space }.gameGlassID("space-strip", in: ns)
+                    // 1.15：太空篇解锁以后才露出多重宇宙篇
+                    if SpaceUnlock.unlocked { RiftHomeStrip { sheet = .rift }.gameGlassID("rift-strip", in: ns) }
                     dock
                 }
                 .padding(.horizontal, 16)
@@ -327,6 +330,13 @@ struct DarkCurrentHome: View {
             SpaceStartSheet { hq, diff in
                 sheet = nil
                 game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, startOptions: ["space", "prestige\(Int(SpaceUnlock.prestige))"])
+            }
+            .presentationDetents([.large])
+            .legacySheetGlass()
+        case .rift:
+            RiftStartSheet { hq, diff in
+                sheet = nil
+                game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, startOptions: ["rift", "prestige\(Int(RiftUnlock.prestige))"])
             }
             .presentationDetents([.large])
             .legacySheetGlass()

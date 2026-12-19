@@ -511,6 +511,7 @@ final class GameController: ObservableObject {
     func demo(days: Double = 150, sheet: GameSheet? = nil, mode: String? = nil) {
         if mode == "spectate" { demoSpectate(sheet: sheet); return }
         if let m = mode, m.hasPrefix("space") { demoSpace(mode: m, sheet: sheet); return }
+        if let m = mode, m.hasPrefix("rift") { demoRift(mode: m, sheet: sheet); return }
         if mode == "load" { demoLoad(); return }
         if mode == "continue" {
             // 测试用：读手机上已有的存档（比如旧版本存的），然后高速连续跑
@@ -1062,5 +1063,58 @@ extension GameController {
             }
             print("DCSPACE SUMMARY \(diff) wins \(wins)/6 days \(days)")
         }
+    }
+}
+
+// MARK: - 1.15 多重宇宙篇：截图演示
+
+extension GameController {
+    /// 截图用：一局进行到中段的多重宇宙篇
+    func demoRift(mode: String, sheet: GameSheet?) {
+        newGame(hq: "USA", difficultyID: "normal", weekly: nil, store: nil, startOptions: ["rift", "prestige60"])
+        stop()
+        guard var e = engine else { return }
+        var n = 0
+        while e.state.day < 190 && n < 5000 {
+            e.riftAutoStep()
+            e.advance(0.5)
+            if e.state.pending != nil { e.resolvePending(choice: e.state.pending?.choices.isEmpty == false ? 0 : nil) }
+            if e.state.chase != nil {
+                let c = e.safestChaseChoice()
+                e.resolveChase(exitID: c.exitID, detour: c.detour)
+                e.endChase()
+            }
+            n += 1
+        }
+        if e.state.outcome.isOver { e.state.outcome = .playing; e.state.endDay = nil }
+        e.state.seenTutorial = true
+        e.state.pending = nil
+        e.state.cash = max(e.state.cash, 300)
+        // 截图里要有锚点、在路上的货、一处回响
+        if let d = e.riftDef {
+            for w in d.worlds where e.anchors(in: w.id).isEmpty {
+                if let p = w.goods.first?.from.first { e.state.cash += e.anchorBuildCost(w.id); _ = e.buildAnchor(w.id, p) }
+            }
+            if e.rift?.echoes.isEmpty ?? true, let a = e.anchors(in: "prohibition").first {
+                if a.level < d.echoLevel { e.state.cash += e.anchorUpgradeCost(a); _ = e.upgradeAnchor(a.world, a.port) }
+                e.state.cash += 60
+                _ = e.placeEcho("prohibition", "jazzTrust")
+            }
+        }
+        e.riftAutoStep()
+        if mode == "riftincident", let d = e.riftDef, let w = d.world("prohibition") {
+            let a = e.anchors(in: w.id).first
+            let r = RiftRun(id: e.state.nextID, world: w.id, from: a?.port ?? "havana", toWorld: w.id, to: "chicago", good: "rum", crates: 7,
+                            cost: 21, departDay: e.state.day - 6, arriveDay: e.state.day, smuggle: true, future: false)
+            e.state.nextID += 1
+            e.holdRun(r)
+        }
+        engine = e
+        RiftSheet.demoWorld = mode == "riftworld" ? "prohibition" : (mode == "riftfuture" ? "drowned2080" : (mode == "riftcold" ? "coldwar" : nil))
+        RiftSheet.demoSend = mode == "riftsend" ? (e.anchors(in: "drowned2080").first.map { "drowned2080.\($0.port)" } ?? "") : nil
+        requestedSheet = sheet
+        speed = (mode == "riftincident" || mode == "rifthud") ? 0 : 1
+        bumpStructure()
+        start()
     }
 }

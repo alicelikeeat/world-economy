@@ -36,6 +36,13 @@ struct RiftRun: Codable, Hashable, Identifiable {
     var future: Bool
 }
 
+/// 一趟货能去的地方
+struct RiftDest: Hashable, Identifiable {
+    let world: String
+    let port: String
+    var id: String { "\(world).\(port)" }
+}
+
 struct RiftState: Codable, Hashable {
     var anchors: [RiftAnchor] = []
     var runs: [RiftRun] = []
@@ -194,12 +201,12 @@ extension GameEngine {
     }
 
     /// 能送去哪些港口：同一个世界里别的港口；超前货还能送去过去世界里有锚点的港口
-    func riftDestinations(world: String, from: String, good: String) -> [(world: String, port: String)] {
+    func riftDestinations(world: String, from: String, good: String) -> [RiftDest] {
         guard let d = riftDef, let w = riftWorld(world), let g = w.good(good) else { return [] }
-        var out = w.livePorts.filter { $0.id != from }.map { (world: world, port: $0.id) }
+        var out = w.livePorts.filter { $0.id != from }.map { RiftDest(world: world, port: $0.id) }
         if g.future == true {
             for pw in d.worlds where pw.past {
-                for a in anchors(in: pw.id) { out.append((world: pw.id, port: a.port)) }
+                for a in anchors(in: pw.id) { out.append(RiftDest(world: pw.id, port: a.port)) }
             }
         }
         return out
