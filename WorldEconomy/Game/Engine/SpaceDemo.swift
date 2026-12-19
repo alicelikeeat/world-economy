@@ -37,7 +37,8 @@ extension GameEngine {
             let home = (r.price * Double(pods) * 0.95 - fuelCost(b, pods: pods, slingshot: false, homebound: true)) / Double(max(1, b.travelDays))
             let best = interDestinations(from: o.colony).compactMap { dst in interQuote(from: o.colony, to: dst.id).map { (dst.id, $0.net / Double(max(1, $0.days))) } }
                 .filter { canShipInter(from: o.colony, to: $0.0) == nil }.max { $0.1 < $1.1 }
-            if SpaceSimFlags.botInter, let best, best.1 > home * 1.1 { _ = shipInter(from: o.colony, to: best.0) }
+            // 直达只在发射场还空着两个以上航班位时走，免得挤掉更赚钱的地球货航班
+            if SpaceSimFlags.botInter, flightsInAir <= flightSlots - 2, let best, best.1 > home * 1.1 { _ = shipInter(from: o.colony, to: best.0) }
             else if canShipHome(o.colony) == nil { _ = shipHome(o.colony) }
         }
         // 外星商船

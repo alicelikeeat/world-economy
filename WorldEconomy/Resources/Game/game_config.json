@@ -4538,7 +4538,7 @@
    "aiEvery": 140,
    "aiMax": 2,
    "interFuel": 0.7,
-   "interDays": 0.6
+   "interDays": 0.45
   }
  },
  "rift": {
