@@ -27,7 +27,7 @@ extension GameEngine {
             let cost = anchorBuildCost(w.id)
             guard state.cash > cost * 3 else { continue }
             let mine = Set(anchors(in: w.id).map(\.port))
-            if let p = w.livePorts.first(where: { !mine.contains($0.id) && w.goods.contains { g in g.from.contains($0.id) } }), canBuildAnchor(w.id, p.id) == nil {
+            if let p = w.livePorts.first(where: { port in !mine.contains(port.id) && w.goods.contains { g in g.from.contains(port.id) } }), canBuildAnchor(w.id, p.id) == nil {
                 _ = buildAnchor(w.id, p.id)
             }
         }
