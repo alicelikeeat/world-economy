@@ -88,9 +88,8 @@ struct DarkCurrentHome: View {
                     if crashed && save != nil { safeOpenCard }
                     heroCard
                     tiles
-                    SpaceHomeStrip { sheet = .space }.gameGlassID("space-strip", in: ns)
-                    // 1.15：太空篇解锁以后才露出多重宇宙篇
-                    if SpaceUnlock.unlocked { RiftHomeStrip { sheet = .rift }.gameGlassID("rift-strip", in: ns) }
+                    // 1.14 太空篇、1.15 多重宇宙篇的入口合成一块，主界面的视图类型不再变深
+                    AnyView(ChapterHomeStrips(ns: ns, space: { sheet = .space }, rift: { sheet = .rift }))
                     dock
                 }
                 .padding(.horizontal, 16)

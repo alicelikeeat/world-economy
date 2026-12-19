@@ -25,6 +25,19 @@ struct RiftHomeStrip: View {
     }
 }
 
+/// 主界面上太空篇和多重宇宙篇的两条入口（太空篇解锁以后才露出多重宇宙篇）
+struct ChapterHomeStrips: View {
+    let ns: Namespace.ID
+    let space: () -> Void
+    let rift: () -> Void
+    var body: some View {
+        VStack(spacing: 12) {
+            SpaceHomeStrip(open: space).gameGlassID("space-strip", in: ns)
+            if SpaceUnlock.unlocked { RiftHomeStrip(open: rift).gameGlassID("rift-strip", in: ns) }
+        }
+    }
+}
+
 /// 开一局多重宇宙篇：挑难度和总部
 struct RiftStartSheet: View {
     let start: (String, String) -> Void
