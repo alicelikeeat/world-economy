@@ -17,9 +17,20 @@ extension GameEngine {
                 _ = upgradeOutpost(c.id)
             }
         }
-        // 运回资源
+        // 1.16：能建国就建国，别人的国家钱够就签协定
+        if let sd = d.states {
+            for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.4 { _ = foundState(b.id) }
+            for n in spaceNations where !n.mine && !n.treaty && state.cash > sd.treatyCost * 2.5 && canSignTreaty(n.body) == nil { _ = signTreaty(n.body) }
+        }
+        // 运资源：直达别的星城更赚就走直达，否则运回地球
         for o in space?.outposts ?? [] where homePods(o.colony) >= max(2, podCapacity / 2) {
-            if canShipHome(o.colony) == nil { _ = shipHome(o.colony) }
+            guard let c = d.colony(o.colony), let r = d.resource(c.resource), let b = colonyBody(c) else { continue }
+            let pods = homePods(o.colony)
+            let home = r.price * Double(pods) * 0.95 - fuelCost(b, pods: pods, slingshot: false, homebound: true)
+            let best = interDestinations(from: o.colony).compactMap { dst in interQuote(from: o.colony, to: dst.id).map { (dst.id, $0.net) } }
+                .filter { canShipInter(from: o.colony, to: $0.0) == nil }.max { $0.1 < $1.1 }
+            if let best, best.1 > home * 1.1 { _ = shipInter(from: o.colony, to: best.0) }
+            else if canShipHome(o.colony) == nil { _ = shipHome(o.colony) }
         }
         // 外星商船
         if let a = space?.alien, !a.traded, alienStock().pods >= 4 { sellToAlien() }

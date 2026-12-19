@@ -21,6 +21,8 @@ struct SpaceFlight: Codable, Hashable, Identifiable {
     var smuggle: Bool
     var escort: Bool
     var slingshot: Bool
+    /// 1.16：星城之间直达的航线，从哪座星城的前哨出发（地球出发的航班没有）
+    var from: String? = nil
 }
 
 struct Outpost: Codable, Hashable, Identifiable {
@@ -63,6 +65,9 @@ struct SpaceState: Codable, Hashable {
     /// 上一局带过来的声望
     var prestige = 0.0
     var log: [String] = []
+    /// 1.16：星球上的国家（你的和 AI 商会的），AI 商会下一次考虑建国的日子
+    var nations: [SpaceNation]? = nil
+    var nextAIStateDay: Int? = nil
 }
 
 /// 太空篇的解锁和上一局的声望（存在手机上，跟存档无关）
@@ -204,13 +209,13 @@ extension GameEngine {
     }
 
     /// 有前哨的星城，殖民管理局的税少收两成
-    func effectiveTax(_ c: ColonyDef) -> Double { c.tax * (outpost(c.id) == nil ? 1 : 0.8) }
+    func effectiveTax(_ c: ColonyDef) -> Double { c.tax * (outpost(c.id) == nil ? 1 : 0.8) * stateTaxMult(c.body) }
 
     /// 走私被拦下的概率
     func interceptChance(_ c: ColonyDef, escort: Bool) -> Double {
         guard let d = spaceDef else { return 0 }
         let h = heat(c.id)
-        let p = d.interceptBase * c.customs * (0.6 + h / 100) * (escort ? 0.5 : 1) * (1 - (pad?.defense ?? 0)) * (1 - hasBoon("stealth"))
+        let p = d.interceptBase * c.customs * (0.6 + h / 100) * (escort ? 0.5 : 1) * (1 - (pad?.defense ?? 0)) * (1 - hasBoon("stealth")) * stateCustomsMult(c.body)
         return min(0.9, max(0.02, p))
     }
 
@@ -438,7 +443,9 @@ extension GameEngine {
                     s.outposts[i].closedUntil = nil
                 }
                 let lv = Double(s.outposts[i].level)
-                s.outposts[i].stock = min(d.stockPerLevel * lv, s.outposts[i].stock + d.outputPerLevel * lv * yield)
+                let own = d.colony(s.outposts[i].colony).map { b in (s.nations ?? []).contains { $0.body == b.body && $0.owner == "me" } } ?? false
+                let boost = own ? 1 + (d.states?.myOutput ?? 0) : 1
+                s.outposts[i].stock = min(d.stockPerLevel * lv, s.outposts[i].stock + d.outputPerLevel * lv * yield * boost)
                 income += d.incomePerLevel * lv
             }
             s.revenue += income
@@ -465,6 +472,9 @@ extension GameEngine {
             }
             withSpace { $0.heat[c.id] = h }
         }
+
+        // 1.16：星球上的国家
+        spaceStatesDaily()
 
         // 到港的货船
         let now = state.day
@@ -494,6 +504,7 @@ extension GameEngine {
 
     /// 一班货船到了
     private mutating func land(_ f: SpaceFlight) {
+        if f.from != nil { interLand(f); return }
         guard let d = spaceDef, let c = d.colony(f.colony), let b = colonyBody(c) else { return }
         if !f.outbound {
             // 太空资源回到地球

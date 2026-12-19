@@ -43,6 +43,8 @@ struct ColonyDef: Codable, Hashable, Identifiable {
     let resource: String
     /// 想要的地球货，和额外倍数
     let demand: [String: Double]
+    /// 1.16：想要的太空资源（星城之间直达的航线），和额外倍数
+    var wants: [String: Double]? = nil
     /// 殖民管理局的税、轨道海关有多严、太空巡逻舰有多强（0…1）
     let tax: Double
     let customs: Double
@@ -87,6 +89,36 @@ struct SpaceBoonDef: Codable, Hashable, Identifiable {
     let value: Double
 }
 
+/// 1.16 星球上的国家
+struct SpaceStatesDef: Codable, Hashable {
+    /// 在一颗星球上建国：那里要有几级的前哨、要花多少钱和影响力
+    let foundLevel: Int
+    let foundCost: [String: Double]
+    let foundInfluence: Double
+    /// 每颗星球可选的国名（虚构）；第一个给玩家，第二个给 AI 商会
+    let names: [String: [String]]
+    /// 你的国家：那颗星球上的税少收几成、被拦的机会乘几、前哨多产几成、每座前哨每级每天给国库多少
+    let myTaxCut: Double
+    let myCustoms: Double
+    let myOutput: Double
+    let myIncome: Double
+    /// AI 商会的国家：税乘几、被拦的机会乘几；签了贸易协定以后分别乘几
+    let aiTax: Double
+    let aiCustoms: Double
+    let treatyTax: Double
+    let treatyCustoms: Double
+    /// 贸易协定要花的钱和影响力
+    let treatyCost: Double
+    let treatyInfluence: Double
+    /// AI 商会第一次建国最早在第几天、之后隔多少天再看一次、最多建几个
+    let aiFirstDay: Int
+    let aiEvery: Int
+    let aiMax: Int
+    /// 星城之间直达的航线：燃料打几折、路上的天数按两颗星球单程天数的几成算
+    let interFuel: Double
+    let interDays: Double
+}
+
 struct SpaceDef: Codable, Hashable {
     let bodies: [SpaceBodyDef]
     let colonies: [ColonyDef]
@@ -127,6 +159,8 @@ struct SpaceDef: Codable, Hashable {
     let alienBuyMult: Double
     /// 可以当发射场的国家
     let launchSites: [String: String]
+    /// 1.16：星球上的国家
+    var states: SpaceStatesDef? = nil
 
     func body(_ id: String) -> SpaceBodyDef? { bodies.first { $0.id == id } }
     func colony(_ id: String) -> ColonyDef? { colonies.first { $0.id == id } }
