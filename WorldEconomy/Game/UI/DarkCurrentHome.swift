@@ -326,19 +326,20 @@ struct DarkCurrentHome: View {
                 .legacySheetGlass()
                 .onDisappear { save = Self.currentSave() }
         case .space:
-            SpaceStartSheet { hq, diff in
+            // 每个篇章的开局页都包成 AnyView，主界面的视图类型不再随篇章变深
+            AnyView(SpaceStartSheet { hq, diff in
                 sheet = nil
                 game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, startOptions: ["space", "prestige\(Int(SpaceUnlock.prestige))"])
             }
             .presentationDetents([.large])
-            .legacySheetGlass()
+            .legacySheetGlass())
         case .rift:
-            RiftStartSheet { hq, diff in
+            AnyView(RiftStartSheet { hq, diff in
                 sheet = nil
                 game.newGame(hq: hq, difficultyID: diff, weekly: nil, store: store, startOptions: ["rift", "prestige\(Int(RiftUnlock.prestige))"])
             }
             .presentationDetents([.large])
-            .legacySheetGlass()
+            .legacySheetGlass())
         }
     }
 }
