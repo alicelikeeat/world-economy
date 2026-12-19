@@ -51,6 +51,7 @@ enum DarkShot: String {
     /// 1.15 多重宇宙篇
     /// 1.16 星球建国
     case gamespacestates, gamespaceflights2, gamespacecorona, gamespacecoronamap
+    case gamenationbudget, gamenationdebt, gamenationindustry
     case gamerift, gamerifthud, gameriftworld, gameriftcold, gameriftfuture, gameriftruns, gameriftsend, gameriftechoes, gameriftchrono, gameriftincident, gameriftstart, gamerifthome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
@@ -108,6 +109,9 @@ struct DarkShotHost: View {
         case .gamefaith: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.faith))
         case .gamesaves: DarkCurrentTab(autoDemo: true, demoSheet: .saves)
         case .gamenation: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.nation), demoMode: "nation")
+        case .gamenationbudget: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.nation), demoMode: "nationbudget")
+        case .gamenationdebt: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.nation), demoMode: "nationdebt")
+        case .gamenationindustry: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.nation), demoMode: "nationindustry")
         case .gamenationmap: DarkCurrentTab(autoDemo: true, demoMode: "nation")
         case .gameaistrength: DarkCurrentTab(autoDemo: true, demoSheet: .empire(.rivals), demoMode: "spectate")
         case .gameroutepanel: DarkCurrentTab(autoDemo: true, demoMode: "route")

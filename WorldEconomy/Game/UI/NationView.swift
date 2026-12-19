@@ -16,7 +16,9 @@ struct NationPane: View {
     @State private var ministerOpen = false
     @State private var faithOpen = false
     @State private var moneyOpen = false
-    @State private var tab: NationTab = .overview
+    @State private var tab: NationTab = NationPane.demoTab ?? .overview
+    /// 截图用：直接打开某一页
+    static var demoTab: NationTab?
 
     private var d: NationDef? { e.nationDef }
 

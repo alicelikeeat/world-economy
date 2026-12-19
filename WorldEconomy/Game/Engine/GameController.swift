@@ -600,14 +600,18 @@ final class GameController: ObservableObject {
         if let i = e.state.routes.firstIndex(where: { $0.dest == "NGA" }) { e.state.routes[i].escort = e.escortOptions(.sea).first?.id }
         // 1.8：几位大人物、忠诚度的征兆、教团、升级等级、更多商品
         demoLoyalty(&e)
-        if mode == "nation" { demoNation(&e) }
+        if let m = mode, m.hasPrefix("nation") {
+            demoNation(&e)
+            // 1.18：截图直接打开国家页的某一页
+            NationPane.demoTab = m == "nationbudget" ? .budget : (m == "nationdebt" ? .debt : (m == "nationindustry" ? .industry : nil))
+        }
         if mode == "chase" {
             e.state.chase = nil
             e.startChase(reason: .raid)
         }
         engine = e
         selectedCountry = (sheet == nil && mode == nil) ? "IND" : nil
-        if mode == "nation" && sheet == nil { selectedCountry = nil }
+        if mode?.hasPrefix("nation") == true && sheet == nil { selectedCountry = nil }
         if mode == "route" || mode == "routeedit" {
             selectedCountry = nil
             selectedRoute = e.state.routes.first { $0.dest == "BRA" }?.id ?? e.state.routes.first?.id
@@ -922,6 +926,24 @@ extension GameController {
         n.minister = e.state.operatives?.first { $0.codename == "鲸鲨" }?.id
         n.conflicts = 3
         n.conflictsWon = 2
+        // 1.18：截图里的国家经营：两块产业园、一笔国债、几个月的账
+        var ec = e.freshEcon(method: "zone")
+        ec.parks = [NationPark(id: 1, kind: "port", level: 2, built: d - 60, invested: 210), NationPark(id: 2, kind: "logistics", level: 1, built: d - 30, invested: 50)]
+        ec.bonds = [NationBond(id: 3, amount: 100, rate: 0.055, issued: d - 50, due: d + 310)]
+        ec.nextID = 4
+        ec.rating = 6
+        ec.population = 168
+        ec.research = 24
+        ec.currency = "peg"
+        ec.reserves = 46
+        ec.inflation = 1.2
+        ec.shares = ["port": 0.24, "customs": 0.16, "services": 0.2, "security": 0.14, "lobby": 0.14, "research": 0.12]
+        ec.history = [NationMonth(day: d - 60, income: 48, spend: 31, interest: 0.5), NationMonth(day: d - 30, income: 56, spend: 34, interest: 0.9),
+                      NationMonth(day: d, income: 61, spend: 36, interest: 0.9)]
+        ec.lastMonthDay = d
+        ec.lastQuarterDay = d - 20
+        ec.today = ["tariff": 1.32, "residents": 0.04, "firms": 0, "parks": 0.89, "seign": 0.01, "budget": 0.37, "parks_up": 0.14, "security": 3.2, "interest": 0.02]
+        n.econ = ec
         var w = e.state.nations ?? NationWorld()
         w.mine = n
         w.lastDiplomacyDay = d - 4
@@ -931,7 +953,8 @@ extension GameController {
             let c = e.world.country(rh)
             w.rivals.append(RivalNation(id: r.id, name: LS("{0}·北辰共和国", r.short), group: r.name, method: "proxy", host: rh,
                                         capital: c.map { GeoPoint(lat: $0.label[0], lon: $0.label[1]) } ?? GeoPoint(lat: 50, lon: 10),
-                                        capitalName: LS("{0}首都", e.name(rh)), foundedDay: d - 40, radiusKm: 420, power: 4, color: r.color))
+                                        capitalName: LS("{0}首都", e.name(rh)), foundedDay: d - 40, radiusKm: 420, power: 4, color: r.color,
+                                        econ: RivalEcon(style: "expand", treasury: 22, debt: 150, rating: 4, tariff: 0.04)))
         }
         if groups.count > 1 {
             let r = groups[1]
