@@ -48,7 +48,8 @@ struct AutoPilot {
         if e.state.isSpectator, let lv = e.pilotLevelDef, rng.double() < lv.pilotSkip { return nil }
         var sea: SeaRequest? = nil
         // 1.17：玩家交给 AI 代管时要能通关，全球执法压力高了就收手（旁观的 AI 照旧敢冒险）
-        let heat = e.isAutoManaged && !e.state.isSpectator ? e.state.enforcement : 0
+        let careful = e.isAutoManaged && !e.state.isSpectator
+        let heat = careful ? e.state.enforcement : 0
         if routesOn, heat > 72, lastDay % 2 == 0 {
             let hot = e.state.routes.filter { $0.smuggling && $0.goodID != e.exDef.contraband.goodID }
                 .max { (e.cstate($0.dest)?.alert ?? 0) < (e.cstate($1.dest)?.alert ?? 0) }
@@ -67,8 +68,8 @@ struct AutoPilot {
         }
         // 1.17：太空篇、多重宇宙篇的生意也交给 AI，一直做到通关
         if e.autoHandles("chapters") {
-            if e.isSpaceGame { e.spaceAutoStep(smuggleEvery: heat > 65 ? 1_000_000 : 3) }
-            if e.isRiftGame { e.riftAutoStep(chronoCap: heat > 65 ? 40 : 72) }
+            if e.isSpaceGame { e.spaceAutoStep(smuggleEvery: heat > 55 ? 1_000_000 : 3) }
+            if e.isRiftGame { e.riftAutoStep(chronoCap: heat > 75 ? 0 : (heat > 55 ? 40 : 72)) }
         }
         let ups = e.cfg.upgrades.filter { e.upgradeStatus($0).available && ($0.effects["noSmuggling"] ?? 0) == 0 }.sorted { $0.cost < $1.cost }
         if growth, let u = ups.first { _ = e.buy(u.id) }
@@ -96,10 +97,14 @@ struct AutoPilot {
             for a in Agency.allCases where e.oversightLevel(c, a) >= 3 && e.canEase(c, a) == nil { _ = e.ease(c, a); break }
         }
         // 主角
-        if agentOn, let d = e.daysUntilCaptured, d < 25 {
-            let spots = e.state.safehouses.filter { $0.country != e.state.agent.location }
+        if agentOn, let d = e.daysUntilCaptured, d < (careful ? 45 : 25) {
+            var spots = e.state.safehouses.filter { $0.country != e.state.agent.location }
+            // 1.17：AI 代管时往离包围圈中心最远的安全屋跑，转移不了就假死
+            if careful, let c = e.state.agent.huntCenter {
+                spots.sort { Geo.distanceKm(c, e.housePoint($0)) > Geo.distanceKm(c, e.housePoint($1)) }
+            }
             if let t = spots.first(where: { e.canMove(toHouse: $0.id) == nil }) { _ = e.moveAgent(toHouse: t.id) }
-            else if e.canFakeDeath == nil { _ = e.fakeDeath() }
+            else if e.canFakeDeath == nil && (!careful || d < 12) { _ = e.fakeDeath() }
         }
         if growth, e.state.cash > e.safehouseCost * 4, let c = origins.first(where: { e.canBuildSafehouse($0) == nil }) { e.buildSafehouse(c) }
         if growth, e.state.cash > 80, rng.next() % 20 == 0, let c = pick(e.world.countries), e.canHelp(c.id) == nil { _ = e.help(c.id) }
