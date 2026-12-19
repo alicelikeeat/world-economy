@@ -1015,7 +1015,7 @@ extension GameEngine {
     mutating func autoManageNation(_ roll: Int) {
         guard let n = myNation, let d = nationDef else { return }
         if roll % 7 == 0, let l = d.laws.first(where: { canEnact($0.id) == nil && !n.laws.contains($0.id) && $0.id != "secrecy" }) { toggleLaw(l.id) }
-        if roll % 5 == 0, totalUnits < 4, let u = d.units.first(where: { canRecruit($0.id, merc: false) == nil }) { recruit(u.id, merc: false) }
+        if roll % 5 == 0, totalUnits < 4, nationGross > nationUpkeep + budgetSpend + 1, let u = d.units.first(where: { canRecruit($0.id, merc: false) == nil }) { recruit(u.id, merc: false) }
         if roll % 30 == 0, let c = lobbyTargets.first, canLobby(c) == nil { lobby(c) }
         if n.treasury > 160 { withdrawTreasury(60) }
         autoManageEcon()

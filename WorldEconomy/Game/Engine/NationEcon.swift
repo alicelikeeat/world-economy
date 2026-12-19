@@ -81,6 +81,8 @@ struct NationEcon: Codable, Hashable {
     var bailoutUsed = false
     var ratingFloorUntil = 0
     var lastVoteDay = -999
+    /// 最近一次违约在第几天（一年以后评级就不再因为它扣分）
+    var lastDefault = -999
     var nextID = 1
     /// 昨天的收支，界面上显示
     var today: [String: Double] = [:]
@@ -174,7 +176,7 @@ extension GameEngine {
     func bondRate(_ rating: Int) -> Double? {
         guard let d = econDef, rating >= 1 else { return nil }
         let base = d.rates[min(d.rates.count - 1, max(0, rating))]
-        return base + Double(nationWorld.defaultRecord ?? 0) * d.defaultPenalty
+        return base + Double(min(3, nationWorld.defaultRecord ?? 0)) * d.defaultPenalty
     }
 
     /// 一年的收入（按最近几个月估）
@@ -206,7 +208,7 @@ extension GameEngine {
         s += (n.support - 50) / 2.5
         s -= 4 * Double(n.sanctions.count)
         s -= 2 * e.inflation
-        s -= 12 * Double(min(3, nationWorld.defaultRecord ?? 0))
+        if state.dayInt - e.lastDefault < 360 { s -= 15 }
         if e.reserves > 50 { s += 5 }
         if n.treasury < 0 { s -= 10 }
         s += modSum("rating", e)
@@ -617,6 +619,7 @@ extension GameEngine {
         withEcon {
             $0.distress = NationDistress(since: day, until: day + d.distressDays, owed: owed)
             $0.rating = 0
+            $0.lastDefault = day
         }
         withWorldX { $0.defaultRecord = ($0.defaultRecord ?? 0) + 1 }
         bumpStats { $0.defaults += 1 }
@@ -971,14 +974,16 @@ extension GameEngine {
             let income = (1.0 + 0.3 * rn.power) * 10
             let spendMult: Double
             switch ec.style {
-            case "expand": spendMult = 1.08
-            case "gamble": spendMult = 0.85 + state.rng.double() * 0.4
-            default: spendMult = 0.82
+            case "expand": spendMult = 1.14
+            case "gamble": spendMult = 0.9 + state.rng.double() * 0.45
+            default: spendMult = 0.85
             }
             let interest = ec.debt * (d.rates[min(9, max(1, ec.rating))]) / 36.5
             ec.treasury += income - income * spendMult - interest
+            // 偶尔出事：港口停工、项目烂尾、汇率大跌
+            if state.rng.chance(ec.style == "steady" ? 0.02 : 0.05) { ec.treasury -= income * (2 + state.rng.double() * 3) }
             // 借钱
-            let cap = income * 36.5 * d.debtCap[min(d.debtCap.count - 1, max(0, ec.rating))]
+            let cap = income * 10 * d.debtCap[min(d.debtCap.count - 1, max(0, ec.rating))]
             let wantBorrow = (ec.style == "expand" && ec.treasury < 30) || (ec.style == "gamble" && ec.treasury < 10) || ec.treasury < 0
             if wantBorrow && ec.distressUntil == nil && ec.rating >= 2 && ec.debt + 50 <= cap {
                 ec.debt += 50
@@ -1048,6 +1053,11 @@ extension GameEngine {
         if n.treasury < budgetSpend * 20, e.rating >= 6, let a = bondAmounts.first, canIssueBond(a) == nil { issueBond(a, days: bondTerms.last ?? 720) }
         // 国库厚就提前还债
         if n.treasury > 200, let b = e.bonds.min(by: { $0.due < $1.due }), canRepay(b.id) == nil { repayBond(b.id) }
+        // 入不敷出：先解约最贵的安保合同
+        if nationGross < budgetSpend + nationUpkeep + nationInterest, totalUnits > 1,
+           let u = (nationDef?.units ?? []).filter({ unitCount($0.id) > 0 }).max(by: { $0.upkeep < $1.upkeep }) {
+            disband(u.id)
+        }
         // 民心低就多投公共服务
         if n.support < 40, (e.shares["services"] ?? 0) < 0.3 { nudgeBudget("services", by: 0.05) }
         if n.support > 65, (e.shares["services"] ?? 0) > 0.2 { nudgeBudget("services", by: -0.03) }
