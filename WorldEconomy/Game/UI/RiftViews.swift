@@ -335,7 +335,7 @@ struct RiftMapMarks: View {
                 ctx.fill(Path(ellipseIn: CGRect(x: dot.x - 3.5, y: dot.y - 3.5, width: 7, height: 7)), with: .color(c))
             }
             // 港口和锚点
-            for port in w.ports {
+            for (i, port) in w.ports.enumerated() {
                 let pt = box.point(port.lat, port.lon)
                 if port.drowned == true {
                     let r = CGRect(x: pt.x - 6, y: pt.y - 6, width: 12, height: 12)
@@ -349,8 +349,9 @@ struct RiftMapMarks: View {
                     ctx.fill(Path(ellipseIn: r), with: .color(.white.opacity(0.9)))
                 }
                 if !compact {
+                    // 港口挤在一起时，名字一上一下错开
                     ctx.draw(Text(port.name).font(.system(size: 10, weight: .semibold)).foregroundColor(.white),
-                             at: CGPoint(x: pt.x, y: pt.y + 13))
+                             at: CGPoint(x: pt.x, y: pt.y + (i % 2 == 0 ? 13 : -13)))
                 }
             }
         }
