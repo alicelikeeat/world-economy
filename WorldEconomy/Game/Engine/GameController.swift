@@ -1022,6 +1022,30 @@ extension GameController {
             let until = e.state.dayInt + 15
             e.withSpace { $0.alien = AlienVisit(colony: col, until: until, boon: boon) }
         }
+        // 1.16：截图里要有你的国家和一个 AI 商会的国家，还有一班星城之间直达的货船
+        if mode == "spacestates" || mode == "space", let d = e.spaceDef, let sd = d.states {
+            if e.myPlanetStates.isEmpty, let o = e.space?.outposts.max(by: { $0.level < $1.level }), let body = d.colony(o.colony)?.body {
+                e.withSpace { s in
+                    if let i = s.outposts.firstIndex(where: { $0.colony == o.colony }) { s.outposts[i].level = max(s.outposts[i].level, sd.foundLevel) }
+                }
+                e.state.cash += e.foundCost(body)
+                e.state.influence += sd.foundInfluence
+                _ = e.foundState(body)
+            }
+            if !e.spaceNations.contains(where: { !$0.mine }), let r = e.rivalsAlive.first,
+               let b = d.bodies.first(where: { e.spaceNation(on: $0.id) == nil }) {
+                let n = SpaceNation(body: b.id, name: e.stateName(b.id, ai: true), owner: r.id, ownerName: LD(r.name), founded: e.state.dayInt - 12)
+                e.withSpace { s in s.nations = (s.nations ?? []) + [n] }
+            }
+            if let o = e.space?.outposts.first(where: { !e.interDestinations(from: $0.colony).isEmpty }), let to = e.interDestinations(from: o.colony).first {
+                e.withSpace { s in
+                    if let i = s.outposts.firstIndex(where: { $0.colony == o.colony }) { s.outposts[i].stock = max(s.outposts[i].stock, 4) }
+                }
+                let saved = e.space?.flights
+                if e.flightsInAir >= e.flightSlots { e.withSpace { $0.flights.removeLast() } }
+                if !e.shipInter(from: o.colony, to: to.id), let saved { e.withSpace { $0.flights = saved } }
+            }
+        }
         if mode == "spaceincident", let d = e.spaceDef, let c = d.colony("marsValley") {
             let f = SpaceFlight(id: e.state.nextID, colony: c.id, outbound: true, good: "electronics", pods: 6, value: e.podValue("electronics") * 6,
                                 departDay: e.state.day - 30, arriveDay: e.state.day, smuggle: true, escort: false, slingshot: false)

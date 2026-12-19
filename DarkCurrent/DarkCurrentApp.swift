@@ -49,6 +49,8 @@ enum DarkShot: String {
     /// 1.14 太空篇
     case gamespace, gamespacehud, gamespaceplanet, gamespacemoon, gamespacecolonies, gamespacelaunch, gamespacepad, gamespaceincident, gamespacestart, gamespacesim, gamespacehome
     /// 1.15 多重宇宙篇
+    /// 1.16 星球建国
+    case gamespacestates, gamespaceflights2
     case gamerift, gamerifthud, gameriftworld, gameriftcold, gameriftfuture, gameriftruns, gameriftsend, gameriftechoes, gameriftchrono, gameriftincident, gameriftstart, gamerifthome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
@@ -135,6 +137,8 @@ struct DarkShotHost: View {
         case .gamespaceincident: DarkCurrentTab(autoDemo: true, demoMode: "spaceincident")
         case .gamespacesim: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacesim")
         case .gamespacehome: DarkCurrentTab(standalone: true)
+        case .gamespacestates: DarkCurrentTab(autoDemo: true, demoSheet: .space(.states), demoMode: "spacestates")
+        case .gamespaceflights2: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacestates")
         case .gamerift: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "rift")
         case .gamerifthud: DarkCurrentTab(autoDemo: true, demoMode: "rifthud")
         case .gameriftworld: DarkCurrentTab(autoDemo: true, demoSheet: .rift(.worlds), demoMode: "riftworld")

@@ -4,7 +4,7 @@ import SwiftUI
 // 每一块都是单独的小 View，body 里不嵌太深（1.13.1 的闪退就是视图类型套得太深）。
 
 enum SpaceTab: String, CaseIterable, Identifiable {
-    case map, colonies, flights, pad
+    case map, colonies, flights, pad, states
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -12,6 +12,7 @@ enum SpaceTab: String, CaseIterable, Identifiable {
         case .colonies: return LS("星城")
         case .flights: return LS("航班")
         case .pad: return LS("发射场")
+        case .states: return LS("国家")
         }
     }
     var symbol: String {
@@ -20,6 +21,7 @@ enum SpaceTab: String, CaseIterable, Identifiable {
         case .colonies: return "building.2.fill"
         case .flights: return "airplane.departure"
         case .pad: return "flame.fill"
+        case .states: return "flag.fill"
         }
     }
 }
@@ -78,6 +80,7 @@ struct SpaceSheet: View {
         case .colonies: return AnyView(SpaceColoniesPane(game: game, e: e, d: d, launch: { launching = $0 }))
         case .flights: return AnyView(SpaceFlightsPane(e: e, d: d, launch: { launching = "" }))
         case .pad: return AnyView(SpacePadPane(game: game, e: e, d: d))
+        case .states: return AnyView(SpaceStatesPane(game: game, e: e, d: d))
         }
     }
 }
@@ -351,6 +354,7 @@ struct PlanetHeroCard: View {
                 Pill(text: LS("单程 {0} 天", b.travelDays), symbol: "clock", color: .white)
                 Pill(text: LS("地球货卖 ×{0}", String(format: "%.1f", b.markup)), symbol: "arrow.up.right", color: GameColor.amber)
             }
+            if let n = e.spaceNation(on: b.id) { AnyView(SpaceNationPill(n: n)) }
             Text(LD(b.blurb)).font(.footnote).glassText(.white.opacity(0.8)).fixedSize(horizontal: false, vertical: true)
             if b.slingshot == true {
                 Text(LS("可以走引力弹弓：燃料少四成半，路上多花一半时间。")).font(.caption2).glassText(.white.opacity(0.6))
@@ -448,6 +452,10 @@ struct OutpostBox: View {
     let d: SpaceDef
     let c: ColonyDef
     let launch: (String) -> Void
+    /// 1.16：打开星城之间直达的运单
+    @State private var interFrom: String?
+
+    private func inter(_ id: String) { interFrom = id }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
@@ -455,6 +463,9 @@ struct OutpostBox: View {
                 AnyView(status(o))
             }
             AnyView(buttons)
+        }
+        .sheet(item: Binding(get: { interFrom.map { LaunchTarget(id: $0) } }, set: { interFrom = $0?.id })) { t in
+            AnyView(InterShipSheet(game: game, from: t.id)).presentationDetents([.medium, .large]).legacySheetGlass()
         }
     }
 
@@ -480,6 +491,9 @@ struct OutpostBox: View {
                 }
                 SpaceActionButton(title: LS("运回 {0} 舱", e.homePods(c.id)), symbol: "arrow.down.to.line", tint: GameColor.mint) {
                     run(e.canShipHome(c.id)) { _ = $0.shipHome(c.id) }
+                }
+                if e.statesDef != nil && !e.interDestinations(from: c.id).isEmpty {
+                    SpaceActionButton(title: LS("直达"), symbol: "arrow.triangle.swap", tint: GameColor.purple) { inter(c.id) }
                 }
             } else {
                 SpaceActionButton(title: LS("建前哨 {0}", Money.format(c.outpostCost)), symbol: "plus.circle.fill", tint: GameColor.mint) {
@@ -535,8 +549,9 @@ struct FlightRow: View {
     let f: SpaceFlight
     var body: some View {
         let c = d.colony(f.colony)
-        let cargo = f.outbound ? LD(e.cfg.good(f.good)?.name ?? f.good) : LD(d.resource(f.good)?.name ?? f.good)
-        let route = f.outbound ? LS("地球 → {0}", LD(c?.name ?? "")) : LS("{0} → 地球", LD(c?.name ?? ""))
+        let cargo = f.outbound && f.from == nil ? LD(e.cfg.good(f.good)?.name ?? f.good) : LD(d.resource(f.good)?.name ?? f.good)
+        let route = f.from.map { LS("{0} → {1}", LD(d.colony($0)?.name ?? ""), LD(c?.name ?? "")) }
+            ?? (f.outbound ? LS("地球 → {0}", LD(c?.name ?? "")) : LS("{0} → 地球", LD(c?.name ?? "")))
         let t = max(0, min(1, (e.state.day - f.departDay) / max(1, f.arriveDay - f.departDay)))
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 6) {

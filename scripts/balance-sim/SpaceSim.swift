@@ -37,10 +37,10 @@ func runSpaceBalance(runs: Int) {
             if e.state.outcome == .won { wins += 1; days.append(e.state.dayInt) }
             let s = e.space
             let lv = (s?.outposts ?? []).map { "\($0.colony):\($0.level)" }.joined(separator: ",")
-            print(String(format: "space %@ #%02d site=%@ end=%@ day=%d goal=%d/%d bodies=%d/%d rev=%.0f/%.0f cash=%.0f nw=%.0f landed=%d seized=%d pad=%d boons=%d enf=%.0f firstPost=%d bodies2=%d posts=%@",
+            print(String(format: "space %@ #%02d site=%@ end=%@ day=%d goal=%d/%d bodies=%d/%d rev=%.0f/%.0f cash=%.0f nw=%.0f landed=%d seized=%d pad=%d boons=%d enf=%.0f firstPost=%d bodies2=%d posts=%@ states=%@",
                          diff, r, e.state.hq, o, e.state.dayInt, e.spaceGoalOutposts.count, e.spaceWinColonies, e.spaceGoalBodies, e.spaceWinBodies,
                          s?.revenue ?? 0, e.spaceRevenueTarget, e.state.cash, e.netWorth, s?.landed ?? 0, s?.seized ?? 0, s?.padLevel ?? 0, s?.boons.count ?? 0,
-                         e.state.enforcement, firstPost, bodies2, lv))
+                         e.state.enforcement, firstPost, bodies2, lv, e.spaceNations.map { "\($0.body):\($0.mine ? "me" : "ai")\($0.treaty ? "+t" : "")" }.joined(separator: ",")))
         }
         let s = days.sorted()
         print("== space \(diff): wins \(wins)/\(runs), win days \(s), median \(s.isEmpty ? -1 : s[s.count / 2]), outcomes \(outcomes)")

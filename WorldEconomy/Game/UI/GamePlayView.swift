@@ -456,8 +456,8 @@ struct GamePlayView: View {
                 }
             } else {
                 Button { sheet = .newRoute(origin: nil, dest: nil) } label: {
-                    // 篇章局底部多一个按钮，字缩小一点，别折成两行
-                    Label(LS("新航线"), systemImage: "plus").font(.subheadline.weight(.bold)).lineLimit(1).minimumScaleFactor(0.6).glassText()
+                    // 篇章局底部多一个按钮，地方不够，只显示加号
+                    Label(LS("新航线"), systemImage: "plus").labelStyle(CompactLabelStyle(iconOnly: e.isSpaceGame || e.isRiftGame)).font(.subheadline.weight(.bold)).glassText()
                         .padding(.horizontal, 14).frame(height: 50)
                         .contentShape(Capsule())
                 }
