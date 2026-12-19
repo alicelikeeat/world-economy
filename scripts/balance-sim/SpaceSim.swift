@@ -4,6 +4,17 @@ import Foundation
 // 用法：DARKCURRENT_RESOURCES=<资源目录> ./balance-sim [局数] space
 
 func runSpaceBalance(runs: Int) {
+    // 1.16：先跑完整版，再跑一遍对照（测试玩家不建国、不走直达，AI 商会也不建国）
+    for variant in ["full", "plain"] {
+        SpaceSimFlags.botStates = variant == "full"
+        SpaceSimFlags.botInter = variant == "full"
+        SpaceSimFlags.aiStates = variant == "full"
+        print("##### variant \(variant)")
+        runSpaceVariant(runs: runs, tag: variant)
+    }
+}
+
+func runSpaceVariant(runs: Int, tag: String) {
     let world = WorldData.shared, cfg = GameConfig.shared
     let sites = ["USA", "CHN", "FRA", "IND", "JPN", "BRA", "RUS", "NZL"]
     for diff in ["easy", "normal", "hard", "nightmare"] {
@@ -43,6 +54,6 @@ func runSpaceBalance(runs: Int) {
                          e.state.enforcement, firstPost, bodies2, lv, e.spaceNations.map { "\($0.body):\($0.mine ? "me" : "ai")\($0.treaty ? "+t" : "")" }.joined(separator: ",")))
         }
         let s = days.sorted()
-        print("== space \(diff): wins \(wins)/\(runs), win days \(s), median \(s.isEmpty ? -1 : s[s.count / 2]), outcomes \(outcomes)")
+        print("== space \(tag) \(diff): wins \(wins)/\(runs), win days \(s), median \(s.isEmpty ? -1 : s[s.count / 2]), outcomes \(outcomes)")
     }
 }

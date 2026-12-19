@@ -202,7 +202,7 @@ extension GameEngine {
         withSpace { $0.nextAIStateDay = later }
         let aiCount = spaceNations.filter { !$0.mine }.count
         let alive = rivalsAlive
-        guard aiCount < sd.aiMax, !alive.isEmpty else { return }
+        guard aiCount < sd.aiMax, !alive.isEmpty, SpaceSimFlags.aiStates else { return }
         let r = alive[state.rng.int(alive.count)]
         // 只挑你还没有前哨的星球
         let free = d.bodies.filter { spaceNation(on: $0.id) == nil && topOutpostLevel($0.id) == 0 }

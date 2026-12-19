@@ -2,6 +2,13 @@ import Foundation
 
 // MARK: - 1.14 太空篇：截图演示和胜率模拟
 
+/// 胜率模拟用的开关：对照时关掉测试玩家的建国、直达航线，以及 AI 商会建国
+enum SpaceSimFlags {
+    static var botStates = true
+    static var botInter = true
+    static var aiStates = true
+}
+
 extension GameEngine {
     /// 一个简单的太空玩家：有空位就发最赚钱的一班，钱够就建前哨、升级、运回资源
     mutating func spaceAutoStep(smuggleEvery: Int = 3) {
@@ -18,7 +25,7 @@ extension GameEngine {
             }
         }
         // 1.16：能建国就建国，别人的国家钱够就签协定
-        if let sd = d.states {
+        if let sd = d.states, SpaceSimFlags.botStates {
             for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.1 { _ = foundState(b.id) }
             for n in spaceNations where !n.mine && !n.treaty && state.cash > sd.treatyCost * 2.5 && canSignTreaty(n.body) == nil { _ = signTreaty(n.body) }
         }
@@ -30,7 +37,7 @@ extension GameEngine {
             let home = (r.price * Double(pods) * 0.95 - fuelCost(b, pods: pods, slingshot: false, homebound: true)) / Double(max(1, b.travelDays))
             let best = interDestinations(from: o.colony).compactMap { dst in interQuote(from: o.colony, to: dst.id).map { (dst.id, $0.net / Double(max(1, $0.days))) } }
                 .filter { canShipInter(from: o.colony, to: $0.0) == nil }.max { $0.1 < $1.1 }
-            if let best, best.1 > home * 1.1 { _ = shipInter(from: o.colony, to: best.0) }
+            if SpaceSimFlags.botInter, let best, best.1 > home * 1.1 { _ = shipInter(from: o.colony, to: best.0) }
             else if canShipHome(o.colony) == nil { _ = shipHome(o.colony) }
         }
         // 外星商船
