@@ -177,7 +177,7 @@ extension GameEngine {
             let customs = w.port(port)?.customs ?? 0.5
             p = d.interceptBase * customs * (0.6 + chrono / 100)
         }
-        return min(0.9, max(0.03, p))
+        return min(0.9, max(0.03, p * difficulty.seizureScale))
     }
 
     struct RiftQuote: Hashable {
@@ -486,13 +486,15 @@ extension GameEngine {
     /// 一趟货卖出去了：记营收、悖论值、时序署热度
     private mutating func riftSold(_ r: RiftRun, net: Double, extraChrono: Double) {
         guard let d = riftDef else { return }
+        // 难度越高，时序署盯得越紧
+        let scale = difficulty.enforcementScale
         state.cash += net
         state.totalRevenue += max(0, net)
         withRift { s in
             s.revenue += net
             s.worldRevenue[r.toWorld, default: 0] += net
             s.delivered += 1
-            s.chrono = min(100, s.chrono + d.chronoPerRun + (r.future ? d.chronoFuture : 0) + (r.smuggle ? d.chronoPerRun : 0) + extraChrono)
+            s.chrono = min(100, s.chrono + (d.chronoPerRun + (r.future ? d.chronoFuture : 0) + (r.smuggle ? d.chronoPerRun : 0) + extraChrono) * scale)
             if r.future { s.paradox = min(100, s.paradox + Double(r.crates) * d.paradoxPerCrate) }
         }
     }

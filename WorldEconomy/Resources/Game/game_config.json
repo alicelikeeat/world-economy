@@ -4549,9 +4549,9 @@
        "havana"
       ],
       "sell": {
-       "newyork": 3.0,
-       "chicago": 3.3,
-       "neworleans": 2.4,
+       "newyork": 2.6,
+       "chicago": 2.8,
+       "neworleans": 2.2,
        "montreal": 1.4
       },
       "blurb": "哈瓦那的甘蔗酒，进了美国就是违禁品。",
@@ -4567,9 +4567,9 @@
        "stpierre"
       ],
       "sell": {
-       "chicago": 3.0,
-       "newyork": 2.8,
-       "neworleans": 2.5
+       "chicago": 2.6,
+       "newyork": 2.5,
+       "neworleans": 2.3
       },
       "blurb": "在边境北边合法出厂，过了边境翻好几倍。",
       "contraband": true
@@ -5093,7 +5093,7 @@
    "hard": 2,
    "nightmare": 3
   },
-  "winRevenueShare": 4.0,
+  "winRevenueShare": 5.0,
   "startCash": 120,
   "startInfluence": 6,
   "prestigeMax": 200
