@@ -321,9 +321,10 @@ struct NationDebtCard: View {
                 }
             }
             HStack(spacing: 6) {
+                Text(LS("借")).font(.caption2.weight(.semibold)).glassText(.white.opacity(0.6))
                 ForEach(e.bondAmounts, id: \.self) { a in
                     let r = e.canIssueBond(a)
-                    MiniGlassButton(title: LS("借 {0}", Money.format(a)), enabled: r == nil, tint: GameColor.amber) {
+                    MiniGlassButton(title: Money.format(a), enabled: r == nil, tint: GameColor.amber) {
                         let days = e.bondTerms[min(term, e.bondTerms.count - 1)]
                         if let r { game.showToast(r) } else { game.act { $0.issueBond(a, days: days) } }
                     }
