@@ -9,6 +9,10 @@ if args.count > 2 && args[2] == "space" {
     runSpaceBalance(runs: runs)
     exit(0)
 }
+if args.count > 2 && args[2] == "rift" {
+    runRiftBalance(runs: runs)
+    exit(0)
+}
 let difficulties = args.count > 2 ? [args[2]] : ["easy", "normal", "hard", "nightmare", "endless", "spectator", "spectator-ai1", "spectator-ai5", "spectator-rubber", "contraband"]
 let world = WorldData.shared
 let cfg = GameConfig.shared

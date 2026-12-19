@@ -13,6 +13,9 @@ on:
       only_space:
         description: "只跑太空篇"
         default: "false"
+      only_rift:
+        description: "只跑多重宇宙篇"
+        default: "false"
 
 jobs:
   sim:
@@ -29,7 +32,16 @@ jobs:
             scripts/balance-sim/*.swift 2>&1 | tee build.log
           grep -E "error:" build.log | head -20 | while read -r l; do echo "::error title=build::$l"; done
           test -x balance-sim
+      - name: Run multiverse chapter
+        if: ${{ inputs.only_space != 'true' }}
+        env:
+          DARKCURRENT_RESOURCES: WorldEconomy/Resources/Game
+        run: |
+          ./balance-sim 12 rift 2>&1 | tee rift.txt
+          grep "^==" rift.txt >> "$GITHUB_STEP_SUMMARY"
+          grep "^==" rift.txt | while read -r l; do echo "::notice title=rift::$l"; done
       - name: Run space chapter
+        if: ${{ inputs.only_rift != 'true' }}
         env:
           DARKCURRENT_RESOURCES: WorldEconomy/Resources/Game
         run: |
@@ -37,7 +49,7 @@ jobs:
           grep "^==" space.txt >> "$GITHUB_STEP_SUMMARY"
           grep "^==" space.txt | while read -r l; do echo "::notice title=space::$l"; done
       - name: Run
-        if: ${{ inputs.only_space != 'true' }}
+        if: ${{ inputs.only_space != 'true' && inputs.only_rift != 'true' }}
         env:
           DARKCURRENT_RESOURCES: WorldEconomy/Resources/Game
         run: |
@@ -55,4 +67,5 @@ jobs:
           path: |
             sim.txt
             space.txt
+            rift.txt
             build.log

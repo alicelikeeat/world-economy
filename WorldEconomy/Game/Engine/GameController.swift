@@ -290,6 +290,8 @@ final class GameController: ObservableObject {
         if e.state.cheated == true || e.state.isSpectator { return }
         // 1.14：建了国又赢下来，就解锁太空篇
         SpaceUnlock.record(won: e.state.outcome == .won, nation: e.myNation != nil, score: e.score)
+        // 1.15：赢下太空篇，就解锁多重宇宙篇
+        RiftUnlock.record(won: e.state.outcome == .won, space: e.isSpaceGame, score: e.score)
         let entry = ScoreEntry(week: e.state.weekly, player: LS("我"), score: e.score, stars: e.state.stars,
                                days: e.state.endDay ?? e.state.dayInt, won: e.state.outcome == .won, hq: e.state.hq, date: Date())
         Task { await cloud.submit(entry) }

@@ -1,5 +1,5 @@
 {
- "version": 12,
+ "version": 13,
  "goods": [
   {
    "id": "electronics",
@@ -4464,5 +4464,638 @@
    "nightmare": 4
   },
   "outpostDeliveries": 2
+ },
+ "rift": {
+  "worlds": [
+   {
+    "id": "prohibition",
+    "name": "禁酒年代",
+    "year": 1923,
+    "symbol": "wineglass.fill",
+    "past": true,
+    "blurb": "酒成了违禁品，走私最纯粹的年代。地下酒馆夜夜满座，码头工会说了算，警察局里一半人在收钱。",
+    "tint": [
+     0.92,
+     0.74,
+     0.48
+    ],
+    "saturation": 0.25,
+    "agency": "联邦禁酒稽查处",
+    "kmPerDay": 220,
+    "crossingCost": 40,
+    "ports": [
+     {
+      "id": "newyork",
+      "name": "New York",
+      "lat": 40.71,
+      "lon": -74.0,
+      "customs": 0.6,
+      "tax": 0.12,
+      "blurb": "最大的地下酒馆都在这里，稽查员也最多。"
+     },
+     {
+      "id": "chicago",
+      "name": "Chicago",
+      "lat": 41.88,
+      "lon": -87.63,
+      "customs": 0.55,
+      "tax": 0.1,
+      "blurb": "几个街区归几个帮派，酒价全国最高。"
+     },
+     {
+      "id": "havana",
+      "name": "Havana",
+      "lat": 23.13,
+      "lon": -82.38,
+      "customs": 0.25,
+      "tax": 0.08,
+      "blurb": "朗姆酒和雪茄的老家，喝酒不犯法。"
+     },
+     {
+      "id": "montreal",
+      "name": "Montreal",
+      "lat": 45.5,
+      "lon": -73.57,
+      "customs": 0.3,
+      "tax": 0.1,
+      "blurb": "边境另一头，威士忌合法出厂。"
+     },
+     {
+      "id": "neworleans",
+      "name": "New Orleans",
+      "lat": 29.95,
+      "lon": -90.07,
+      "customs": 0.45,
+      "tax": 0.1,
+      "blurb": "爵士乐的老家，河口的船来来往往。"
+     },
+     {
+      "id": "stpierre",
+      "name": "Saint-Pierre",
+      "lat": 46.78,
+      "lon": -56.18,
+      "customs": 0.15,
+      "tax": 0.05,
+      "blurb": "海上的小岛，酒在这里合法转口。"
+     }
+    ],
+    "goods": [
+     {
+      "id": "rum",
+      "name": "朗姆酒",
+      "symbol": "drop.fill",
+      "price": 3,
+      "from": [
+       "havana"
+      ],
+      "sell": {
+       "newyork": 3.0,
+       "chicago": 3.3,
+       "neworleans": 2.4,
+       "montreal": 1.4
+      },
+      "blurb": "哈瓦那的甘蔗酒，进了美国就是违禁品。",
+      "contraband": true
+     },
+     {
+      "id": "whisky",
+      "name": "加拿大威士忌",
+      "symbol": "flame.fill",
+      "price": 4,
+      "from": [
+       "montreal",
+       "stpierre"
+      ],
+      "sell": {
+       "chicago": 3.0,
+       "newyork": 2.8,
+       "neworleans": 2.5
+      },
+      "blurb": "在边境北边合法出厂，过了边境翻好几倍。",
+      "contraband": true
+     },
+     {
+      "id": "cigars",
+      "name": "雪茄",
+      "symbol": "smoke.fill",
+      "price": 2.5,
+      "from": [
+       "havana"
+      ],
+      "sell": {
+       "newyork": 1.9,
+       "chicago": 2.0,
+       "montreal": 1.8
+      },
+      "blurb": "合法货，报关交税就能卖。"
+     },
+     {
+      "id": "jazzRecords",
+      "name": "爵士唱片",
+      "symbol": "opticaldisc.fill",
+      "price": 1.5,
+      "from": [
+       "neworleans",
+       "chicago"
+      ],
+      "sell": {
+       "havana": 2.1,
+       "montreal": 1.9,
+       "stpierre": 1.7,
+       "newyork": 1.4
+      },
+      "blurb": "新奥尔良的新声音，哪里都想听。"
+     }
+    ],
+    "echoes": [
+     {
+      "id": "dockUnion",
+      "name": "码头工会的老交情",
+      "text": "当年结下的码头工会，到今天还在帮你卸货，执法的人查得没那么紧。",
+      "cost": 40,
+      "effects": [
+       {
+        "type": "enforcement",
+        "value": -6
+       }
+      ]
+     },
+     {
+      "id": "oldDistillery",
+      "name": "一家老字号酒厂",
+      "text": "当年扶起来的小酒厂，如今是一家老字号，每年给你分红。",
+      "cost": 60,
+      "effects": [
+       {
+        "type": "passive",
+        "value": 0.06
+       }
+      ]
+     },
+     {
+      "id": "jazzTrust",
+      "name": "爵士俱乐部的信托",
+      "text": "当年存下的一笔信托，利滚利到了今天。",
+      "cost": 50,
+      "effects": [
+       {
+        "type": "cash",
+        "value": 180
+       }
+      ]
+     }
+    ],
+    "lanes": [
+     [
+      "havana",
+      "newyork"
+     ],
+     [
+      "montreal",
+      "chicago"
+     ]
+    ]
+   },
+   {
+    "id": "coldwar",
+    "name": "冷战年代",
+    "year": 1962,
+    "symbol": "antenna.radiowaves.left.and.right",
+    "past": true,
+    "blurb": "东西两边互相禁运。牛仔裤、唱片、电子零件在禁运线两边差价很大，鱼子酱往西走同样犯禁。",
+    "tint": [
+     0.6,
+     0.72,
+     0.86
+    ],
+    "saturation": 0.2,
+    "agency": "边境稽查署",
+    "kmPerDay": 300,
+    "crossingCost": 60,
+    "ports": [
+     {
+      "id": "hamburg",
+      "name": "Hamburg",
+      "lat": 53.55,
+      "lon": 9.99,
+      "customs": 0.45,
+      "tax": 0.1,
+      "blurb": "西边最大的港口，什么都买得到。",
+      "bloc": "west"
+     },
+     {
+      "id": "westberlin",
+      "name": "West Berlin",
+      "lat": 52.5,
+      "lon": 13.32,
+      "customs": 0.7,
+      "tax": 0.1,
+      "blurb": "被围在东边中间的孤岛，查得最严。",
+      "bloc": "west"
+     },
+     {
+      "id": "vienna",
+      "name": "Vienna",
+      "lat": 48.21,
+      "lon": 16.37,
+      "customs": 0.35,
+      "tax": 0.08,
+      "blurb": "中立的城市，两边的人都在这里见面。",
+      "bloc": "neutral"
+     },
+     {
+      "id": "helsinki",
+      "name": "Helsinki",
+      "lat": 60.17,
+      "lon": 24.94,
+      "customs": 0.3,
+      "tax": 0.08,
+      "blurb": "中立的港口，离东边只有一夜船程。",
+      "bloc": "neutral"
+     },
+     {
+      "id": "leningrad",
+      "name": "Leningrad",
+      "lat": 59.93,
+      "lon": 30.36,
+      "customs": 0.75,
+      "tax": 0.12,
+      "blurb": "东边的大港，西边的东西在黑市卖得最贵。",
+      "bloc": "east"
+     },
+     {
+      "id": "hongkong",
+      "name": "Hong Kong",
+      "lat": 22.3,
+      "lon": 114.17,
+      "customs": 0.3,
+      "tax": 0.06,
+      "blurb": "自由港，电子零件从这里流向四方。",
+      "bloc": "neutral"
+     },
+     {
+      "id": "istanbul",
+      "name": "Istanbul",
+      "lat": 41.01,
+      "lon": 28.98,
+      "customs": 0.4,
+      "tax": 0.1,
+      "blurb": "两片海之间的老城，货物两边都能走。",
+      "bloc": "neutral"
+     }
+    ],
+    "goods": [
+     {
+      "id": "jeans",
+      "name": "牛仔裤",
+      "symbol": "tshirt.fill",
+      "price": 1.8,
+      "from": [
+       "hamburg",
+       "westberlin"
+      ],
+      "sell": {
+       "leningrad": 4.0,
+       "helsinki": 1.6,
+       "vienna": 1.5,
+       "istanbul": 1.7
+      },
+      "blurb": "西边的寻常衣服，到了东边就是硬通货。",
+      "embargo": "east"
+     },
+     {
+      "id": "rockRecords",
+      "name": "摇滚唱片",
+      "symbol": "music.note",
+      "price": 1.2,
+      "from": [
+       "hamburg"
+      ],
+      "sell": {
+       "leningrad": 4.2,
+       "helsinki": 1.8,
+       "vienna": 1.6
+      },
+      "blurb": "东边禁播，黑市里一张唱片能换一个月工资。",
+      "embargo": "east"
+     },
+     {
+      "id": "chips",
+      "name": "电子零件",
+      "symbol": "cpu.fill",
+      "price": 5,
+      "from": [
+       "hongkong",
+       "hamburg"
+      ],
+      "sell": {
+       "leningrad": 3.0,
+       "vienna": 1.6,
+       "istanbul": 1.9
+      },
+      "blurb": "禁运清单上排第一，也最赚钱。",
+      "embargo": "east"
+     },
+     {
+      "id": "caviar",
+      "name": "鱼子酱",
+      "symbol": "fish.fill",
+      "price": 3,
+      "from": [
+       "leningrad"
+      ],
+      "sell": {
+       "hamburg": 2.4,
+       "vienna": 2.2,
+       "hongkong": 2.6,
+       "westberlin": 2.3
+      },
+      "blurb": "东边的特产，往西走同样犯禁。",
+      "embargo": "west"
+     }
+    ],
+    "echoes": [
+     {
+      "id": "neutralBank",
+      "name": "中立国的老账户",
+      "text": "当年在中立国开的账户一直没人动过，今天连本带利取出来。",
+      "cost": 60,
+      "effects": [
+       {
+        "type": "cash",
+        "value": 220
+       }
+      ]
+     },
+     {
+      "id": "radioNet",
+      "name": "一张老电台网",
+      "text": "当年搭起来的电台网，后来变成一家传媒公司，说话有人听。",
+      "cost": 45,
+      "effects": [
+       {
+        "type": "influence",
+        "value": 8
+       }
+      ]
+     },
+     {
+      "id": "borderFriends",
+      "name": "边境上的老朋友",
+      "text": "当年帮过的人，后代都在海关和港口上班。",
+      "cost": 55,
+      "effects": [
+       {
+        "type": "enforcement",
+        "value": -5
+       },
+       {
+        "type": "influence",
+        "value": 3
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "id": "drowned2080",
+    "name": "2080 年",
+    "year": 2080,
+    "symbol": "water.waves",
+    "past": false,
+    "blurb": "海平面上升，很多老港口被淹，北极航线全年通航。淡水、粮食、降温设备成了硬通货，粮食按配给，私卖犯法。",
+    "tint": [
+     0.45,
+     0.85,
+     0.9
+    ],
+    "saturation": 0.9,
+    "agency": "气候配给署",
+    "kmPerDay": 520,
+    "crossingCost": 120,
+    "ports": [
+     {
+      "id": "murmansk",
+      "name": "Murmansk",
+      "lat": 68.97,
+      "lon": 33.08,
+      "customs": 0.35,
+      "tax": 0.08,
+      "blurb": "北极航线的起点，冰都化了，港口一年四季开着。"
+     },
+     {
+      "id": "reykjavik",
+      "name": "Reykjavik",
+      "lat": 64.15,
+      "lon": -21.94,
+      "customs": 0.3,
+      "tax": 0.06,
+      "blurb": "冰川融水装瓶出口，北大西洋的中转站。"
+     },
+     {
+      "id": "rotterdam",
+      "name": "Rotterdam",
+      "lat": 51.92,
+      "lon": 4.48,
+      "customs": 0.6,
+      "tax": 0.12,
+      "blurb": "堤坝越修越高，降温设备的工厂都在这里。"
+     },
+     {
+      "id": "singapore",
+      "name": "Singapore",
+      "lat": 1.29,
+      "lon": 103.85,
+      "customs": 0.65,
+      "tax": 0.1,
+      "blurb": "城市架在海上，固态电池和基因疫苗的实验室在这里。"
+     },
+     {
+      "id": "lagos",
+      "name": "Lagos",
+      "lat": 6.45,
+      "lon": 3.39,
+      "customs": 0.4,
+      "tax": 0.08,
+      "blurb": "人口最多的海边城市，什么都缺。"
+     },
+     {
+      "id": "dubai",
+      "name": "Dubai",
+      "lat": 25.2,
+      "lon": 55.27,
+      "customs": 0.5,
+      "tax": 0.1,
+      "blurb": "太热了，淡水和降温设备卖多少都不够。"
+     },
+     {
+      "id": "miami",
+      "name": "Miami",
+      "lat": 25.76,
+      "lon": -80.19,
+      "customs": 0,
+      "tax": 0,
+      "blurb": "老城已经沉到海里。",
+      "drowned": true
+     },
+     {
+      "id": "venice",
+      "name": "Venice",
+      "lat": 45.44,
+      "lon": 12.32,
+      "customs": 0,
+      "tax": 0,
+      "blurb": "老城已经沉到海里。",
+      "drowned": true
+     },
+     {
+      "id": "dhaka",
+      "name": "Dhaka",
+      "lat": 23.81,
+      "lon": 90.41,
+      "customs": 0,
+      "tax": 0,
+      "blurb": "大半个城市已经沉到海里。",
+      "drowned": true
+     }
+    ],
+    "goods": [
+     {
+      "id": "freshwater",
+      "name": "淡水",
+      "symbol": "drop.triangle.fill",
+      "price": 2,
+      "from": [
+       "reykjavik",
+       "murmansk"
+      ],
+      "sell": {
+       "dubai": 3.2,
+       "singapore": 2.4,
+       "lagos": 2.6
+      },
+      "blurb": "冰川融水，装进集装箱就是钱。"
+     },
+     {
+      "id": "coolers",
+      "name": "降温设备",
+      "symbol": "snowflake",
+      "price": 3.5,
+      "from": [
+       "rotterdam"
+      ],
+      "sell": {
+       "dubai": 2.6,
+       "lagos": 2.8,
+       "singapore": 2.2
+      },
+      "blurb": "四十五度的夏天，没有它活不下去。"
+     },
+     {
+      "id": "grain",
+      "name": "配给粮食",
+      "symbol": "leaf.fill",
+      "price": 2.2,
+      "from": [
+       "murmansk"
+      ],
+      "sell": {
+       "singapore": 2.7,
+       "lagos": 2.9,
+       "dubai": 2.2
+      },
+      "blurb": "北方新开的麦田产的粮，按配给分，私卖犯法。",
+      "contraband": true
+     },
+     {
+      "id": "qcell",
+      "name": "固态电池",
+      "symbol": "battery.100.bolt",
+      "price": 6,
+      "from": [
+       "rotterdam",
+       "singapore"
+      ],
+      "sell": {
+       "lagos": 1.6,
+       "dubai": 1.5
+      },
+      "blurb": "放在 2080 年是普通货，带回过去就是奇迹。",
+      "future": true,
+      "futureMult": 5.5
+     },
+     {
+      "id": "genevax",
+      "name": "基因疫苗",
+      "symbol": "cross.vial.fill",
+      "price": 8,
+      "from": [
+       "singapore"
+      ],
+      "sell": {
+       "lagos": 1.7
+      },
+      "blurb": "一针管十年。带回过去最值钱，悖论值也涨得最快。",
+      "future": true,
+      "futureMult": 5.0
+     }
+    ],
+    "lanes": [
+     [
+      "murmansk",
+      "reykjavik"
+     ],
+     [
+      "reykjavik",
+      "rotterdam"
+     ]
+    ]
+   }
+  ],
+  "anchorLevels": [
+   {
+    "cost": 90,
+    "crates": 4,
+    "runs": 1,
+    "income": 0.2
+   },
+   {
+    "cost": 160,
+    "crates": 7,
+    "runs": 2,
+    "income": 0.45
+   },
+   {
+    "cost": 320,
+    "crates": 10,
+    "runs": 3,
+    "income": 0.8
+   }
+  ],
+  "offSourceMult": 1.4,
+  "futureDays": 10,
+  "paradoxPerCrate": 1.2,
+  "paradoxDecay": 0.25,
+  "paradoxRepair": 100,
+  "paradoxAfterRepair": 55,
+  "echoParadox": 15,
+  "maxEchoes": 3,
+  "echoesPerWorld": 2,
+  "echoLevel": 2,
+  "interceptBase": 0.45,
+  "chronoPerRun": 1.5,
+  "chronoFuture": 6,
+  "chronoDecay": 0.4,
+  "raidHeat": 85,
+  "winLevel": {
+   "easy": 1,
+   "normal": 2,
+   "hard": 2,
+   "nightmare": 3
+  },
+  "winRevenueShare": 4.0,
+  "startCash": 120,
+  "startInfluence": 6,
+  "prestigeMax": 200
  }
 }
