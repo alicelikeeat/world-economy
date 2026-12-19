@@ -10,24 +10,14 @@ func runRiftBalance(runs: Int) {
         var wins = 0, days: [Int] = [], outcomes: [String: Int] = [:]
         for r in 0..<runs {
             let seed = UInt64(3000 + r * 7919)
+            var pilot = ChapterPilot(seed: seed, world: world)
             var e = GameEngine.newGame(world: world, cfg: cfg, hq: sites[r % sites.count], difficultyID: diff,
                                        seed: seed, weekly: nil, startOptions: ["rift", "prestige60"])
             e.state.seenTutorial = true
             e.state.autoManage = AutoManage(on: true, scope: AutoManage.areas.map(\.id))
             var all3 = -1, maxParadox = 0.0
             while !e.state.outcome.isOver && e.state.day < 2500 {
-                e.riftAutoStep()
-                e.advance(0.5)
-                if let p = e.state.pending {
-                    // 被查住的货选「塞钱」，其他事件卡选第一个能选的
-                    let pick = p.eventID.hasPrefix("rift:") ? 0 : (p.choices.indices.first { e.choiceBlockReason(p.choices[$0], in: p) == nil })
-                    e.resolvePending(choice: p.choices.isEmpty ? nil : pick)
-                }
-                if e.state.chase != nil {
-                    let c = e.safestChaseChoice()
-                    e.resolveChase(exitID: c.exitID, detour: c.detour)
-                    e.endChase()
-                }
+                pilot.step(&e)
                 if all3 < 0 && (e.riftDef?.worlds ?? []).allSatisfy({ !e.anchors(in: $0.id).isEmpty }) { all3 = e.state.dayInt }
                 maxParadox = max(maxParadox, e.rift?.paradox ?? 0)
             }

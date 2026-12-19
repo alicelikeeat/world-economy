@@ -5,10 +5,11 @@ import Foundation
 
 func runSpaceBalance(runs: Int) {
     // 1.16：先跑完整版，再跑一遍对照（测试玩家不建国、不走直达，AI 商会也不建国）
-    for variant in ["full", "plain"] {
-        SpaceSimFlags.botStates = variant == "full"
-        SpaceSimFlags.botInter = variant == "full"
-        SpaceSimFlags.aiStates = variant == "full"
+    // 1.17：只跑「AI 全托管」一组，和玩家打开 AI 代管一样
+    for variant in ["autopilot"] {
+        SpaceSimFlags.botStates = true
+        SpaceSimFlags.botInter = true
+        SpaceSimFlags.aiStates = true
         print("##### variant \(variant)")
         runSpaceVariant(runs: runs, tag: variant)
     }
@@ -21,25 +22,15 @@ func runSpaceVariant(runs: Int, tag: String) {
         var wins = 0, days: [Int] = [], outcomes: [String: Int] = [:]
         for r in 0..<runs {
             let seed = UInt64(2000 + r * 7919)
+            var pilot = ChapterPilot(seed: seed, world: world)
             var e = GameEngine.newGame(world: world, cfg: cfg, hq: sites[r % sites.count], difficultyID: diff,
                                        seed: seed, weekly: nil, startOptions: ["space", "prestige60"])
             e.state.seenTutorial = true
-            // 和地球上的平衡测试一样：地球那边的事务交给 AI 代管
+            // 1.17：AI 全托管（地球和篇章的事都交给 AI），和玩家在游戏里打开 AI 代管一样
             e.state.autoManage = AutoManage(on: true, scope: AutoManage.areas.map(\.id))
             var firstPost = -1, bodies2 = -1
             while !e.state.outcome.isOver && e.state.day < 2500 {
-                e.spaceAutoStep()
-                e.advance(0.5)
-                if let p = e.state.pending {
-                    // 太空事件卡选「硬闯」，其他事件卡选第一个能选的
-                    let pick = p.eventID.hasPrefix("space:") ? 2 : (p.choices.indices.first { e.choiceBlockReason(p.choices[$0], in: p) == nil })
-                    e.resolvePending(choice: p.choices.isEmpty ? nil : pick)
-                }
-                if e.state.chase != nil {
-                    let c = e.safestChaseChoice()
-                    e.resolveChase(exitID: c.exitID, detour: c.detour)
-                    e.endChase()
-                }
+                pilot.step(&e)
                 if firstPost < 0 && !(e.space?.outposts.isEmpty ?? true) { firstPost = e.state.dayInt }
                 if bodies2 < 0 && e.spaceGoalBodies >= 2 { bodies2 = e.state.dayInt }
             }

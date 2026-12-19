@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 12
+    static let currentVersion = 13
 
     var version = GameState.currentVersion
     var seed: UInt64
@@ -269,6 +269,8 @@ struct GameSave: Codable {
         guard let save = try? JSONDecoder().decode(GameSave.self, from: data) else { return nil }
         var s = save.state
         // 以后升级存档结构时，在这里按 save.version 逐级迁移
+        // 1.17：AI 代管多了「太空篇和多重宇宙篇」，旧存档里开着代管的，默认也交给 AI
+        if save.version < 13, var a = s.autoManage, !a.scope.contains("chapters") { a.scope.append("chapters"); s.autoManage = a }
         if save.version < GameState.currentVersion { s.version = GameState.currentVersion }
         return s
     }

@@ -58,6 +58,11 @@ struct AutoPilot {
             if e.myNation == nil { if e.state.dayInt % 15 == 0 { e.autoFoundNation() } }
             else { e.autoManageNation(Int(rng.next() % 1000)) }
         }
+        // 1.17：太空篇、多重宇宙篇的生意也交给 AI，一直做到通关
+        if e.autoHandles("chapters") {
+            if e.isSpaceGame { e.spaceAutoStep() }
+            if e.isRiftGame { e.riftAutoStep() }
+        }
         let ups = e.cfg.upgrades.filter { e.upgradeStatus($0).available && ($0.effects["noSmuggling"] ?? 0) == 0 }.sorted { $0.cost < $1.cost }
         if growth, let u = ups.first { _ = e.buy(u.id) }
 
