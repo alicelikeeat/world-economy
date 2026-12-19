@@ -39,6 +39,8 @@ enum PlanetScene {
         let m = SCNMaterial()
         m.diffuse.contents = PlanetTextures.surface(body)
         m.lightingModel = .lambert
+        // 1.17：太阳自己发光，不受灯光明暗影响
+        if body.id == "sun" { m.emission.contents = m.diffuse.contents; m.lightingModel = .constant }
         planet.geometry?.materials = [m]
         planet.eulerAngles = SCNVector3(0.25, -0.6, 0)
         scene.rootNode.addChildNode(planet)
@@ -120,6 +122,22 @@ enum PlanetTextures {
             let g = ctx.cgContext
             base.setFill()
             g.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            if b.id == "sun" {
+                // 1.17：太阳表面的米粒组织和几个黑子，没有陨石坑
+                for _ in 0..<900 {
+                    let r = CGFloat(2 + rng.double() * 5)
+                    let x = CGFloat(rng.double()) * CGFloat(w), y = CGFloat(rng.double()) * CGFloat(h)
+                    UIColor(red: 1, green: 0.85 + 0.15 * rng.double(), blue: 0.45, alpha: 0.18 + 0.2 * rng.double()).setFill()
+                    g.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                }
+                for _ in 0..<5 {
+                    let r = CGFloat(3 + rng.double() * 6)
+                    let x = CGFloat(rng.double()) * CGFloat(w), y = CGFloat(h) * CGFloat(0.3 + 0.4 * rng.double())
+                    UIColor(red: 0.45, green: 0.18, blue: 0.05, alpha: 0.8).setFill()
+                    g.fillEllipse(in: CGRect(x: x - r, y: y - r, width: r * 2, height: r * 2))
+                }
+                return
+            }
             if b.id == "venus" {
                 for i in 0..<18 {
                     let y = CGFloat(i) * CGFloat(h) / 18

@@ -1061,12 +1061,13 @@ extension GameController {
         }
         // 1.17：日冕族截图——水星前哨满级、近日轨道站建好、交换过几次、刮过两场风暴
         if mode.hasPrefix("spacecorona"), let d = e.spaceDef, let cd = d.corona {
-            if e.outpost(cd.stationColony) == nil {
-                e.state.cash += 2000
-                _ = e.buildOutpost(cd.stationColony)
-            }
+            let day0 = e.state.dayInt
             e.withSpace { s in
-                if let i = s.outposts.firstIndex(where: { $0.colony == cd.stationColony }) { s.outposts[i].level = max(s.outposts[i].level, cd.stationLevel) }
+                if let i = s.outposts.firstIndex(where: { $0.colony == cd.stationColony }) {
+                    s.outposts[i].level = max(s.outposts[i].level, cd.stationLevel)
+                } else {
+                    s.outposts.append(Outpost(colony: cd.stationColony, level: cd.stationLevel, stock: 3, built: day0 - 40))
+                }
             }
             e.state.cash += cd.stationCost
             if !e.hasStation { _ = e.buildStation() }

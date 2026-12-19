@@ -272,13 +272,15 @@ struct SolarSystemCanvas: View {
             // 星球
             for b in d.bodies {
                 let p = spot(b)
-                let r: CGFloat = b.orbit <= 0 ? 4 : (b.id == "belt" ? 5 : 8)
+                let r: CGFloat = b.orbit <= 0 ? 4 : (b.id == "belt" ? 5 : (b.orbit < 0.5 ? 6 : 8))
                 if e.windowOpen(b) && b.windowEvery != nil {
                     ctx.stroke(Path(ellipseIn: CGRect(x: p.x - r - 5, y: p.y - r - 5, width: (r + 5) * 2, height: (r + 5) * 2)), with: .color(GameColor.mint.opacity(0.8)), lineWidth: 1.5)
                 }
                 ctx.fill(Path(ellipseIn: CGRect(x: p.x - r, y: p.y - r, width: r * 2, height: r * 2)), with: .color(SpaceColor.body(b)))
                 if b.orbit > 0 {
-                    ctx.draw(Text(LD(b.name)).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.85)), at: CGPoint(x: p.x, y: p.y + r + 9))
+                    // 离太阳很近的星球（水星）把名字写在上方，免得和金星的名字挤在一起
+                    let ly = b.orbit < 0.5 ? p.y - r - 9 : p.y + r + 9
+                    ctx.draw(Text(LD(b.name)).font(.system(size: 10, weight: .semibold)).foregroundStyle(.white.opacity(0.85)), at: CGPoint(x: p.x, y: ly))
                 }
             }
         }
