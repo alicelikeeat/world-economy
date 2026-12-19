@@ -149,6 +149,13 @@ struct RiftSendSheet: View {
 
     var body: some View {
         NavigationStack {
+            AnyView(scroll)
+                .navigationTitle(LS("派一趟货"))
+                .navigationBarTitleDisplayMode(.inline)
+        }
+    }
+
+    private var scroll: some View {
             ScrollView {
                 if let e = game.engine, let w = e.riftWorld(world) {
                     VStack(spacing: 12) {
@@ -164,9 +171,6 @@ struct RiftSendSheet: View {
                     Text(LS("先去一个世界建锚点，再从锚点派货。")).font(.footnote).glassText(.white.opacity(0.75)).padding(.top, 60)
                 }
             }
-            .navigationTitle(LS("派一趟货"))
-            .navigationBarTitleDisplayMode(.inline)
-        }
     }
 
     private func pickedGood(_ e: GameEngine, _ w: RiftWorldDef) -> String {

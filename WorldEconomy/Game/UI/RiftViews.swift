@@ -52,25 +52,34 @@ struct RiftSheet: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            ScrollView {
-                if let e = game.engine, e.isRiftGame, let d = e.riftDef {
-                    VStack(spacing: 12) {
-                        AnyView(RiftHeaderCard(e: e))
-                        AnyView(RiftTabBar(tab: $tab))
-                        AnyView(content(e, d))
-                    }
-                    .padding(.horizontal, 16).padding(.bottom, 30)
-                } else {
-                    Text(LS("这局不是多重宇宙篇")).font(.headline).glassText().padding(.top, 60)
-                }
-            }
+            AnyView(page)
+        }
+    }
+
+    /// 拆开来写，免得整个面板的视图类型套得太深
+    private var page: some View {
+        AnyView(scroll)
             .navigationTitle(LS("多重宇宙"))
             .navigationBarTitleDisplayMode(.inline)
             .navigationDestination(for: String.self) { id in RiftWorldPage(game: game, worldID: id, send: { sending = $0 }) }
             .sheet(item: Binding(get: { sending.map { RiftTarget(id: $0) } }, set: { sending = $0?.id })) { t in
-                RiftSendSheet(game: game, start: t.id)
+                AnyView(RiftSendSheet(game: game, start: t.id))
                     .presentationDetents([.large])
                     .legacySheetGlass()
+            }
+    }
+
+    private var scroll: some View {
+        ScrollView {
+            if let e = game.engine, e.isRiftGame, let d = e.riftDef {
+                AnyView(VStack(spacing: 12) {
+                    AnyView(RiftHeaderCard(e: e))
+                    AnyView(RiftTabBar(tab: $tab))
+                    AnyView(content(e, d))
+                }
+                .padding(.horizontal, 16).padding(.bottom, 30))
+            } else {
+                AnyView(Text(LS("这局不是多重宇宙篇")).font(.headline).glassText().padding(.top, 60))
             }
         }
     }
