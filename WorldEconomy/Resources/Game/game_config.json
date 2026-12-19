@@ -4536,7 +4536,7 @@
    "treatyInfluence": 6,
    "aiFirstDay": 220,
    "aiEvery": 140,
-   "aiMax": 2,
+   "aiMax": 0,
    "interFuel": 0.7,
    "interDays": 0.6
   }
