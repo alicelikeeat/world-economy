@@ -587,8 +587,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
                 updatePlaces()
             }
         }
-        // 1.17：AI 代管挂着没人看时，船和飞机每秒只挪 4 次
-        let hz = c.autoIdle ? min(4, mode.vehicleHz) : mode.vehicleHz
+        // 1.17：AI 代管挂着没人看、或开着面板时，船和飞机每秒只挪 4 次
+        let hz = (c.autoIdle || c.viewingPanel) ? min(4, mode.vehicleHz) : mode.vehicleHz
         if let l = link, linkHz != hz {
             linkHz = hz
             l.preferredFrameRateRange = CAFrameRateRange(minimum: min(4, hz), maximum: hz, preferred: hz)

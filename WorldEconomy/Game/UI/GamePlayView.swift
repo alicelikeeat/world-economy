@@ -88,15 +88,27 @@ struct GamePlayView: View {
         .animation(.spring(response: 0.45, dampingFraction: 0.8), value: game.medal?.id)
     }
 
+    private var needsDecision: Bool {
+        guard let e = game.engine, !game.isSpectating else { return false }
+        return (e.state.pending != nil && !e.autoHandles("events")) || (e.state.chase != nil && !e.autoHandles("chase"))
+    }
+
     private func sheets(_ v: AnyView) -> some View {
         v.sheet(item: $sheet) { s in
             GameSheetHost(game: game, sheet: s, open: { sheet = $0 })
                 .environmentObject(store)
                 .environment(\.inDarkCurrent, true)
         }
-        .onChange(of: sheet) { _, s in game.modalPause = s != nil || showMenu }
-        // 打开游戏菜单时也暂停时间
-        .onChange(of: showMenu) { _, m in game.modalPause = m || sheet != nil }
+        // 1.17：默认看面板时时间照常走（设置里可以改回暂停）；打开游戏菜单时总是暂停
+        .onChange(of: sheet) { _, s in
+            game.viewingPanel = s != nil
+            game.modalPause = (s != nil && GameController.pauseOnView) || showMenu
+        }
+        .onChange(of: showMenu) { _, m in game.modalPause = m || (sheet != nil && GameController.pauseOnView) }
+        // 时间在走时冒出要你决定的事（事件、街头追击），把面板收起来让你看到
+        .onChange(of: needsDecision) { _, need in
+            if need && sheet != nil && !GameController.pauseOnView { sheet = nil }
+        }
         // 地图上点基地、面板里点基地行时，打开对应的面板
         .onChange(of: game.requestedSheet) { _, r in
             guard let r else { return }

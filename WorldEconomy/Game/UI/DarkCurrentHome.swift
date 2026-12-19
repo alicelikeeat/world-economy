@@ -368,6 +368,8 @@ struct DarkCurrentSettings: View {
         return LS("{0}（build {1}）", v, b)
     }
 
+    @AppStorage(GameController.pauseOnViewKey) private var pauseOnView = false
+
     var body: some View {
         NavigationStack {
             ScrollView {
@@ -380,6 +382,14 @@ struct DarkCurrentSettings: View {
                                 }
                             }
                             Text(LD(energy.effective != energy.chosen ? energy.label : GamePlayView.energyHint(energy.chosen)))
+                                .font(.caption).glassText(.white.opacity(0.7))
+                        }
+                        group(LS("时间"), "clock.fill", GameColor.sky) {
+                            Toggle(isOn: $pauseOnView) {
+                                Text(LS("看面板时暂停时间")).font(.subheadline).glassText()
+                            }
+                            .tint(GameColor.sky)
+                            Text(LS("关着时，打开面板时间照常走；遇到要你决定的事，面板会自动收起。打开游戏菜单时总是暂停。"))
                                 .font(.caption).glassText(.white.opacity(0.7))
                         }
                         group(LS("语言"), "character.bubble.fill", GameColor.amber) {

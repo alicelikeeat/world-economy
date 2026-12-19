@@ -31,6 +31,11 @@ final class GameController: ObservableObject {
         didSet { if let p = selectedPlace, selectedCountry != p.country { selectedCountry = p.country } }
     }
     @Published var modalPause = false          // 打开面板时暂停
+    /// 1.17：看面板时要不要暂停时间（默认不暂停）
+    static let pauseOnViewKey = "darkcurrent.pauseOnView"
+    static var pauseOnView: Bool { UserDefaults.standard.bool(forKey: pauseOnViewKey) }
+    /// 1.17：开着面板（地图大半被挡住），地图上的船和飞机少挪几次，省电
+    @Published var viewingPanel = false
     /// 切到别的标签、或者 app 到后台时，暂停时间和地图渲染
     @Published var suspended = false { didSet { link?.isPaused = suspended } }
     @Published var toast: String?
