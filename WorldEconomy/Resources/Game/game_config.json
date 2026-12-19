@@ -1,5 +1,5 @@
 {
- "version": 15,
+ "version": 16,
  "goods": [
   {
    "id": "electronics",
@@ -3393,9 +3393,9 @@
     "name": "离岸注册",
     "symbol": "building.2.fill",
     "cost": 40,
-    "desc": "让外国公司来你这里注册空壳。国库每天多一笔，全球执法压力也降得快一点。",
+    "desc": "让外国公司来你这里注册空壳。每家公司每天交一点注册费，全球执法压力也降得快一点。",
     "effects": {
-     "flat": 1.2,
+     "flat": 0.4,
      "enforcementDecay": 0.02
     }
    }
@@ -3403,24 +3403,24 @@
   "units": [
    {
     "id": "coastGuard",
-    "name": "海岸警卫队",
+    "name": "海岸巡逻队",
     "symbol": "ferry.fill",
     "cost": 20,
     "upkeep": 0.4,
     "power": 1,
-    "desc": "管自己的海域，抓别人的走私船，护着你的船进出港。",
+    "desc": "管自己的海域，查别人的走私船，护着你的船进出港。",
     "effects": {
      "seizure": -0.015
     }
    },
    {
     "id": "navy",
-    "name": "海军舰队",
+    "name": "护航船队",
     "symbol": "sailboat.fill",
     "cost": 80,
     "upkeep": 1.2,
     "power": 4,
-    "desc": "护航远洋航线、在海峡口亮旗。养着很贵。",
+    "desc": "护送远洋航线、在海峡口亮旗。合同很贵。",
     "effects": {
      "seizure": -0.025,
      "tripCost": -0.01
@@ -3428,36 +3428,36 @@
    },
    {
     "id": "airForce",
-    "name": "空军和无人机",
+    "name": "无人机巡查",
     "symbol": "airplane",
     "cost": 60,
     "upkeep": 0.9,
     "power": 3,
-    "desc": "护送空运、侦察边境，早一步发现封锁。",
+    "desc": "护送空运、巡查边境，早一步发现封锁。",
     "effects": {
      "alertGain": -0.02
     }
    },
    {
     "id": "army",
-    "name": "陆军和边防",
+    "name": "边境检查站",
     "symbol": "shield.lefthalf.filled",
     "cost": 30,
     "upkeep": 0.5,
     "power": 2,
-    "desc": "守边境和陆路口岸，内乱时稳住首都，政变更难成功。",
+    "desc": "管陆路口岸，首都更稳，居民不容易闹到要投票解散。",
     "effects": {
      "landSeizure": -0.02
     }
    },
    {
     "id": "special",
-    "name": "特种部队",
+    "name": "快速应对小组",
     "symbol": "scope",
     "cost": 60,
     "upkeep": 0.8,
     "power": 2,
-    "desc": "去别国执行秘密行动：救出被抓的代理人、端掉对手的仓库。用一次全球警觉涨一截。",
+    "desc": "去别国办事：把被扣的代理人接回来、查封对手的仓库。用一次全球警觉涨一截。",
     "effects": {}
    },
    {
@@ -3467,7 +3467,7 @@
     "cost": 40,
     "upkeep": 0.6,
     "power": 1,
-    "desc": "反间谍、查内鬼，提前知道政变和对手商会的建国计划。",
+    "desc": "反间谍、查内鬼，提前知道居民闹事和对手商会的建国计划。",
     "effects": {
      "opLoyalty": -0.05
     }
@@ -3489,11 +3489,11 @@
   "conflicts": [
    {
     "id": "border",
-    "name": "边境摩擦",
+    "name": "口岸纠纷",
     "symbol": "exclamationmark.shield.fill",
     "stake": 30,
     "foePower": 4,
-    "text": "{foe}的巡逻队越过了你的边界，在口岸前对峙。附近的陆路航线已经停了。"
+    "text": "{foe}在你的口岸设卡收费，附近的陆路航线已经停了。"
    },
    {
     "id": "blockade",
@@ -3513,27 +3513,27 @@
    },
    {
     "id": "raid",
-    "name": "仓库被突袭",
+    "name": "仓库被查封",
     "symbol": "flame.fill",
     "stake": 35,
     "foePower": 3,
-    "text": "有人趁夜突袭了{capital}港区的一座货仓，现场留下的线索指向{foe}。"
+    "text": "有人买通了法院，查封了{capital}港区的一座货仓，背后是{foe}。"
    },
    {
     "id": "mercs",
-    "name": "雇佣兵行动",
+    "name": "恶意收购",
     "symbol": "figure.run",
     "stake": 30,
     "foePower": 5,
-    "text": "{foe}雇来的一支雇佣兵在你的边境集结，扬言要拿下一座港口。"
+    "text": "{foe}在暗中收购你的港口公司股份，想拿下一座港口的经营权。"
    },
    {
     "id": "strait",
-    "name": "海峡口对峙",
+    "name": "海峡口收费",
     "symbol": "arrow.left.arrow.right.circle.fill",
     "stake": 50,
     "foePower": 7,
-    "text": "{foe}的军舰在附近的海峡口拦船收费，你的航线被卡住了。"
+    "text": "{foe}在附近的海峡口拦船收费，你的航线被卡住了。"
    }
   ],
   "rival": {
@@ -3551,6 +3551,168 @@
    "opposeFavor": -0.12,
    "changeSupport": -15,
    "changeFavor": -25
+  },
+  "econ": {
+   "budget": [
+    {
+     "id": "port",
+     "name": "港口和物流",
+     "symbol": "ferry.fill",
+     "desc": "投得多，关税和港区收入涨；太少港口拥堵，船改走别国。"
+    },
+    {
+     "id": "customs",
+     "name": "海关和监管",
+     "symbol": "checkmark.shield.fill",
+     "desc": "投得多，所在国家的警觉降得快，外国公司更愿意来注册，被制裁的可能也小一点。"
+    },
+    {
+     "id": "services",
+     "name": "公共服务",
+     "symbol": "cross.case.fill",
+     "desc": "投得多，民心涨，居民愿意留下和搬来。"
+    },
+    {
+     "id": "security",
+     "name": "安保和应急",
+     "symbol": "shield.lefthalf.filled",
+     "desc": "投得多，安保实力更强，商业冲突里输了也赔得少一点。"
+    },
+    {
+     "id": "lobby",
+     "name": "宣传和游说",
+     "symbol": "megaphone.fill",
+     "desc": "投得多，别的国家更快承认你，制裁也更难落下来。"
+    },
+    {
+     "id": "research",
+     "name": "研发和数据",
+     "symbol": "cpu.fill",
+     "desc": "攒研发点，解锁数据中心这类新产业。"
+    }
+   ],
+   "levels": [
+    {
+     "name": "紧",
+     "mult": 0.6
+    },
+    {
+     "name": "正常",
+     "mult": 1.0
+    },
+    {
+     "name": "宽",
+     "mult": 1.4
+    }
+   ],
+   "budgetBase": 0.35,
+   "population": {
+    "zone": 120,
+    "proxy": 2000,
+    "seastead": 15
+   },
+   "residentTax": 0.25,
+   "popGrowth": 0.0006,
+   "firmFee": 0.03,
+   "firmCap": 30,
+   "seigniorage": 0.15,
+   "researchPerDay": 0.5,
+   "parks": [
+    {
+     "id": "port",
+     "name": "港区",
+     "symbol": "ferry.fill",
+     "desc": "码头、堆场和仓库，按港口预算多收钱。",
+     "cost": 60,
+     "upkeep": 0.05,
+     "income": 0.3,
+     "maxLevel": 3,
+     "research": 0
+    },
+    {
+     "id": "logistics",
+     "name": "物流园",
+     "symbol": "shippingbox.fill",
+     "desc": "转运、分拣和保税仓，收入稳定。",
+     "cost": 50,
+     "upkeep": 0.04,
+     "income": 0.22,
+     "maxLevel": 3,
+     "research": 0
+    },
+    {
+     "id": "finance",
+     "name": "金融区",
+     "symbol": "building.columns.fill",
+     "desc": "银行和信托公司扎堆，收入高；每级能多吸引 20 家公司来注册。",
+     "cost": 80,
+     "upkeep": 0.06,
+     "income": 0.4,
+     "maxLevel": 3,
+     "research": 0,
+     "law": "offshore"
+    },
+    {
+     "id": "data",
+     "name": "数据中心",
+     "symbol": "server.rack",
+     "desc": "给外国公司存数据、跑计算，要先攒够研发。",
+     "cost": 90,
+     "upkeep": 0.08,
+     "income": 0.45,
+     "maxLevel": 3,
+     "research": 40
+    }
+   ],
+   "maxParks": 4,
+   "rates": [
+    0,
+    0.28,
+    0.2,
+    0.14,
+    0.1,
+    0.075,
+    0.055,
+    0.04,
+    0.03,
+    0.02
+   ],
+   "debtCap": [
+    0,
+    0.1,
+    0.2,
+    0.4,
+    0.8,
+    1.2,
+    1.6,
+    2.0,
+    2.5,
+    3.0
+   ],
+   "defaultPenalty": 0.03,
+   "bondAmounts": [
+    50,
+    100,
+    200
+   ],
+   "bondTerms": [
+    180,
+    360,
+    720
+   ],
+   "pegReserves": 40,
+   "printInflation": 3,
+   "pegBreakInflation": 8,
+   "inflationDecay": 0.6,
+   "distressDays": 30,
+   "refoundCooldown": 180,
+   "voteCooldown": 60,
+   "reformCost": 25,
+   "aiTariff": {
+    "steady": 0.06,
+    "expand": 0.04,
+    "gamble": 0.08
+   }
   }
  },
  "aiLevels": {

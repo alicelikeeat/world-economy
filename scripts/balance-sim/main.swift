@@ -29,6 +29,7 @@ func seaPath(_ a: String, _ b: String) -> [GeoPoint]? {
 }
 
 var govSeen = 0, blockedSeen = 0, choicesSeen = 0, chasesSeen = 0, chaseEscaped = 0
+var nFounded = 0, nDefaults = 0, nLiq = 0, nAIDef = 0, nAILiq = 0, nBought = 0
 
 extension SeededRNG: RandomNumberGenerator {}
 
@@ -74,6 +75,10 @@ for diff in difficulties {
         rivalNationsSeen += e.rivalNations.count
         fallen += e.nationWorld.fallen.count
         print("  nation \(diff) #\(r): founded=\(foundedDay) \(e.myNation.map { "\($0.name)/\($0.method) rec=\($0.recognized.count) san=\($0.sanctions.count) sup=\(Int($0.support)) treas=\(Int($0.treasury)) units=\(e.totalUnits) conf=\($0.conflicts)/\($0.conflictsWon)" } ?? "-") rivalNations=\(e.rivalNations.count) fallen=\(e.nationWorld.fallen.count)")
+        // 1.18 国家经营
+        let ns = e.nationStats
+        nFounded += ns.founded; nDefaults += ns.defaults; nLiq += ns.liquidations; nAIDef += ns.aiDefaults; nAILiq += ns.aiLiquidations; nBought += ns.bought
+        print("  econ \(diff) #\(r): \(e.myEcon.map { "rating=\(e.ratingName($0.rating)) debt=\(Int(e.nationDebt)) pop=\(Int($0.population)) firms=\($0.firms) parks=\($0.parks.map { "\($0.kind)\($0.level)" }.joined(separator: ",")) cur=\($0.currency) infl=\(String(format: "%.1f", $0.inflation)) gross=\(String(format: "%.2f", e.nationGross)) spend=\(String(format: "%.2f", e.budgetSpend))" } ?? "-") founded=\(ns.founded) defaults=\(ns.defaults) liq=\(ns.liquidations) aiDef=\(ns.aiDefaults) aiLiq=\(ns.aiLiquidations) bought=\(ns.bought)")
         outcomes[o, default: 0] += 1
         days.append(e.state.dayInt)
         let fl = e.flow
@@ -89,6 +94,8 @@ for diff in difficulties {
     let s = days.sorted()
     print("== \(diff): gov cards \(govSeen), blocked choices \(blockedSeen)/\(choicesSeen), chases \(chaseEscaped)/\(chasesSeen) escaped")
     govSeen = 0; blockedSeen = 0; choicesSeen = 0; chasesSeen = 0; chaseEscaped = 0
+    print("== \(diff): econ founded \(nFounded), defaults \(nDefaults), liquidations \(nLiq), AI defaults \(nAIDef), AI liquidations \(nAILiq), auctions bought \(nBought)")
+    nFounded = 0; nDefaults = 0; nLiq = 0; nAIDef = 0; nAILiq = 0; nBought = 0
     print("== \(diff): nations \(nationRuns)/\(runs) founded (days \(nationDays.sorted())), recognized \(recognized.sorted()), conflicts \(conflicts), rival nations \(rivalNationsSeen), fallen \(fallen)")
     print("== \(diff): median day \(s[s.count / 2]), min \(s.first!), max \(s.last!), outcomes \(outcomes)")
 }

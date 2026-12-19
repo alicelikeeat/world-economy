@@ -27,7 +27,8 @@ struct AutoPilot {
         // 事件：随机挑一个能选的
         if e.autoHandles("events"), let p = e.state.pending {
             let ok = p.choices.indices.filter { e.choiceBlockReason(p.choices[$0], in: p) == nil }
-            e.resolvePending(choice: ok.isEmpty ? nil : ok[rng.int(ok.count)])
+            // 1.18：国家违约、投票、拍卖按稳妥的方式选
+            e.resolvePending(choice: e.autoNationChoice(p) ?? (ok.isEmpty ? nil : ok[rng.int(ok.count)]))
             if e.state.pending != nil { e.state.pending = nil }
         }
         // 街头追击：挑风险最低的路线

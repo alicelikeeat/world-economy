@@ -94,6 +94,8 @@ struct NationDef: Codable, Hashable {
     let conflicts: [NationConflictDef]
     let rival: RivalNationDef
     let stateFaith: StateFaithDef
+    /// 1.18 国家经营
+    var econ: NationEconDef? = nil
 
     func method(_ id: String) -> NationMethodDef { methods.first { $0.id == id } ?? methods[0] }
     func law(_ id: String) -> NationLawDef? { laws.first { $0.id == id } }
@@ -127,4 +129,61 @@ struct AILevelsDef: Codable, Hashable {
     let surge: Double
 
     func level(_ n: Int) -> AILevelDef { levels.first { $0.level == n } ?? levels[min(max(0, n - 1), levels.count - 1)] }
+}
+
+// MARK: - 1.18 国家经营
+
+struct NationBudgetDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let symbol: String
+    let desc: String
+}
+
+struct NationLevelDef: Codable, Hashable {
+    let name: String
+    let mult: Double
+}
+
+struct NationParkDef: Codable, Hashable, Identifiable {
+    let id: String
+    let name: String
+    let symbol: String
+    let desc: String
+    let cost: Double
+    let upkeep: Double
+    let income: Double
+    let maxLevel: Int
+    let research: Double
+    var law: String? = nil
+}
+
+struct NationEconDef: Codable, Hashable {
+    let budget: [NationBudgetDef]
+    let levels: [NationLevelDef]
+    let budgetBase: Double
+    let population: [String: Double]
+    let residentTax: Double
+    let popGrowth: Double
+    let firmFee: Double
+    let firmCap: Int
+    let seigniorage: Double
+    let researchPerDay: Double
+    let parks: [NationParkDef]
+    let maxParks: Int
+    /// 按评级（0 = D … 9 = AAA）的年利率和最多能借几年的收入
+    let rates: [Double]
+    let debtCap: [Double]
+    let defaultPenalty: Double
+    let bondAmounts: [Double]
+    let bondTerms: [Int]
+    let pegReserves: Double
+    let printInflation: Double
+    let pegBreakInflation: Double
+    let inflationDecay: Double
+    let distressDays: Int
+    let refoundCooldown: Int
+    let voteCooldown: Int
+    let reformCost: Double
+    let aiTariff: [String: Double]
 }
