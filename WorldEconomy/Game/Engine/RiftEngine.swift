@@ -357,7 +357,7 @@ extension GameEngine {
     // MARK: 胜负
 
     var riftWinLevel: Int { riftDef?.winLevel[state.difficultyID] ?? 2 }
-    var riftRevenueTarget: Double { difficulty.targetNetWorth * (riftDef?.winRevenueShare ?? 3) }
+    var riftRevenueTarget: Double { difficulty.targetNetWorth * (riftDef?.winRevenueShareBy?[state.difficultyID] ?? riftDef?.winRevenueShare ?? 3) }
     /// 锚点够级别的世界
     var riftGoalWorlds: Int { (riftDef?.worlds ?? []).filter { topLevel($0.id) >= riftWinLevel }.count }
     var riftWorldCount: Int { riftDef?.worlds.count ?? 3 }

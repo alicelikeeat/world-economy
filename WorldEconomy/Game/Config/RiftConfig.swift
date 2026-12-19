@@ -115,6 +115,8 @@ struct RiftDef: Codable, Hashable {
     /// 胜利：三个世界都要有几级以上的锚点（按难度）、裂隙营收要到普通目标的几倍
     let winLevel: [String: Int]
     let winRevenueShare: Double
+    /// 个别难度的营收倍数（没写就用上面那个）
+    var winRevenueShareBy: [String: Double]? = nil
     /// 开局多给的钱和影响力；上一局的声望最多折算多少
     let startCash: Double
     let startInfluence: Double
