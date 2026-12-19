@@ -198,7 +198,8 @@ extension GameEngine {
         let next = space?.nextAIStateDay ?? (sd.aiFirstDay + state.rng.int(40))
         if space?.nextAIStateDay == nil { withSpace { $0.nextAIStateDay = next } }
         guard day >= next else { return }
-        withSpace { $0.nextAIStateDay = day + sd.aiEvery + state.rng.int(40) }
+        let later = day + sd.aiEvery + state.rng.int(40)
+        withSpace { $0.nextAIStateDay = later }
         let aiCount = spaceNations.filter { !$0.mine }.count
         let alive = rivalsAlive
         guard aiCount < sd.aiMax, !alive.isEmpty else { return }
