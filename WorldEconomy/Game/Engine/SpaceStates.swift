@@ -204,8 +204,8 @@ extension GameEngine {
         let alive = rivalsAlive
         guard aiCount < sd.aiMax, !alive.isEmpty else { return }
         let r = alive[state.rng.int(alive.count)]
-        // 先挑你还没站稳的星球（没有你的满级前哨）
-        let free = d.bodies.filter { spaceNation(on: $0.id) == nil && topOutpostLevel($0.id) < sd.foundLevel }
+        // 只挑你还没有前哨的星球
+        let free = d.bodies.filter { spaceNation(on: $0.id) == nil && topOutpostLevel($0.id) == 0 }
         guard !free.isEmpty else { return }
         let b = free[state.rng.int(free.count)]
         let n = SpaceNation(body: b.id, name: stateName(b.id, ai: true), owner: r.id, ownerName: LD(r.name), founded: day)

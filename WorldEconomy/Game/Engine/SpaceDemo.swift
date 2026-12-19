@@ -19,7 +19,7 @@ extension GameEngine {
         }
         // 1.16：能建国就建国，别人的国家钱够就签协定
         if let sd = d.states {
-            for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.4 { _ = foundState(b.id) }
+            for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.1 { _ = foundState(b.id) }
             for n in spaceNations where !n.mine && !n.treaty && state.cash > sd.treatyCost * 2.5 && canSignTreaty(n.body) == nil { _ = signTreaty(n.body) }
         }
         // 运资源：直达别的星城更赚就走直达，否则运回地球

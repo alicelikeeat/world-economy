@@ -4505,7 +4505,7 @@
     "mars": 380,
     "belt": 340
    },
-   "foundInfluence": 12,
+   "foundInfluence": 6,
    "names": {
     "moon": [
      "静海共和国",
@@ -4528,14 +4528,14 @@
    "myCustoms": 0.5,
    "myOutput": 0.25,
    "myIncome": 0.12,
-   "aiTax": 1.35,
-   "aiCustoms": 1.2,
+   "aiTax": 1.25,
+   "aiCustoms": 1.15,
    "treatyTax": 0.7,
    "treatyCustoms": 0.85,
    "treatyCost": 120,
    "treatyInfluence": 6,
-   "aiFirstDay": 150,
-   "aiEvery": 110,
+   "aiFirstDay": 220,
+   "aiEvery": 140,
    "aiMax": 2,
    "interFuel": 0.7,
    "interDays": 0.6
