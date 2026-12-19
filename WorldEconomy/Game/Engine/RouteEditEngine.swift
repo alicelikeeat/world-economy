@@ -120,7 +120,7 @@ struct AutoManage: Codable, Hashable {
         Area(id: "agent", name: LS("灯塔脱身"), symbol: "figure.walk.motion", detail: LS("包围圈快收紧时转移或假死")),
         Area(id: "operatives", name: LS("代理人"), symbol: "person.3.fill", detail: LS("招人、派任务、给不满的人加薪")),
         Area(id: "market", name: LS("股市和商战"), symbol: "chart.line.uptrend.xyaxis", detail: LS("洗钱、买指数、还击和结盟")),
-        Area(id: "nation", name: LS("建国和国家"), symbol: "flag.fill", detail: LS("条件够了就建国，之后游说、管军队")),
+        Area(id: "nation", name: LS("建国和国家"), symbol: "flag.fill", detail: LS("条件够了就建国，之后管预算、国债、产业园和安保")),
         // 1.17：太空篇、多重宇宙篇也能交给 AI，一直玩到通关
         Area(id: "chapters", name: LS("太空篇和多重宇宙篇"), symbol: "airplane.departure", detail: LS("发货、建前哨和锚点、星球建国、签协定、和日冕族交换")),
     ]

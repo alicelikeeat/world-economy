@@ -16,6 +16,7 @@ struct NationPane: View {
     @State private var ministerOpen = false
     @State private var faithOpen = false
     @State private var moneyOpen = false
+    @State private var tab: NationTab = .overview
 
     private var d: NationDef? { e.nationDef }
 
@@ -24,16 +25,36 @@ struct NationPane: View {
             if d == nil {
                 Text(LS("这个版本没有建国。")).font(.callout).glassText(.white.opacity(0.8)).empireCard()
             } else if let n = e.myNation {
-                overview(n)
-                treasuryCard(n)
-                lawsCard(n)
-                militaryCard(n)
-                diplomacyCard(n)
-                faithCard(n)
+                // 1.18：国家经营分成几页，每页的卡片分开包，界面结构不会太深
+                AnyView(NationTabBar(tab: $tab))
+                if n.econ?.distress != nil { AnyView(NationDistressCard(game: game, e: e)) }
+                switch tab {
+                case .budget:
+                    AnyView(NationBudgetCard(game: game, e: e))
+                case .industry:
+                    AnyView(NationParksCard(game: game, e: e))
+                    AnyView(NationPeopleCard(e: e))
+                    AnyView(lawsCard(n))
+                case .debt:
+                    AnyView(NationDebtCard(game: game, e: e))
+                    AnyView(NationCurrencyCard(game: game, e: e))
+                case .diplomacy:
+                    AnyView(diplomacyCard(n))
+                    AnyView(faithCard(n))
+                case .security:
+                    AnyView(militaryCard(n))
+                default:
+                    AnyView(overview(n))
+                    AnyView(NationLedgerCard(e: e))
+                    AnyView(treasuryCard(n))
+                }
             } else {
                 beforeFounding
             }
-            rivalNationsCard
+            AnyView(rivalNationsCard)
+            if e.myNation == nil, (e.nationWorld.holdings ?? []).isEmpty == false || e.nationWorld.cooldownUntil != nil {
+                AnyView(NationAfterCard(e: e))
+            }
         }
     }
 
@@ -52,7 +73,7 @@ struct NationPane: View {
         VStack(spacing: 12) {
             VStack(alignment: .leading, spacing: 8) {
                 PaneHeader(title: LS("建立自己的国家"), symbol: "flag.fill", color: GameColor.mint)
-                Text(LS("渗透够深、安全屋够多、身家够厚的时候，暗流可以从地下走到台前。国家有国库、法律、护照和军队；军队只用来威慑、护航和守边界。拿到足够多国家的承认，也是一种赢法。"))
+                Text(LS("渗透够深、安全屋够多、身家够厚的时候，暗流可以从地下走到台前。国家按公司的方式经营：预算、产业园、国债、法律、护照和安保合同；经营不好会破产清算，没有任何伤亡。拿到足够多国家的承认，也是一种赢法。"))
                     .font(.caption).glassText(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
                 ForEach(e.nationChecks(chosenHost), id: \.self) { c in
                     Label(LD(c.text), systemImage: c.ok ? "checkmark.circle.fill" : "circle.dashed")
@@ -92,7 +113,7 @@ struct NationPane: View {
             }
         } message: {
             if let m = foundMethod {
-                Text(LD(m.id == "proxy" ? LS("政变大约 {0}% 能成；失败的话代理人被捕，钱只回来一半。", Int(e.proxyChance(chosenHost) * 100)) : LS("全球执法压力会上升一些。")))
+                Text(LD(m.id == "proxy" ? LS("代理人大约 {0}% 能上台；失败的话代理人被捕，钱只回来一半。", Int(e.proxyChance(chosenHost) * 100)) : LS("全球执法压力会上升一些。")))
             }
         }
     }
@@ -153,11 +174,11 @@ struct NationPane: View {
             HStack(spacing: 6) {
                 Pill(text: LS("承认 {0}/{1}", n.recognized.count, d?.recognizeWin ?? 12), symbol: "hand.raised.fill", color: GameColor.mint)
                 if !n.sanctions.isEmpty { Pill(text: LS("制裁 {0}", n.sanctions.count), symbol: "xmark.octagon.fill", color: GameColor.coral) }
-                Pill(text: LS("军力 {0}", Int(e.nationPower)), symbol: "shield.lefthalf.filled", color: GameColor.amber)
+                Pill(text: LS("安保实力 {0}", Int(e.nationPower)), symbol: "shield.lefthalf.filled", color: GameColor.amber)
                 if n.conflicts > 0 { Pill(text: LS("冲突 {0}/{1} 胜", n.conflictsWon, n.conflicts), color: .white) }
             }
             if n.support < 30 {
-                Label(LS("民心太低会出政变，国家可能一夜之间没了"), systemImage: "exclamationmark.triangle.fill").font(.caption2.weight(.semibold)).glassText(GameColor.coral)
+                Label(LS("民心太低，居民会要求投票解散国家（就是破产清算）"), systemImage: "exclamationmark.triangle.fill").font(.caption2.weight(.semibold)).glassText(GameColor.coral)
             }
             Text(LS("地图上，{0}的领土画成以首都为中心、半径 {1} 公里的圆圈和旗帜。", n.name, Int(n.radiusKm)))
                 .font(.caption2).glassText(.white.opacity(0.6))
@@ -179,7 +200,7 @@ struct NationPane: View {
             PaneHeader(title: LS("国库"), symbol: "building.columns.fill", color: GameColor.amber, trailing: Money.format(n.treasury))
             HStack(spacing: 12) {
                 stat(LS("每天收入"), "+\(Money.format(n.incomeToday))", GameColor.mint)
-                stat(LS("军费"), "-\(Money.format(n.upkeepToday))", GameColor.coral)
+                stat(LS("每天支出"), "-\(Money.format(n.upkeepToday))", GameColor.coral)
                 stat(LS("过境航线"), LS("{0} 条", e.nationRoutes), .white)
             }
             HStack(spacing: 8) {
@@ -198,7 +219,7 @@ struct NationPane: View {
                     if let r = e.canDeposit(20) { game.showToast(r) } else { game.act { $0.depositTreasury(20) } }
                 }
             }
-            Text(LS("从国库往公司调钱会引来一点执法注意。国库不够付军费时从公司账上扣，公司也没钱就欠饷，雇佣兵会走人。"))
+            Text(LS("从国库往公司调钱会引来一点执法注意。国库见底时，评级还行会自动借短期债；借不到就付不出安保合同，拖久了会违约。"))
                 .font(.caption2).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
             GlassDivider()
             HStack(spacing: 10) {
@@ -251,8 +272,8 @@ struct NationPane: View {
 
     private func militaryCard(_ n: Nation) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            PaneHeader(title: LS("军队"), symbol: "shield.lefthalf.filled", color: GameColor.coral, trailing: LS("{0}/{1} 支 · 军力 {2}", e.totalUnits, d?.maxUnits ?? 8, Int(e.nationPower)))
-            Text(LS("军队只用来威慑、护航和守边界。征兵便宜，但每支常备军都让民心低一点；雇佣兵贵 50%，军费也高，发不出饷就走。灯塔从不上前线。"))
+            PaneHeader(title: LS("安保合同"), symbol: "shield.lefthalf.filled", color: GameColor.coral, trailing: LS("{0}/{1} 份 · 安保实力 {2}", e.totalUnits, d?.maxUnits ?? 8, Int(e.nationPower)))
+            Text(LS("安保只用来威慑、护航和守边界，没有任何伤亡。自建团队便宜，但每份都让民心低一点；外包给安保公司贵 50%，付不起钱合同就到期。灯塔从不上前线。"))
                 .font(.caption2).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             ForEach(d?.units ?? []) { u in
                 let mine = n.units[u.id] ?? 0, merc = n.mercs[u.id] ?? 0
@@ -261,20 +282,20 @@ struct NationPane: View {
                         Image(systemName: u.symbol).font(.subheadline.weight(.bold)).glassText(GameColor.coral).frame(width: 22)
                         VStack(alignment: .leading, spacing: 1) {
                             Text("\(LD(u.name))\(mine + merc > 0 ? " × \(mine + merc)" : "")").font(.footnote.weight(.semibold)).glassText()
-                            Text(LS("军力 {0} · 每天 {1}{2}", Int(u.power), Money.format(u.upkeep), merc > 0 ? LS(" · 其中 {0} 支雇佣兵", merc) : "")).font(.caption2).glassText(.white.opacity(0.65))
+                            Text(LS("安保实力 {0} · 每天 {1}{2}", Int(u.power), Money.format(u.upkeep), merc > 0 ? LS(" · 其中 {0} 份外包", merc) : "")).font(.caption2).glassText(.white.opacity(0.65))
                         }
                         Spacer()
                     }
                     Text(LD(u.desc)).font(.caption2).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
                     HStack(spacing: 6) {
                         let r1 = e.canRecruit(u.id, merc: false), r2 = e.canRecruit(u.id, merc: true)
-                        MiniGlassButton(title: LS("征兵 {0}", Money.format(e.recruitCost(u, merc: false))), enabled: r1 == nil, tint: GameColor.coral) {
+                        MiniGlassButton(title: LS("自建 {0}", Money.format(e.recruitCost(u, merc: false))), enabled: r1 == nil, tint: GameColor.coral) {
                             if let r1 { game.showToast(r1) } else { game.act { $0.recruit(u.id, merc: false) } }
                         }
-                        MiniGlassButton(title: LS("雇佣 {0}", Money.format(e.recruitCost(u, merc: true))), enabled: r2 == nil) {
+                        MiniGlassButton(title: LS("外包 {0}", Money.format(e.recruitCost(u, merc: true))), enabled: r2 == nil) {
                             if let r2 { game.showToast(r2) } else { game.act { $0.recruit(u.id, merc: true) } }
                         }
-                        if mine + merc > 0 { MiniGlassButton(title: LS("解散一支")) { game.act { $0.disband(u.id) } } }
+                        if mine + merc > 0 { MiniGlassButton(title: LS("解约一份")) { game.act { $0.disband(u.id) } } }
                         Spacer()
                     }
                 }
@@ -283,8 +304,8 @@ struct NationPane: View {
             HStack(spacing: 10) {
                 Image(systemName: "person.crop.circle.badge.checkmark").font(.subheadline.weight(.bold)).glassText(GameColor.amber)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LS("国防部长")).font(.footnote.weight(.semibold)).glassText()
-                    Text(LD(e.defenseMinister.map { LS("「{0}」· 每级让军力 +10%，也压得住政变", $0.codename) } ?? LS("没人。可以让二级以上的代理人兼任"))).font(.caption2).glassText(.white.opacity(0.7))
+                    Text(LS("安保部长")).font(.footnote.weight(.semibold)).glassText()
+                    Text(LD(e.defenseMinister.map { LS("「{0}」· 每级让安保实力 +10%，居民也不容易闹到投票", $0.codename) } ?? LS("没人。可以让二级以上的代理人兼任"))).font(.caption2).glassText(.white.opacity(0.7))
                 }
                 Spacer()
                 MiniGlassButton(title: e.defenseMinister == nil ? LS("任命") : LS("换人"), enabled: !e.ministerCandidates.isEmpty) {
@@ -294,37 +315,37 @@ struct NationPane: View {
             HStack(spacing: 10) {
                 Image(systemName: "bolt.shield.fill").font(.subheadline.weight(.bold)).glassText(GameColor.purple)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(LS("特种行动")).font(.footnote.weight(.semibold)).glassText()
-                    Text(LS("要有特种部队。每次 {0}，之后休整 20 天", Money.format(e.specialOpCost))).font(.caption2).glassText(.white.opacity(0.7))
+                    Text(LS("快速应对")).font(.footnote.weight(.semibold)).glassText()
+                    Text(LS("要有快速应对小组。每次 {0}，之后休整 20 天", Money.format(e.specialOpCost))).font(.caption2).glassText(.white.opacity(0.7))
                 }
                 Spacer()
             }
             HStack(spacing: 6) {
                 let r = e.canSpecialOp()
-                MiniGlassButton(title: LS("营救被捕的人"), enabled: r == nil && !e.arrestedOperatives.isEmpty, tint: GameColor.purple) {
+                MiniGlassButton(title: LS("接回被扣的人"), enabled: r == nil && !e.arrestedOperatives.isEmpty, tint: GameColor.purple) {
                     if let r { game.showToast(r) } else if e.arrestedOperatives.isEmpty { game.showToast(LS("现在没有人被捕")) } else { rescueOpen = true }
                 }
-                MiniGlassButton(title: LS("突袭对手仓库"), enabled: r == nil && !e.rivalsAlive.isEmpty, tint: GameColor.purple) {
+                MiniGlassButton(title: LS("查封对手仓库"), enabled: r == nil && !e.rivalsAlive.isEmpty, tint: GameColor.purple) {
                     if let r { game.showToast(r) } else { raidOpen = true }
                 }
                 Spacer()
             }
         }
         .empireCard(tint: GameColor.coral.opacity(0.4))
-        .confirmationDialog(LS("谁来当国防部长？"), isPresented: $ministerOpen, titleVisibility: .visible) {
+        .confirmationDialog(LS("谁来当安保部长？"), isPresented: $ministerOpen, titleVisibility: .visible) {
             ForEach(e.ministerCandidates) { o in
                 Button(LS("「{0}」· {1}", o.codename, e.opDef.specialty(o.specialty).name)) { game.act { $0.appointMinister(o.id) } }
             }
             if e.defenseMinister != nil { Button(LS("撤掉现在的部长"), role: .destructive) { game.act { $0.appointMinister(nil) } } }
             Button(LS("取消"), role: .cancel) {}
         }
-        .confirmationDialog(LS("去救谁？"), isPresented: $rescueOpen, titleVisibility: .visible) {
+        .confirmationDialog(LS("去接谁？"), isPresented: $rescueOpen, titleVisibility: .visible) {
             ForEach(e.arrestedOperatives) { o in
                 Button(LS("「{0}」· 关在{1}", o.codename, LD(e.name(o.country)))) { game.act { $0.specialRescue(o.id) } }
             }
             Button(LS("取消"), role: .cancel) {}
         }
-        .confirmationDialog(LS("突袭哪个集团？"), isPresented: $raidOpen, titleVisibility: .visible) {
+        .confirmationDialog(LS("查封哪个集团的仓库？"), isPresented: $raidOpen, titleVisibility: .visible) {
             ForEach(e.rivalsAlive.filter { $0.relation == .rival }) { r in
                 Button(LD(r.name)) { game.act { $0.specialRaid(r.id) } }
             }
@@ -421,7 +442,11 @@ struct NationPane: View {
                                         Text(LD(rn.name)).font(.footnote.weight(.bold)).glassText()
                                         if rn.stance == .allied { Pill(text: LS("盟国"), color: GameColor.mint) }
                                     }
-                                    Text(LS("{0} · {1} · {2} · 军力 {3}", rn.group, methodName(rn.method), rn.capitalName, Int(rn.power))).font(.caption2).glassText(.white.opacity(0.7))
+                                    Text(LS("{0} · {1} · {2} · 安保实力 {3}", rn.group, methodName(rn.method), rn.capitalName, Int(rn.power))).font(.caption2).glassText(.white.opacity(0.7))
+                                    if let ec = rn.econ {
+                                        Text(LS("评级 {0} · 关税 {1}% · {2}{3}", e.ratingName(ec.rating), Int((ec.tariff * 100).rounded()), NationText.style(ec.style), ec.distressUntil != nil ? LS(" · 重组中") : ""))
+                                            .font(.caption2.weight(.semibold)).glassText(ec.distressUntil != nil ? GameColor.coral : GameColor.amber)
+                                    }
                                 }
                                 Spacer()
                             }

@@ -618,7 +618,7 @@ extension GameEngine {
 
     func canRecruit(_ unit: String, merc: Bool) -> String? {
         guard let n = myNation, let d = nationDef, let u = d.unit(unit) else { return LS("还没有国家") }
-        if totalUnits >= d.maxUnits { return LS("最多 {0} 支部队", d.maxUnits) }
+        if totalUnits >= d.maxUnits { return LS("最多 {0} 份安保合同", d.maxUnits) }
         let c = recruitCost(u, merc: merc)
         if n.treasury < c { return LS("国库要 {0}", Money.format(c)) }
         return nil
@@ -664,8 +664,8 @@ extension GameEngine {
 
     func canSpecialOp() -> String? {
         guard let n = myNation else { return LS("还没有国家") }
-        if unitCount("special") == 0 { return LS("要先有一支特种部队") }
-        if specialCooldownLeft > 0 { return LS("特种部队还要休整 {0} 天", specialCooldownLeft) }
+        if unitCount("special") == 0 { return LS("要先有快速应对小组") }
+        if specialCooldownLeft > 0 { return LS("快速应对小组还要休整 {0} 天", specialCooldownLeft) }
         if n.treasury < specialOpCost { return LS("国库要 {0}", Money.format(specialOpCost)) }
         return nil
     }
@@ -684,12 +684,12 @@ extension GameEngine {
             ops[i].releaseDay = nil
             ops[i].loyalty = min(100, ops[i].loyalty + 20)
             state.operatives = ops
-            news(LS("特种部队把「{0}」救了出来，他对你死心塌地", ops[i].codename), .good)
+            news(LS("快速应对小组把「{0}」接了回来，他对你死心塌地", ops[i].codename), .good)
             return true
         }
         if let ci = idx(ops[i].country) { state.countries[ci].alert = min(100, state.countries[ci].alert + 20) }
         state.enforcement = min(100, state.enforcement + 2 * difficulty.enforcementScale)
-        news(LS("营救「{0}」失手，{1}加强了戒备", ops[i].codename, name(ops[i].country)), .bad)
+        news(LS("接回「{0}」失手，{1}加强了戒备", ops[i].codename, name(ops[i].country)), .bad)
         return false
     }
 
@@ -704,7 +704,7 @@ extension GameEngine {
         if state.rng.chance(p) {
             hitRival(rivalID, in: target, by: 0.15, gain: 0.05)
             rivalUpdate(rivalID) { $0.grudge += 15; $0.cash = max(0, $0.cash - 20) }
-            news(LS("特种部队端掉了{0}在{1}的仓库", r.name, name(target)), .good)
+            news(LS("快速应对小组查封了{0}在{1}的仓库", r.name, name(target)), .good)
             return true
         }
         rivalUpdate(rivalID) { $0.grudge += 25 }
