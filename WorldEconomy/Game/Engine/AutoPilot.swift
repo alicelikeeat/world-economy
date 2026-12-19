@@ -47,6 +47,13 @@ struct AutoPilot {
         // 1.9：旁观时暗流 AI 的强度——档位低的常常发呆
         if e.state.isSpectator, let lv = e.pilotLevelDef, rng.double() < lv.pilotSkip { return nil }
         var sea: SeaRequest? = nil
+        // 1.17：玩家交给 AI 代管时要能通关，全球执法压力高了就收手（旁观的 AI 照旧敢冒险）
+        let heat = e.isAutoManaged && !e.state.isSpectator ? e.state.enforcement : 0
+        if routesOn, heat > 72, lastDay % 2 == 0 {
+            let hot = e.state.routes.filter { $0.smuggling && $0.goodID != e.exDef.contraband.goodID }
+                .max { (e.cstate($0.dest)?.alert ?? 0) < (e.cstate($1.dest)?.alert ?? 0) }
+            if let r = hot { e.setSmuggling(r.id, false) }
+        }
 
         if growth { for b in e.state.bubbles { _ = e.collectBubble(b.id) } }
         // 1.11：库存放久了或快过期就处理掉，违禁品销毁
@@ -60,8 +67,8 @@ struct AutoPilot {
         }
         // 1.17：太空篇、多重宇宙篇的生意也交给 AI，一直做到通关
         if e.autoHandles("chapters") {
-            if e.isSpaceGame { e.spaceAutoStep() }
-            if e.isRiftGame { e.riftAutoStep() }
+            if e.isSpaceGame { e.spaceAutoStep(smuggleEvery: heat > 65 ? 1_000_000 : 3) }
+            if e.isRiftGame { e.riftAutoStep(chronoCap: heat > 65 ? 40 : 72) }
         }
         let ups = e.cfg.upgrades.filter { e.upgradeStatus($0).available && ($0.effects["noSmuggling"] ?? 0) == 0 }.sorted { $0.cost < $1.cost }
         if growth, let u = ups.first { _ = e.buy(u.id) }
@@ -72,8 +79,9 @@ struct AutoPilot {
         let targets = e.world.countries.filter { !served.contains($0.id) && !origins.contains($0.id) }.sorted { $0.gdp > $1.gdp }.prefix(25)
         if routesOn, e.state.routes.count < 40, e.state.cash > e.openCost(.sea) + 6, let d = pick(Array(targets)) {
             let o = pick(origins) ?? e.state.hq
-            let g = pick(Array(e.state.unlockedGoods).sorted()) ?? "electronics"
-            let smuggle = g == e.exDef.contraband.goodID || rng.next() % 2 == 0
+            let goods = Array(e.state.unlockedGoods).sorted().filter { heat < 60 || $0 != e.exDef.contraband.goodID }
+            let g = pick(goods) ?? "electronics"
+            let smuggle = g == e.exDef.contraband.goodID || (heat < 60 && rng.next() % 2 == 0)
             let bothPorts = e.world.country(o)?.port != nil && d.port != nil
             if rng.next() % 3 == 0, e.landPath(from: o, to: d.id) != nil {
                 _ = e.openRoute(origin: o, dest: d.id, mode: .land, goodID: g, smuggling: smuggle, seaPath: nil, closed: [], chokepoints: [])
@@ -121,7 +129,7 @@ struct AutoPilot {
             if e.canSend(o.id, kind, target: target) == nil { e.send(o.id, kind, target: target) }
         }
         // 股市：执法压力高就洗钱，闲钱买增长快的指数，做空落后的对手
-        if marketOn, e.state.enforcement > 55, e.canLaunder(min(40, e.state.cash * 0.3)) == nil { e.launder(min(40, e.state.cash * 0.3)) }
+        if marketOn || heat > 55, e.state.enforcement > 55, e.canLaunder(min(40, e.state.cash * 0.3)) == nil { e.launder(min(40, e.state.cash * 0.3)) }
         if marketOn, e.state.cash > 120, rng.next() % 10 == 0 {
             if let s = e.market.stocks.filter({ !$0.rival && !$0.delisted }).max(by: { $0.drift < $1.drift }) {
                 e.buyStock(s.id, amount: (e.state.cash * 0.1).rounded())

@@ -1046,6 +1046,25 @@ extension GameController {
                 if !e.shipInter(from: o.colony, to: to.id), let saved { e.withSpace { $0.flights = saved } }
             }
         }
+        // 1.17：日冕族截图——水星前哨满级、近日轨道站建好、交换过几次、刮过两场风暴
+        if mode.hasPrefix("spacecorona"), let d = e.spaceDef, let cd = d.corona {
+            if e.outpost(cd.stationColony) == nil {
+                e.state.cash += 2000
+                _ = e.buildOutpost(cd.stationColony)
+            }
+            e.withSpace { s in
+                if let i = s.outposts.firstIndex(where: { $0.colony == cd.stationColony }) { s.outposts[i].level = max(s.outposts[i].level, cd.stationLevel) }
+            }
+            e.state.cash += cd.stationCost
+            if !e.hasStation { _ = e.buildStation() }
+            e.state.pending = nil
+            let day = e.state.dayInt
+            e.withCorona { c in
+                c.resonance = 64; c.crystals = 14; c.exchanges = 7; c.storms = 2
+                c.lastRoutes = 0; c.lastLayout = 0; c.lastMarketDay = day - 90
+                c.nextStorm = day + 9
+            }
+        }
         if mode == "spaceincident", let d = e.spaceDef, let c = d.colony("marsValley") {
             let f = SpaceFlight(id: e.state.nextID, colony: c.id, outbound: true, good: "electronics", pods: 6, value: e.podValue("electronics") * 6,
                                 departDay: e.state.day - 30, arriveDay: e.state.day, smuggle: true, escort: false, slingshot: false)
@@ -1053,7 +1072,7 @@ extension GameController {
             e.holdFlight(f, c)
         }
         engine = e
-        SpaceSheet.demoPlanet = mode == "spaceplanet" ? "mars" : (mode == "spacemoon" ? "moon" : nil)
+        SpaceSheet.demoPlanet = mode == "spaceplanet" ? "mars" : (mode == "spacemoon" ? "moon" : (mode == "spacecorona" ? "corona" : nil))
         SpaceSheet.demoLaunch = mode == "spacelaunch" ? "marsValley" : nil
         requestedSheet = sheet
         speed = (mode == "spaceincident" || mode == "spacehud") ? 0 : 1

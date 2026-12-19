@@ -547,6 +547,12 @@ extension GameEngine {
         if s.wantedDays >= 100 { earn("allEnemies") }
         if s.identitiesUsed.count >= cfg.identities.count && !s.everBurned { earn("seventyTwo") }
         if ex.alienTrades >= 3 { earn("starMerchant") }
+        // 1.17：日冕族
+        if let c = state.space?.corona {
+            if c.station != nil { earn("firstSignal") }
+            if c.resonance >= 100 { earn("resonance") }
+            if c.deep { earn("deepVoice") }
+        }
         guard won else { return }
         if rivalsAlive.isEmpty && !rivals.isEmpty { earn("monopoly") }
         if !s.everSmuggled { earn("cleanWin") }

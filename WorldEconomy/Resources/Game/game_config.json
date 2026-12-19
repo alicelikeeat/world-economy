@@ -1,5 +1,5 @@
 {
- "version": 14,
+ "version": 15,
  "goods": [
   {
    "id": "electronics",
@@ -3226,6 +3226,31 @@
     "hidden": true,
     "text": "困难以上难度，一批货都没被查扣就赢下一局",
     "reward": "title"
+   },
+   {
+    "id": "firstSignal",
+    "name": "第一次对话",
+    "category": "legend",
+    "tier": "silver",
+    "hidden": true,
+    "text": "在近日轨道站第一次收到日冕族的信号"
+   },
+   {
+    "id": "resonance",
+    "name": "共鸣",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "和日冕族的共鸣度到 100"
+   },
+   {
+    "id": "deepVoice",
+    "name": "深层的声音",
+    "category": "legend",
+    "tier": "gold",
+    "hidden": true,
+    "text": "太阳深处最古老的日冕族主动联系了你",
+    "reward": "title"
    }
   ]
  },
@@ -4078,6 +4103,25 @@
  "space": {
   "bodies": [
    {
+    "id": "mercury",
+    "name": "水星",
+    "symbol": "sun.min.fill",
+    "blurb": "离太阳最近，白天四百多度，夜里零下一百多度。人只能住在昼夜交界的窄带里，跟着它慢慢移动。近日轨道站也从这里出发。",
+    "travelDays": 18,
+    "fuelPerPod": 2.4,
+    "markup": 2.0,
+    "windowEvery": 60,
+    "windowDays": 18,
+    "slingshot": true,
+    "color": [
+     0.66,
+     0.62,
+     0.58
+    ],
+    "orbit": 0.39,
+    "period": 88
+   },
+   {
     "id": "moon",
     "name": "月球",
     "symbol": "moon.fill",
@@ -4156,6 +4200,29 @@
    }
   ],
   "colonies": [
+   {
+    "id": "mercuryDawn",
+    "name": "晨昏线城",
+    "body": "mercury",
+    "blurb": "一座装在轨道车上的城，沿着昼夜交界线慢慢走，永远停在黎明。",
+    "lat": 0,
+    "lon": -90,
+    "resource": "rare",
+    "demand": {
+     "solar": 1.5,
+     "medicine": 1.35,
+     "coffee": 1.3
+    },
+    "wants": {
+     "ice": 1.6,
+     "he3": 1.3
+    },
+    "tax": 0.18,
+    "customs": 0.35,
+    "patrol": 0.4,
+    "outpostCost": 180,
+    "authority": "水星晨昏线管理处"
+   },
    {
     "id": "moonIce",
     "name": "南极冰井城",
@@ -4384,6 +4451,13 @@
     "symbol": "sparkle",
     "blurb": "铂、钯、铑。一个货舱顶得上一整船黄金。",
     "price": 16
+   },
+   {
+    "id": "sunglass",
+    "name": "日辉晶",
+    "symbol": "sun.max.fill",
+    "blurb": "日冕族用磁场压出来的晶体，会自己发光。地球上的实验室和收藏家抢着要。",
+    "price": 24
    }
   ],
   "pads": [
@@ -4503,7 +4577,8 @@
     "moon": 260,
     "venus": 320,
     "mars": 380,
-    "belt": 340
+    "belt": 340,
+    "mercury": 300
    },
    "foundInfluence": 6,
    "names": {
@@ -4522,6 +4597,10 @@
     "belt": [
      "谷神星矿工联邦",
      "小行星带自由港"
+    ],
+    "mercury": [
+     "晨昏线共和国",
+     "水星自由港"
     ]
    },
    "myTaxCut": 1.0,
@@ -4539,6 +4618,33 @@
    "aiMax": 2,
    "interFuel": 0.7,
    "interDays": 0.45
+  },
+  "corona": {
+   "stationLevel": 3,
+   "stationCost": 420,
+   "stationColony": "mercuryDawn",
+   "crystal": "sunglass",
+   "perRoute": 0.5,
+   "perLevel": 1.2,
+   "marketCrystals": 3,
+   "marketEvery": 60,
+   "maxStock": 30,
+   "resonancePerCrystal": 2.5,
+   "idleDays": 60,
+   "idleDecay": 0.15,
+   "stormEvery": 100,
+   "stormJitter": 40,
+   "stormDelay": 10,
+   "stormDays": 6,
+   "stormCustoms": 0.3,
+   "warnResonance": 60,
+   "warnDays": 6,
+   "lossResonance": 20,
+   "researchResonance": 50,
+   "researchCash": 600,
+   "deepResonance": 100,
+   "deepExchanges": 8,
+   "deepCrystals": 12
   }
  },
  "rift": {

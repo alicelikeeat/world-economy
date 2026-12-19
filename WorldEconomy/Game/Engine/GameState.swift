@@ -145,7 +145,7 @@ enum GameOutcome: String, Codable {
 }
 
 struct GameState: Codable {
-    static let currentVersion = 13
+    static let currentVersion = 14
 
     var version = GameState.currentVersion
     var seed: UInt64

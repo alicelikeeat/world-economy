@@ -68,6 +68,8 @@ struct SpaceState: Codable, Hashable {
     /// 1.16：星球上的国家（你的和 AI 商会的），AI 商会下一次考虑建国的日子
     var nations: [SpaceNation]? = nil
     var nextAIStateDay: Int? = nil
+    /// 1.17：近日轨道站和日冕族
+    var corona: CoronaState? = nil
 }
 
 /// 太空篇的解锁和上一局的声望（存在手机上，跟存档无关）
@@ -215,7 +217,7 @@ extension GameEngine {
     func interceptChance(_ c: ColonyDef, escort: Bool) -> Double {
         guard let d = spaceDef else { return 0 }
         let h = heat(c.id)
-        let p = d.interceptBase * c.customs * (0.6 + h / 100) * (escort ? 0.5 : 1) * (1 - (pad?.defense ?? 0)) * (1 - hasBoon("stealth")) * stateCustomsMult(c.body)
+        let p = d.interceptBase * c.customs * (0.6 + h / 100) * (escort ? 0.5 : 1) * (1 - (pad?.defense ?? 0)) * (1 - hasBoon("stealth")) * stateCustomsMult(c.body) * stormCustomsMult
         return min(0.9, max(0.02, p))
     }
 
@@ -475,6 +477,8 @@ extension GameEngine {
 
         // 1.16：星球上的国家
         spaceStatesDaily()
+        // 1.17：日冕族
+        coronaDaily()
 
         // 到港的货船
         let now = state.day
@@ -581,6 +585,7 @@ extension GameEngine {
 
     /// 轨道海关的事件卡由这里结算
     mutating func resolveSpaceIfNeeded(_ p: PendingEvent, choice: Int?) -> Bool {
+        if p.eventID.hasPrefix("corona:") { resolveCorona(p, choice: choice); return true }
         guard p.eventID.hasPrefix("space:") else { return false }
         state.pending = nil
         guard let d = spaceDef, let f = space?.held, let c = d.colony(f.colony), let b = colonyBody(c) else {

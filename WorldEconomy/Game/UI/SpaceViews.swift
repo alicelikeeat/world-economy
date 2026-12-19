@@ -65,7 +65,9 @@ struct SpaceSheet: View {
             }
             .navigationTitle(LS("太空"))
             .navigationBarTitleDisplayMode(.inline)
-            .navigationDestination(for: String.self) { id in SpacePlanetPage(game: game, bodyID: id) }
+            .navigationDestination(for: String.self) { id in
+                if id == "corona" { AnyView(CoronaPage(game: game)) } else { AnyView(SpacePlanetPage(game: game, bodyID: id)) }
+            }
             .sheet(item: Binding(get: { launching.map { LaunchTarget(id: $0) } }, set: { launching = $0?.id })) { t in
                 LaunchSheet(game: game, colony: t.id.isEmpty ? nil : t.id)
                     .presentationDetents([.large])
@@ -184,6 +186,10 @@ struct SpaceMapPane: View {
     var body: some View {
         VStack(spacing: 12) {
             AnyView(SolarSystemCard(e: e, d: d))
+            if d.corona != nil {
+                NavigationLink(value: "corona") { CoronaRow(e: e) }
+                    .buttonStyle(.plain)
+            }
             ForEach(d.bodies) { b in
                 NavigationLink(value: b.id) { SpaceBodyRow(e: e, d: d, b: b) }
                     .buttonStyle(.plain)
@@ -220,6 +226,16 @@ struct SolarSystemCanvas: View {
             let sunRect = CGRect(x: center.x - 14, y: center.y - 14, width: 28, height: 28)
             ctx.fill(Path(ellipseIn: sunRect.insetBy(dx: -10, dy: -10)), with: .radialGradient(Gradient(colors: [Color.yellow.opacity(0.45), .clear]), center: center, startRadius: 4, endRadius: 26))
             ctx.fill(Path(ellipseIn: sunRect), with: .color(Color(red: 1, green: 0.85, blue: 0.4)))
+            // 1.17：建了近日轨道站以后，太阳上画出日冕族住的磁场环
+            if e.hasStation {
+                for k in 0..<6 {
+                    let a0 = Double(k) / 6 * 2 * Double.pi + day / 40
+                    var loop = Path()
+                    loop.addArc(center: CGPoint(x: center.x + 15 * CGFloat(cos(a0)), y: center.y + 15 * CGFloat(sin(a0))), radius: 8,
+                                startAngle: .radians(a0 - Double.pi / 2), endAngle: .radians(a0 + Double.pi / 2), clockwise: false)
+                    ctx.stroke(loop, with: .color(Color(red: 1, green: 0.6, blue: 0.25).opacity(0.75)), lineWidth: 1.4)
+                }
+            }
 
             // 轨道
             for b in d.bodies where b.orbit > 0 {

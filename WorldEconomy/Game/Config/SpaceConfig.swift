@@ -89,6 +89,43 @@ struct SpaceBoonDef: Codable, Hashable, Identifiable {
     let value: Double
 }
 
+/// 1.17 日冕族：住在太阳磁场环里的等离子体生命（虚构）
+struct CoronaDef: Codable, Hashable {
+    /// 近日轨道站：水星那座星城的前哨要几级、要花多少钱
+    let stationLevel: Int
+    let stationCost: Double
+    let stationColony: String
+    /// 换回来的晶体是哪种太空资源
+    let crystal: String
+    /// 交换秩序数据：每多一条航线、每多一级前哨或一间安全屋换几块；市场记录隔多少天换一次、换几块；站里最多存几块
+    let perRoute: Double
+    let perLevel: Double
+    let marketCrystals: Double
+    let marketEvery: Int
+    let maxStock: Double
+    /// 共鸣度：每块晶体涨多少；多少天不交换就开始降、每天降多少
+    let resonancePerCrystal: Double
+    let idleDays: Int
+    let idleDecay: Double
+    /// 太阳风暴：平均隔多少天、浮动多少天、在天上的货船晚到几天、持续几天、期间轨道海关的查缉乘几
+    let stormEvery: Int
+    let stormJitter: Int
+    let stormDelay: Int
+    let stormDays: Int
+    let stormCustoms: Double
+    /// 共鸣度到多少会提前几天预警；低于多少时风暴会毁掉一班货船
+    let warnResonance: Double
+    let warnDays: Int
+    let lossResonance: Double
+    /// 科研机构想抓日冕族：共鸣度到多少时出现、帮它能拿多少钱
+    let researchResonance: Double
+    let researchCash: Double
+    /// 深层的声音：共鸣度到多少、交换过几次，送你几块晶体
+    let deepResonance: Double
+    let deepExchanges: Int
+    let deepCrystals: Double
+}
+
 /// 1.16 星球上的国家
 struct SpaceStatesDef: Codable, Hashable {
     /// 在一颗星球上建国：那里要有几级的前哨、要花多少钱和影响力
@@ -161,6 +198,8 @@ struct SpaceDef: Codable, Hashable {
     let launchSites: [String: String]
     /// 1.16：星球上的国家
     var states: SpaceStatesDef? = nil
+    /// 1.17：日冕族
+    var corona: CoronaDef? = nil
 
     func body(_ id: String) -> SpaceBodyDef? { bodies.first { $0.id == id } }
     func colony(_ id: String) -> ColonyDef? { colonies.first { $0.id == id } }

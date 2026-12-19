@@ -29,6 +29,14 @@ extension GameEngine {
             for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.1 { _ = foundState(b.id) }
             for n in spaceNations where !n.mine && !n.treaty && state.cash > sd.treatyCost * 2.5 && canSignTreaty(n.body) == nil { _ = signTreaty(n.body) }
         }
+        // 1.17：日冕族支线：建近日轨道站，有新数据就交换，攒够就把日辉晶运回地球
+        if let cd = d.corona {
+            if !hasStation && canBuildStation() == nil && state.cash > cd.stationCost * 1.5 { _ = buildStation() }
+            if hasStation {
+                for k in OrderKind.allCases where canExchange(k) == nil && orderValue(k) >= 2 { _ = exchange(k) }
+                if crystalPods() >= max(3, podCapacity / 2) && canShipCrystals() == nil { _ = shipCrystals() }
+            }
+        }
         // 运资源：直达别的星城更赚就走直达，否则运回地球
         for o in space?.outposts ?? [] where homePods(o.colony) >= max(2, podCapacity / 2) {
             guard let c = d.colony(o.colony), let r = d.resource(c.resource), let b = colonyBody(c) else { continue }
