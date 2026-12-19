@@ -421,7 +421,9 @@ extension GameEngine {
                     s.chrono = 45
                 }
                 let w = riftWorld(a.world)
-                news(LS("时序署突袭了你在{0}的 {1} 锚点：降一级，查封 20 天", LD(w?.name ?? a.world), w?.port(a.port)?.name ?? a.port), .bad)
+                // 时序署和地球上的执法机构互通消息
+                state.enforcement = min(100, state.enforcement + 4 * difficulty.enforcementScale)
+                news(LS("时序署突袭了你在{0}的 {1} 锚点：降一级，查封 20 天，地球上的执法也跟着紧了", LD(w?.name ?? a.world), w?.port(a.port)?.name ?? a.port), .bad)
                 riftLog(LS("{0}的锚点被时序署突袭", LD(w?.name ?? a.world)))
             } else {
                 withRift { $0.chrono = 60 }
