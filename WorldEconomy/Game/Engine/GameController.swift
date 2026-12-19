@@ -1077,6 +1077,8 @@ extension GameController {
                 c.resonance = 64; c.crystals = 14; c.exchanges = 7; c.storms = 2
                 c.lastRoutes = 0; c.lastLayout = 0; c.lastMarketDay = day - 90
                 c.nextStorm = day + 9
+                // 截图里先看近日轨道站页面，科研机构的事件留到真正玩的时候
+                c.research = "ignored"
             }
         }
         if mode == "spaceincident", let d = e.spaceDef, let c = d.colony("marsValley") {
