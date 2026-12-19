@@ -421,8 +421,8 @@ extension GameEngine {
                     s.chrono = 45
                 }
                 let w = riftWorld(a.world)
-                // 时序署和地球上的执法机构互通消息（噩梦和困难涨得一样多，噩梦本来就难在目标更高）
-                state.enforcement = min(100, state.enforcement + 1.5 * min(1.4, difficulty.enforcementScale))
+                // 时序署和地球上的执法机构互通消息（普通以上涨得一样多，困难和噩梦本来就难在目标更高、查得更严）
+                state.enforcement = min(100, state.enforcement + 1.5 * min(1.0, difficulty.enforcementScale))
                 news(LS("时序署突袭了你在{0}的 {1} 锚点：降一级，查封 20 天，地球上的执法也跟着紧了", LD(w?.name ?? a.world), w?.port(a.port)?.name ?? a.port), .bad)
                 riftLog(LS("{0}的锚点被时序署突袭", LD(w?.name ?? a.world)))
             } else {
