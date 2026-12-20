@@ -14,6 +14,9 @@ struct SpaceNation: Codable, Hashable, Identifiable {
     var founded: Int
     /// 和你签了贸易协定（只对 AI 商会的国家有意义）
     var treaty: Bool = false
+    /// 1.19：你的国家的账；AI 商会国家的账
+    var econ: PlanetEcon? = nil
+    var aiEcon: AIPlanetEcon? = nil
     var id: String { body }
     var mine: Bool { owner == "me" }
 }
@@ -30,12 +33,15 @@ extension GameEngine {
     func stateTaxMult(_ body: String) -> Double {
         guard let sd = statesDef, let n = spaceNation(on: body) else { return 1 }
         if n.mine { return max(0, 1 - sd.myTaxCut) }
+        // 1.19：AI 商会的国家在重组期，税收不上来，比平时松
+        if n.aiEcon?.distressUntil != nil { return min(1, n.treaty ? sd.treatyTax : sd.aiTax) }
         return n.treaty ? sd.treatyTax : sd.aiTax
     }
 
     func stateCustomsMult(_ body: String) -> Double {
         guard let sd = statesDef, let n = spaceNation(on: body) else { return 1 }
-        if n.mine { return sd.myCustoms }
+        if n.mine { return sd.myCustoms * securityCustomsMult(n) }
+        if n.aiEcon?.distressUntil != nil { return 0.85 }
         return n.treaty ? sd.treatyCustoms : sd.aiCustoms
     }
 
@@ -61,6 +67,7 @@ extension GameEngine {
         if let n = spaceNation(on: body) {
             return n.mine ? LS("你已经在这里建国了") : LS("{0}已经被{1}占了", LD(b.name), n.ownerName)
         }
+        if let until = space?.stateCooldown?[body], state.dayInt < until { return LS("{0}刚被清算过，第 {1} 天以后才能再建国", LD(b.name), until) }
         if topOutpostLevel(body) < sd.foundLevel { return LS("先在{0}有一座 {1} 级的前哨", LD(b.name), sd.foundLevel) }
         if state.cash < foundCost(body) { return LS("钱不够，要 {0}", Money.format(foundCost(body))) }
         if state.influence < sd.foundInfluence { return LS("影响力不够，要 {0}", Int(sd.foundInfluence)) }
@@ -72,8 +79,10 @@ extension GameEngine {
         guard canFoundState(body) == nil, let sd = statesDef, let b = spaceDef?.body(body) else { return false }
         state.cash -= foundCost(body)
         state.influence -= sd.foundInfluence
-        let n = SpaceNation(body: body, name: stateName(body, ai: false), owner: "me", ownerName: LS("你"), founded: state.dayInt)
+        var n = SpaceNation(body: body, name: stateName(body, ai: false), owner: "me", ownerName: LS("你"), founded: state.dayInt)
+        n.econ = freshPlanetEcon()
         withSpace { s in s.nations = (s.nations ?? []) + [n] }
+        bumpPlanetStats { $0.founded += 1 }
         news(LS("你在{0}宣布建国：{1}。这颗星球的星城不再收你的税。", LD(b.name), LD(n.name)), .good)
         return true
     }
@@ -182,17 +191,8 @@ extension GameEngine {
         guard let d = spaceDef, let sd = d.states, state.space != nil else { return }
         let day = state.dayInt
 
-        // 你的国家：国库收入
-        var income = 0.0
-        for n in myPlanetStates {
-            let lv = (space?.outposts ?? []).filter { d.colony($0.colony)?.body == n.body && $0.closedUntil == nil }.reduce(0) { $0 + $1.level }
-            income += sd.myIncome * Double(lv)
-        }
-        if income > 0 {
-            state.cash += income
-            state.totalRevenue += income
-            withSpace { $0.revenue += income }
-        }
+        // 你的国家和 AI 商会国家的账（1.19）
+        planetEconDaily()
 
         // AI 商会建国
         let next = space?.nextAIStateDay ?? (sd.aiFirstDay + state.rng.int(40))
@@ -208,7 +208,8 @@ extension GameEngine {
         let free = d.bodies.filter { spaceNation(on: $0.id) == nil && topOutpostLevel($0.id) == 0 }
         guard !free.isEmpty else { return }
         let b = free[state.rng.int(free.count)]
-        let n = SpaceNation(body: b.id, name: stateName(b.id, ai: true), owner: r.id, ownerName: LD(r.name), founded: day)
+        var n = SpaceNation(body: b.id, name: stateName(b.id, ai: true), owner: r.id, ownerName: LD(r.name), founded: day)
+        n.aiEcon = freshAIPlanetEcon(r)
         withSpace { s in s.nations = (s.nations ?? []) + [n] }
         news(LS("{0}在{1}宣布建国：{2}。那里的税和查缉都会变严，可以和它签贸易协定。", LD(r.name), LD(b.name), LD(n.name)), .bad)
     }

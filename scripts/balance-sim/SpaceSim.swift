@@ -13,6 +13,37 @@ func runSpaceBalance(runs: Int) {
         print("##### variant \(variant)")
         runSpaceVariant(runs: runs, tag: variant)
     }
+    runPlanetLong(runs: max(4, runs / 2))
+}
+
+/// 1.19：星球国家的账跑长一点（赢了也继续到第 900 天），看违约、清算和分红
+func runPlanetLong(runs: Int) {
+    let world = WorldData.shared, cfg = GameConfig.shared
+    let sites = ["USA", "CHN", "FRA", "IND", "JPN", "BRA", "RUS", "NZL"]
+    var total = PlanetStats(), mine = 0, ports = 0, ratings: [Int] = []
+    for r in 0..<runs {
+        let seed = UInt64(5000 + r * 7919)
+        var pilot = ChapterPilot(seed: seed, world: world)
+        var e = GameEngine.newGame(world: world, cfg: cfg, hq: sites[r % sites.count], difficultyID: "normal",
+                                   seed: seed, weekly: nil, startOptions: ["space", "prestige60"])
+        e.state.seenTutorial = true
+        e.state.autoManage = AutoManage(on: true, scope: AutoManage.areas.map(\.id))
+        while e.state.day < 900 {
+            pilot.step(&e)
+            if e.state.outcome == .won { e.state.outcome = .playing; e.state.endDay = nil }
+            if e.state.outcome.isOver { break }
+        }
+        let st = e.planetStats
+        total.founded += st.founded; total.defaults += st.defaults; total.liquidations += st.liquidations
+        total.aiDefaults += st.aiDefaults; total.aiLiquidations += st.aiLiquidations; total.bought += st.bought; total.dividends += st.dividends
+        let my = e.myPlanetStates.compactMap { n in n.econ.map { "\(n.body):t\(Int($0.treasury)) r\(e.ratingName($0.rating)) p\($0.port) d\(Int(e.planetDebt($0))) lv\($0.level)" } }
+        mine += my.count
+        ports += e.myPlanetStates.compactMap { $0.econ?.port }.reduce(0, +)
+        ratings += e.myPlanetStates.compactMap { $0.econ?.rating }
+        let ai = e.spaceNations.filter { !$0.mine }.compactMap { n in n.aiEcon.map { "\(n.body):\($0.style) t\(Int($0.treasury)) d\(Int($0.debt)) r\($0.rating)\($0.distressUntil != nil ? " D" : "")" } }
+        print("  planet #\(r) day=\(e.state.dayInt) end=\(e.state.outcome) founded=\(st.founded) def=\(st.defaults) liq=\(st.liquidations) aiDef=\(st.aiDefaults) aiLiq=\(st.aiLiquidations) bought=\(st.bought) div=\(Int(st.dividends)) mine=[\(my.joined(separator: " "))] ai=[\(ai.joined(separator: " "))]")
+    }
+    print("== planet long normal x\(runs): founded \(total.founded), my defaults \(total.defaults), my liquidations \(total.liquidations), ai defaults \(total.aiDefaults), ai liquidations \(total.aiLiquidations), auctions bought \(total.bought), dividends \(Int(total.dividends)), nations alive \(mine), ports \(ports), ratings \(ratings.sorted())")
 }
 
 func runSpaceVariant(runs: Int, tag: String) {

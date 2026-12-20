@@ -1082,6 +1082,6 @@ extension GameEngine {
             let ok = state.cash > p.cost * 3
             return p.choices.firstIndex { $0.effects.first?.amount == (ok ? 0 : 1) }
         }
-        return nil
+        return autoPlanetChoice(p)
     }
 }

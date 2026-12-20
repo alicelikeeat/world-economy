@@ -154,6 +154,39 @@ struct SpaceStatesDef: Codable, Hashable {
     /// 星城之间直达的航线：燃料打几折、路上的天数按两颗星球单程天数的几成算
     let interFuel: Double
     let interDays: Double
+    /// 1.19：星球国家的账（预算、太空港、星际债券、破产清算）
+    var econ: PlanetEconDef? = nil
+}
+
+/// 1.19：星球上的国家也按公司经营
+struct PlanetEconDef: Codable, Hashable {
+    /// 每座星城每天的关税、每级太空港让关税多几成、地球补给船到港时国库抽几成
+    let tariffPerColony: Double
+    let portTariff: Double
+    let supplyCut: Double
+    /// 预算：基数、每座前哨多几成；紧 / 正常 / 宽 三档的倍数；轨道站、补给、安保各占几成
+    let budgetBase: Double
+    let budgetPerOutpost: Double
+    let levels: [Double]
+    let split: [String: Double]
+    /// 太空港：每级的造价、每级每天的收入和维护
+    let portCosts: [Double]
+    let portIncome: Double
+    let portUpkeep: Double
+    /// 分红：国库留多少，其余每 30 天转回集团
+    let dividendReserve: Double
+    /// 每 30 天有几成机会出意外（补给船事故、太阳风暴修站），花多少
+    let shockChance: Double
+    let shockMin: Double
+    let shockMax: Double
+    /// 星际债券的面额、期限
+    let bondAmounts: [Double]
+    let bondTerms: [Int]
+    /// 违约后的重组期、清算后多少天才能在同一颗星球再建国
+    let distressDays: Int
+    let refoundCooldown: Int
+    /// AI 商会的国家：每座星城每天的收入
+    let aiIncomePerColony: Double
 }
 
 struct SpaceDef: Codable, Hashable {

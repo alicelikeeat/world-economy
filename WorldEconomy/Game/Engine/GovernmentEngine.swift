@@ -72,7 +72,7 @@ extension GameEngine {
         let here = p.country ?? state.agent.location
         let place = name(here)
         // 1.18 国家经营的事件
-        if let why = distressChoiceBlock(c) ?? voteChoiceBlock(c) ?? reportChoiceBlock(p, c) ?? auctionChoiceBlock(p, c) { return why }
+        if let why = distressChoiceBlock(c) ?? voteChoiceBlock(c) ?? reportChoiceBlock(p, c) ?? auctionChoiceBlock(p, c) ?? planetChoiceBlock(p, c) { return why }
         for r in c.requires ?? [] {
             let parts = r.split(separator: ":", maxSplits: 1).map(String.init)
             let key = parts[0], arg = parts.count > 1 ? parts[1] : ""

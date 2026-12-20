@@ -1,5 +1,5 @@
 {
- "version": 16,
+ "version": 17,
  "goods": [
   {
    "id": "electronics",
@@ -4779,7 +4779,48 @@
    "aiEvery": 140,
    "aiMax": 2,
    "interFuel": 0.7,
-   "interDays": 0.45
+   "interDays": 0.45,
+   "econ": {
+    "tariffPerColony": 0.12,
+    "portTariff": 0.4,
+    "supplyCut": 0.06,
+    "budgetBase": 0.22,
+    "budgetPerOutpost": 0.15,
+    "levels": [
+     0.6,
+     1.0,
+     1.4
+    ],
+    "split": {
+     "station": 0.4,
+     "supply": 0.35,
+     "security": 0.25
+    },
+    "portCosts": [
+     70,
+     130,
+     200
+    ],
+    "portIncome": 0.22,
+    "portUpkeep": 0.06,
+    "dividendReserve": 20,
+    "shockChance": 0.15,
+    "shockMin": 6,
+    "shockMax": 26,
+    "bondAmounts": [
+     20,
+     50,
+     100
+    ],
+    "bondTerms": [
+     180,
+     360,
+     720
+    ],
+    "distressDays": 30,
+    "refoundCooldown": 120,
+    "aiIncomePerColony": 0.9
+   }
   },
   "corona": {
    "stationLevel": 3,

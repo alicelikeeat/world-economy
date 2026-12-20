@@ -28,6 +28,8 @@ extension GameEngine {
         if let sd = d.states, SpaceSimFlags.botStates {
             for b in d.bodies where canFoundState(b.id) == nil && state.cash > foundCost(b.id) * 1.1 { _ = foundState(b.id) }
             for n in spaceNations where !n.mine && !n.treaty && state.cash > sd.treatyCost * 2.5 && canSignTreaty(n.body) == nil { _ = signTreaty(n.body) }
+            // 1.19：星球国家的账
+            autoManagePlanets()
         }
         // 1.17：日冕族支线：建近日轨道站，有新数据就交换，攒够就把日辉晶运回地球
         if let cd = d.corona {

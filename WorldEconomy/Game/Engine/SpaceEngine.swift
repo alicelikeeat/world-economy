@@ -70,6 +70,10 @@ struct SpaceState: Codable, Hashable {
     var nextAIStateDay: Int? = nil
     /// 1.17：近日轨道站和日冕族
     var corona: CoronaState? = nil
+    /// 1.19：清算过的星球要等到哪天才能再建国；拍来的太空港股份；星球国家的统计
+    var stateCooldown: [String: Int]? = nil
+    var holdings: [NationHolding]? = nil
+    var planetStats: PlanetStats? = nil
 }
 
 /// 太空篇的解锁和上一局的声望（存在手机上，跟存档无关）
@@ -437,6 +441,7 @@ extension GameEngine {
 
         // 前哨产出和小收入
         let yield = 1 + hasBoon("yield")
+        let stationF = stationFactors()
         var income = 0.0
         withSpace { s in
             for i in s.outposts.indices {
@@ -446,7 +451,7 @@ extension GameEngine {
                 }
                 let lv = Double(s.outposts[i].level)
                 let own = d.colony(s.outposts[i].colony).map { b in (s.nations ?? []).contains { $0.body == b.body && $0.owner == "me" } } ?? false
-                let boost = own ? 1 + (d.states?.myOutput ?? 0) : 1
+                let boost = own ? 1 + (d.states?.myOutput ?? 0) * (stationF[d.colony(s.outposts[i].colony)?.body ?? ""] ?? 1) : 1
                 s.outposts[i].stock = min(d.stockPerLevel * lv, s.outposts[i].stock + d.outputPerLevel * lv * yield * boost)
                 income += d.incomePerLevel * lv
             }
@@ -558,6 +563,8 @@ extension GameEngine {
                 s.delivered = (s.delivered ?? [:]).merging([c.id: 1], uniquingKeysWith: +)
                 s.heat[c.id] = max(0, (s.heat[c.id] ?? 0) - 3)
             }
+            // 1.19：送到你自己国家的星城，国库按补给合同抽一点
+            planetSupplyLanded(body: c.body, sale: sale)
             news(LS("{0} 舱{1}在{2}卖了 {3}，{4}收税 {5}", f.pods, gname, LD(c.name), Money.format(sale), LD(c.authority), Money.format(tax)), .good)
             spaceLog(LS("{0}到港：{1}", LD(c.name), Money.format(sale - tax)))
         }

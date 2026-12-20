@@ -981,7 +981,8 @@ struct GameEngine {
         if resolveSpaceIfNeeded(p, choice: choice) { return }
         if resolveRiftIfNeeded(p, choice: choice) { return }
         // 1.18 国家经营
-        if resolveNationDebt(p, choice: choice) || resolveVote(p, choice: choice) || resolveReport(p, choice: choice) || resolveAuction(p, choice: choice) { return }
+        if resolveNationDebt(p, choice: choice) || resolveVote(p, choice: choice) || resolveReport(p, choice: choice) || resolveAuction(p, choice: choice)
+            || resolvePlanetDebt(p, choice: choice) || resolvePlanetAuction(p, choice: choice) { return }
         state.pending = nil
         guard let choice, choice >= 0, choice < p.choices.count else { return }
         // 条件不够的选项不能选；万一传进来了，就当没选
