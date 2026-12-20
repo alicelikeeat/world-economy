@@ -52,6 +52,7 @@ enum DarkShot: String {
     /// 1.16 星球建国
     case gamespacestates, gamespaceflights2, gamespacecorona, gamespacecoronamap
     case gamenationbudget, gamenationdebt, gamenationindustry
+    case gameplanetledger, gameplanetbudget, gameplanetdebt, gameoffline
     case gamerift, gamerifthud, gameriftworld, gameriftcold, gameriftfuture, gameriftruns, gameriftsend, gameriftechoes, gameriftchrono, gameriftincident, gameriftstart, gamerifthome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
@@ -142,6 +143,10 @@ struct DarkShotHost: View {
         case .gamespacesim: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacesim")
         case .gamespacehome: DarkCurrentTab(standalone: true)
         case .gamespacestates: DarkCurrentTab(autoDemo: true, demoSheet: .space(.states), demoMode: "spacestates")
+        case .gameplanetledger: DarkCurrentTab(autoDemo: true, demoSheet: .space(.states), demoMode: "spacestatesecon")
+        case .gameplanetbudget: DarkCurrentTab(autoDemo: true, demoSheet: .space(.states), demoMode: "spacestateseconbudget")
+        case .gameplanetdebt: DarkCurrentTab(autoDemo: true, demoSheet: .space(.states), demoMode: "spacestatesecondebt")
+        case .gameoffline: DarkCurrentTab(autoDemo: true, demoMode: "spaceoffline")
         case .gamespaceflights2: DarkCurrentTab(autoDemo: true, demoSheet: .space(.flights), demoMode: "spacestates")
         case .gamespacecorona: DarkCurrentTab(autoDemo: true, demoSheet: .space(.map), demoMode: "spacecorona")
         case .gamespacecoronamap: DarkCurrentTab(autoDemo: true, demoSheet: .space(.map), demoMode: "spacecoronamap")

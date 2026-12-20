@@ -176,6 +176,7 @@ final class GameController: ObservableObject {
         lastHunt = -1
         bumpStructure()
         start()
+        returning()
         // 存档里还在等寻路的航线
         for r in s.routes where r.needsReroute { reroute(r.id) }
         return true
@@ -193,6 +194,30 @@ final class GameController: ObservableObject {
 
     func save() {
         if let e = engine, !e.state.outcome.isOver { SaveStore.save(e.state) }
+    }
+
+    // MARK: 1.19 离线收益和提醒
+
+    @Published var offlineReport: OfflineReport? = nil
+
+    /// 到后台：AI 代管开着就记下离开的时间，排好提醒
+    func leaving() {
+        guard var e = engine, !e.state.outcome.isOver else { return }
+        if e.canEarnOffline { e.state.leftAt = Date().timeIntervalSince1970 }
+        engine = e
+        LocalNotices.schedule(for: e)
+    }
+
+    /// 回到游戏（或者打开存档）：取消提醒，结算离线收益
+    func returning() {
+        LocalNotices.clear()
+        guard var e = engine, e.state.leftAt != nil else { return }
+        let r = e.settleOffline(now: Date().timeIntervalSince1970, enabled: OfflineRules.enabled)
+        engine = e
+        if let r {
+            offlineReport = r
+            SaveStore.save(e.state)
+        }
     }
 
     /// 读一个存档位（先把正在玩的这一局存好）
@@ -1059,7 +1084,7 @@ extension GameController {
             e.withSpace { $0.alien = AlienVisit(colony: col, until: until, boon: boon) }
         }
         // 1.16：截图里要有你的国家和一个 AI 商会的国家，还有一班星城之间直达的货船
-        if mode == "spacestates" || mode == "space", let d = e.spaceDef, let sd = d.states {
+        if mode.hasPrefix("spacestates") || mode == "space", let d = e.spaceDef, let sd = d.states {
             if e.myPlanetStates.isEmpty, let o = e.space?.outposts.max(by: { $0.level < $1.level }), let body = d.colony(o.colony)?.body {
                 e.withSpace { s in
                     if let i = s.outposts.firstIndex(where: { $0.colony == o.colony }) { s.outposts[i].level = max(s.outposts[i].level, sd.foundLevel) }
@@ -1110,6 +1135,29 @@ extension GameController {
             e.state.nextID += 1
             e.holdFlight(f, c)
         }
+        // 1.19：星球国家经营页的截图
+        PlanetPane.demoBody = nil
+        if mode.hasPrefix("spacestatesecon"), let n = e.myPlanetStates.first {
+            let day = e.state.dayInt
+            e.withSpaceNation(n.body) { n in
+                var ec = n.econ ?? PlanetEcon(lastMonthDay: day)
+                ec.treasury = max(ec.treasury, 64)
+                if ec.port == 0 { ec.port = 1; ec.portInvested = 70 }
+                if ec.bonds.isEmpty { ec.bonds = [NationBond(id: 1, amount: 50, rate: 0.055, issued: day - 40, due: day + 320)]; ec.nextID = 2 }
+                if ec.history.count < 4 {
+                    ec.history = (0..<6).map { i in NationMonth(day: day - 180 + i * 30, income: 28 + Double(i) * 3, spend: 14 + Double(i % 3) * 2, interest: 0.2) }
+                }
+                ec.paidOut = max(ec.paidOut, 86)
+                n.econ = ec
+            }
+            let hname = LS("{0}太空港的股份", LD(d0Name(e, "venus")))
+            e.withSpace { s in s.holdings = [NationHolding(id: 1, name: hname, income: 0.36, day: day - 20)] }
+            e.advance(1)
+            e.state.pending = nil
+            PlanetPane.demoBody = n.body
+            PlanetPane.demoTab = mode.hasSuffix("budget") ? .budget : (mode.hasSuffix("debt") ? .debt : (mode.hasSuffix("port") ? .port : .overview))
+        }
+        if mode == "spaceoffline" { offlineReport = OfflineReport(minutes: 185, days: 6.2, amount: 148) }
         engine = e
         SpaceSheet.demoPlanet = mode == "spaceplanet" ? "mars" : (mode == "spacemoon" ? "moon" : (mode == "spacecorona" ? "corona" : nil))
         SpaceSheet.demoLaunch = mode == "spacelaunch" ? "marsValley" : nil

@@ -233,6 +233,14 @@ struct GamePlayView: View {
                 .padding(24)
                 .frame(maxWidth: 480)
         }
+        if let r = game.offlineReport, !e.state.blocked {
+            AnyView(VStack {
+                OfflineCard(r: r) { game.offlineReport = nil }
+                    .padding(.horizontal, 16).padding(.top, 120)
+                Spacer()
+            }
+            .transition(.move(edge: .top).combined(with: .opacity)))
+        }
         if let t = game.toast {
             VStack {
                 Spacer()

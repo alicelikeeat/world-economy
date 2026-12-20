@@ -31,6 +31,9 @@ struct DarkCurrentTab: View {
         }
         .environment(\.inDarkCurrent, true)
         .onChange(of: phase) { _, p in
+            // 1.19：到后台时记下离开的时间、排好提醒；回来时结算离线收益、取消提醒
+            if p == .background && !autoDemo { game.leaving() }
+            if p == .active && !autoDemo { game.returning() }
             if p != .active { game.save() }
             // 到后台或者锁屏时，时间和地图都停下来
             guard !autoDemo else { return }

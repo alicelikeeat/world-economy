@@ -23,9 +23,12 @@ struct SpaceStatesIntro: View {
         let sd = e.statesDef
         return VStack(alignment: .leading, spacing: 6) {
             Text(LS("在星球上建国")).font(.headline).glassText()
-            Text(LS("在一颗星球上有一座 {0} 级的前哨，就能在那里建国：那颗星球的星城不收你的税，轨道海关查得松一半，前哨多产 {1}%，国库每天还有收入。AI 商会也会在别的星球建国，那里的税和查缉会变严，可以和它们签贸易协定。", sd?.foundLevel ?? 3, Int(((sd?.myOutput ?? 0) * 100).rounded())))
+            Text(LS("在一颗星球上有一座 {0} 级的前哨，就能在那里建国：那颗星球的星城不收你的税，轨道海关查得松一半，前哨多产 {1}%，国家有自己的国库、预算、太空港和星际债券，经营不好会破产清算。AI 商会也会在别的星球建国，那里的税和查缉会变严，可以和它们签贸易协定。", sd?.foundLevel ?? 3, Int(((sd?.myOutput ?? 0) * 100).rounded())))
                 .font(.caption).glassText(.white.opacity(0.75)).fixedSize(horizontal: false, vertical: true)
             Text(LS("你的国家 {0} 个 · AI 商会的国家 {1} 个", e.myPlanetStates.count, e.spaceNations.count - e.myPlanetStates.count)).font(.caption.weight(.bold)).glassText(GameColor.sky)
+            if let h = e.space?.holdings, !h.isEmpty {
+                Text(LS("拍来的太空港股份 {0} 份，每天带来 {1}", h.count, Money.format((h.reduce(0) { $0 + $1.income } * 100).rounded() / 100))).font(.caption2).glassText(GameColor.amber)
+            }
         }
         .sheetCard(tint: GameColor.sky)
     }
@@ -72,7 +75,10 @@ struct SpaceStateActions: View {
         return VStack(alignment: .leading, spacing: 6) {
             if let n, n.mine {
                 Text(LS("从第 {0} 天起是你的国家。这里的星城不收你的税。", n.founded)).font(.caption).glassText(.white.opacity(0.75))
+                AnyView(PlanetSummaryLine(e: e, n: n))
+                if n.econ != nil { AnyView(PlanetManageButton(game: game, bodyID: b.id)) }
             } else if let n {
+                AnyView(PlanetSummaryLine(e: e, n: n))
                 if !n.treaty {
                     SpaceActionButton(title: LS("签贸易协定 {0}", Money.format(sd?.treatyCost ?? 0)), symbol: "signature", tint: GameColor.amber) {
                         run(e.canSignTreaty(b.id)) { _ = $0.signTreaty(b.id) }

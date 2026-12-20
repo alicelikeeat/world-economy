@@ -788,3 +788,11 @@ extension GameEngine {
         return nil
     }
 }
+
+extension GameEngine {
+    /// 截图用：直接改一个星球国家
+    mutating func withSpaceNation(_ body: String, _ f: (inout SpaceNation) -> Void) { withPlanet(body, f) }
+}
+
+/// 截图用：星球的名字
+func d0Name(_ e: GameEngine, _ body: String) -> String { e.spaceDef?.body(body)?.name ?? body }

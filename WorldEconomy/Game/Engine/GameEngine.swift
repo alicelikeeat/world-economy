@@ -719,6 +719,7 @@ struct GameEngine {
         meddleDaily()
         spaceDaily()
         riftDaily()
+        markWorth()
         if state.outcome.isOver { return }
 
         // 1.6：战区、地方势力、政府合作、通缉、外星信号、成就

@@ -252,6 +252,11 @@ struct GameState: Codable {
     /// 多重宇宙篇：三个时代世界里的锚点、在路上的货、悖论值、时序署的热度、留下的回响
     var rift: RiftState? = nil
 
+    // 1.19
+    /// 离线收益：离开游戏的时间（只在 AI 代管开着时记），最近 30 天每天的身家
+    var leftAt: Double? = nil
+    var worthMarks: [Double]? = nil
+
     var dayInt: Int { Int(day) }
     /// 时间要停下来等玩家（事件卡片或街头追击）
     var blocked: Bool { pending != nil || chase != nil }

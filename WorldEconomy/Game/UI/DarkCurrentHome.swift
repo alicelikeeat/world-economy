@@ -391,6 +391,7 @@ struct DarkCurrentSettings: View {
                             .tint(GameColor.sky)
                             Text(LS("关着时，打开面板时间照常走；遇到要你决定的事，面板会自动收起。打开游戏菜单时总是暂停。"))
                                 .font(.caption).glassText(.white.opacity(0.7))
+                            AnyView(AwaySettings())
                         }
                         group(LS("语言"), "character.bubble.fill", GameColor.amber) {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 8)], spacing: 8) {
