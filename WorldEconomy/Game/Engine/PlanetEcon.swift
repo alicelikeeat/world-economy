@@ -187,7 +187,8 @@ extension GameEngine {
 
     func planetDebtCap(_ body: String, _ e: PlanetEcon) -> Double {
         guard let caps = econDef?.debtCap else { return 0 }
-        return planetAnnual(body, e) * caps[min(caps.count - 1, max(0, e.rating))]
+        // 星球国家小，能借的按地球国家的三成算
+        return planetAnnual(body, e) * caps[min(caps.count - 1, max(0, e.rating))] * 0.3
     }
 
     func planetRating(_ body: String, _ e: PlanetEcon) -> Int {
@@ -284,7 +285,8 @@ extension GameEngine {
         if let r = canSetPlanet(body) { return r }
         guard let e = planetEcon(body) else { return LS("还没有国家") }
         if e.distress != nil { return LS("重组期里不能从国库拿钱") }
-        return e.treasury < planetMoveAmount ? LS("国库不到 {0}", Money.format(planetMoveAmount)) : nil
+        if planetFree(e) < planetMoveAmount { return planetDebt(e) > 0 ? LS("借来的钱不能拿回集团，国库扣掉负债后不到 {0}", Money.format(planetMoveAmount)) : LS("国库不到 {0}", Money.format(planetMoveAmount)) }
+        return nil
     }
 
     /// 从国库拿钱回集团
@@ -310,6 +312,9 @@ extension GameEngine {
         }
         bumpPlanetStats { $0.dividends += amt }
     }
+
+    /// 国库里扣掉负债以后、可以拿回集团的钱（借来的钱只能留在国库里用）
+    func planetFree(_ e: PlanetEcon) -> Double { e.treasury - planetDebt(e) }
 
     func planetPortCost(_ e: PlanetEcon) -> Double? {
         guard let costs = planetDef?.portCosts, e.port < costs.count else { return nil }
@@ -493,7 +498,7 @@ extension GameEngine {
         // 分红
         if let e3 = planetEcon(body), e3.distress == nil, e3.unpaidDays == 0, e3.dividend > 0 {
             let keep = e3.dividend == 1 ? pd.dividendReserve : 0
-            let amt = (e3.treasury - keep).rounded(.down)
+            let amt = (min(e3.treasury - keep, planetFree(e3))).rounded(.down)
             if amt >= 1 {
                 payToGroup(body, amt)
                 news(LS("{0}这个月给集团分红 {1}", LD(n.name), Money.format(amt)), .good)

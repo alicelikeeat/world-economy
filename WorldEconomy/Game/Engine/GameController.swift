@@ -1162,7 +1162,7 @@ extension GameController {
         SpaceSheet.demoPlanet = mode == "spaceplanet" ? "mars" : (mode == "spacemoon" ? "moon" : (mode == "spacecorona" ? "corona" : nil))
         SpaceSheet.demoLaunch = mode == "spacelaunch" ? "marsValley" : nil
         requestedSheet = sheet
-        speed = (mode == "spaceincident" || mode == "spacehud") ? 0 : 1
+        speed = (mode == "spaceincident" || mode == "spacehud" || mode.hasPrefix("spacestatesecon")) ? 0 : 1
         bumpStructure()
         start()
     }

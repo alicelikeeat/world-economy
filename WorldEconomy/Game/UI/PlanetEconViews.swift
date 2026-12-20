@@ -229,7 +229,7 @@ struct PlanetDividendRow: View {
                 }
                 Spacer()
             }
-            Text(LS("每 30 天结一次账。留储备：国库留 {0}，多的转回集团，算太空营收。全部转回：一分不留，碰上意外就得借钱。", Money.format(e.planetDef?.dividendReserve ?? 20)))
+            Text(LS("每 30 天结一次账。留储备：国库留 {0}，多的转回集团，算太空营收。全部转回：一分不留，碰上意外就得借钱。借来的钱只能留在国库里用，不能分回集团。", Money.format(e.planetDef?.dividendReserve ?? 20)))
                 .font(.caption2).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
             HStack(spacing: 6) {
                 MiniGlassButton(title: LS("放进国库 {0}", Money.format(e.planetMoveAmount)), enabled: e.canInjectPlanet(body) == nil, tint: GameColor.amber) {
