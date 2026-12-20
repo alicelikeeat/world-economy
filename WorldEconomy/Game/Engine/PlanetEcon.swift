@@ -756,7 +756,10 @@ extension GameEngine {
         for n in myPlanetStates {
             let body = n.body
             guard let e = planetEcon(body), e.distress == nil else { continue }
-            if e.dividend != 1 { setPlanetDividend(body, 1) }
+            // 有两座以上星城的星球先攒钱建太空港（到 2 级），其他时候留储备分红
+            let saving = planetPortCost(e) != nil && e.port < 2 && coloniesOn(body).count >= 2
+            let mode = saving ? 0 : 1
+            if e.dividend != mode { setPlanetDividend(body, mode) }
             let net = planetNet(body, e)
             let want = e.treasury > 60 && net > 0 ? 2 : (e.treasury < 10 && net < 0 ? 0 : 1)
             if want != e.level { setPlanetLevel(body, want) }
