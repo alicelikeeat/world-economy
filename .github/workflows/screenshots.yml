@@ -113,9 +113,10 @@ jobs:
             xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
             EXTRA=""
             [ "$s" = "gamechaseoffline" ] && EXTRA="-offline"
-            case "$s" in *_zh) EXTRA="$EXTRA -AppleLanguages (zh-Hans) -AppleLocale zh_CN" ;; esac
-            # 1.20.1：名字后面加 _saver 就用省电档拍
-            case "$s" in *_saver) EXTRA="$EXTRA -darkcurrent.energy saver"; s="${s%_saver}"; f_suffix="-saver" ;; *) f_suffix="" ;; esac
+            # 1.20.1：名字后面加 _saver 就用省电档拍；_zh 用中文拍（传给 app 时去掉后缀）
+            f_suffix=""
+            case "$s" in *_saver) EXTRA="$EXTRA -darkcurrent.energy saver"; s="${s%_saver}"; f_suffix="-saver" ;; esac
+            case "$s" in *_zh) EXTRA="$EXTRA -AppleLanguages (zh-Hans) -AppleLocale zh_CN"; s="${s%_zh}"; f_suffix="-zh$f_suffix" ;; esac
             case "$s" in
               real*|gamespacesim) xcrun simctl launch --console-pty "$UDID" $BID -shot "$s" $EXTRA > "console-$s.log" 2>&1 & ;;
               *) xcrun simctl launch "$UDID" $BID -shot "$s" $EXTRA ;;
