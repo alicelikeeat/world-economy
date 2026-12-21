@@ -109,7 +109,7 @@ struct DrawnGlass<S: Shape>: View {
     let shape: S
     let tint: Color?
     var body: some View {
-        shape.fill(Color(red: 0.06, green: 0.08, blue: 0.13).opacity(0.78))
+        shape.fill(Color(red: 0.06, green: 0.08, blue: 0.13).opacity(0.92))
             .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.06 : 0.20)))
             .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.02), .clear],
                                                startPoint: .top, endPoint: .center)))
