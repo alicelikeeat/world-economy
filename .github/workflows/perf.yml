@@ -1,0 +1,121 @@
+name: Performance probe (暗流)
+
+# 1.19.1：在模拟器里量《暗流》几个画面的耗电情况。
+# 量的是模拟器进程的 CPU 占用（应用进程 + 模拟器里所有进程的合计），每 2 秒采一次、采 60 秒，
+# 以及应用自己每 5 秒打印的 DCPERF 统计（1.19.1 起才有）：模拟每秒几帧、每帧耗时、地图上的船每秒挪几次、界面刷新几次。
+# 模拟器用的是电脑的显卡，量不出手机的 GPU 和温度，只能比较前后的相对变化。
+
+on:
+  workflow_dispatch:
+    inputs:
+      runner:
+        description: "macOS runner label"
+        default: macos-15-intel
+      ref:
+        description: "要量的提交（留空就是 main）"
+        default: ""
+      scenes:
+        description: "画面:地图，空格分隔"
+        default: "gameplay:apple gameplay:globe gameautomanage:apple gamespacehud:apple gamespaceplanet:apple"
+      energy:
+        description: "画面档位 smooth / balanced / saver"
+        default: balanced
+
+jobs:
+  perf:
+    runs-on: ${{ inputs.runner }}
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - name: Select newest Xcode
+        run: |
+          XC=$(ls -d /Applications/Xcode_*.app | grep -v -i beta | sort -V | tail -1)
+          sudo xcode-select -s "$XC/Contents/Developer"
+          xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Fetch NASA / USGS planet textures
+        continue-on-error: true
+        run: python3 scripts/fetch_planets.py WorldEconomy/Resources/Game
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Pick and boot simulator
+        run: |
+          UDID=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys,re
+          d=json.load(sys.stdin)["devices"]
+          best=None
+          for rt,devs in d.items():
+              m=re.search(r"iOS-(\d+)-(\d+)",rt)
+              if not m: continue
+              ver=(int(m.group(1)),int(m.group(2)))
+              for x in devs:
+                  n=x["name"]
+                  if not n.startswith("iPhone"): continue
+                  score=(ver, "Pro" in n and "Max" not in n, n)
+                  if best is None or score>best[0]: best=(score,x["udid"],n,rt)
+          print(best[1]); print(best[2]+" / "+best[3],file=sys.stderr)
+          ')
+          echo "UDID=$UDID" >> $GITHUB_ENV
+          xcrun simctl boot "$UDID" || true
+          xcrun simctl bootstatus "$UDID" -b
+          xcrun simctl ui "$UDID" appearance dark || true
+
+      - name: Build for simulator (Release)
+        run: |
+          set -o pipefail
+          xcodebuild -project WorldEconomy.xcodeproj -scheme DarkCurrent -configuration Release \
+            -sdk iphonesimulator -destination "generic/platform=iOS Simulator" -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
+          test -d build/Build/Products/Release-iphonesimulator/DarkCurrent.app
+
+      - name: Measure
+        env:
+          SCENES: ${{ inputs.scenes }}
+          ENERGY: ${{ inputs.energy }}
+        run: |
+          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/DarkCurrent.app
+          BID=com.alicelikeeat.darkcurrent
+          echo "commit $(git rev-parse --short HEAD), energy $ENERGY" | tee -a "$GITHUB_STEP_SUMMARY"
+          for s in $SCENES; do
+            name=${s%%:*}; map=${s#*:}
+            xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
+            sleep 3
+            xcrun simctl launch --console-pty "$UDID" $BID -shot "$name" -darkcurrent.mapMode "$map" -darkcurrent.energy "$ENERGY" -dcperf 1 > "console-$name-$map.log" 2>&1 &
+            sleep 45
+            app=0; sim=0; n=0
+            for i in $(seq 1 30); do
+              snap=$(ps -A -o %cpu=,command=)
+              a=$(echo "$snap" | awk '/DarkCurrent.app\/DarkCurrent/ && !/awk/ {s+=$1} END {print s+0}')
+              t=$(echo "$snap" | awk '/CoreSimulator/ && !/awk/ {s+=$1} END {print s+0}')
+              app=$(echo "$app + $a" | bc); sim=$(echo "$sim + $t" | bc); n=$((n+1))
+              [ $i -eq 15 ] && echo "$snap" | sort -rn | head -6 | cut -c1-140 > "top-$name-$map.txt"
+              sleep 2
+            done
+            A=$(echo "scale=1; $app / $n" | bc); T=$(echo "scale=1; $sim / $n" | bc)
+            running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)
+            line="PERF $name map=$map app_cpu=${A}% sim_total_cpu=${T}% running=$running"
+            echo "$line"; echo "::notice title=perf::$line"; echo "- $line" >> "$GITHUB_STEP_SUMMARY"
+            echo "top processes:"; cat "top-$name-$map.txt"
+            grep -a "DCPERF" "console-$name-$map.log" | tail -6 || true
+            grep -a "DCPERF" "console-$name-$map.log" | tail -1 | sed 's/^/::notice title=dcperf::'"$name $map"' /' || true
+          done
+          echo "== crash reports =="
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | grep -i darkcurrent || echo "none"
+
+      - name: Upload logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: perf-logs
+          path: |
+            console-*.log
+            top-*.txt
+            xcodebuild.log
