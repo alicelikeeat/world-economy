@@ -23,11 +23,12 @@ enum EnergyMode: String, CaseIterable, Identifiable {
 
     /// 时间推进（模拟）每秒几次
     var simFPS: Float {
-        switch self { case .smooth: return 60; case .balanced: return 30; case .saver: return 20 }
+        // 1.20：模拟是按时间差算的，帧数低一点不影响结果；地图上的船每秒也只挪几次，用不着 60 次
+        switch self { case .smooth: return 30; case .balanced: return 15; case .saver: return 10 }
     }
     /// 卫星图上的船、飞机、卡车每秒挪几次
     var vehicleHz: Float {
-        switch self { case .smooth: return 30; case .balanced: return 10; case .saver: return 4 }
+        switch self { case .smooth: return 20; case .balanced: return 6; case .saver: return 2 }
     }
     /// 顶部数字（日期、资金）多久刷新一次
     var publishInterval: CFTimeInterval {
@@ -35,10 +36,14 @@ enum EnergyMode: String, CaseIterable, Identifiable {
     }
     /// 卫星图视野里最多放几个城市、港口、机场
     var placeCap: Int {
-        switch self { case .smooth: return 300; case .balanced: return 150; case .saver: return 60 }
+        switch self { case .smooth: return 300; case .balanced: return 100; case .saver: return 50 }
     }
-    /// 卫星图用立体地形
-    var realisticElevation: Bool { self != .saver }
+    /// 卫星图用立体地形（1.20：只在流畅档开，立体地形是卫星图最费显卡的部分）
+    var realisticElevation: Bool { self == .smooth }
+    /// 1.20：地图标记用真的实时玻璃（每个标记都要实时模糊背后的地图）；均衡和省电用画出来的玻璃，看着像，几乎不费电
+    var liveMarkerGlass: Bool { self == .smooth }
+    /// 1.20：玻璃互动动画（按压弹性、流光）的档位：流畅全开、均衡开、省电只留最简单的
+    var richMotion: Bool { self != .saver }
     /// 离线地球的帧率
     var globeFPS: Int {
         switch self { case .smooth: return 60; case .balanced: return 30; case .saver: return 20 }
@@ -76,12 +81,12 @@ final class EnergyMonitor: ObservableObject {
     }
 
     /// 手机热了或开了低电量模式：自动省电
-    var forcedSaver: Bool { lowPower || thermal == .serious || thermal == .critical }
+    var forcedSaver: Bool { lowPower || thermal == .serious || thermal == .critical || (thermal == .fair && chosen != .smooth) }
 
-    /// 实际用的档位
+    /// 实际用的档位（1.20：手机稍微热一点就降一档，不等到烫）
     var effective: EnergyMode {
         if forcedSaver { return .saver }
-        if thermal == .fair && chosen == .smooth { return .balanced }
+        if thermal == .fair { return chosen == .smooth ? .balanced : .saver }
         return chosen
     }
 

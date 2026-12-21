@@ -58,6 +58,11 @@ final class GameController: ObservableObject {
     private var link: CADisplayLink?
     private var lastTime: CFTimeInterval = 0
     private var lastPublish: CFTimeInterval = 0
+    /// 1.20：AI 代管上次做决定的时间
+    private var lastPilot: CFTimeInterval = 0
+    static let pilotInterval: CFTimeInterval = 1.0 / 6
+    /// 1.20：上次因为换了一天而让地图重画的时间（快进时一秒最多一次）
+    private var lastDayBump: CFTimeInterval = 0
     private var lastStructureDay = -1
     private var lastSaveDay = 0
     private var rerouting = Set<Int>()
@@ -92,7 +97,8 @@ final class GameController: ObservableObject {
     var energyMode: EnergyMode { energy }
     /// 1.17：AI 代管或旁观时，90 秒没碰屏幕就降低刷新频率，长时间挂着也不烫手
     private(set) var autoIdle = false
-    static let autoIdleAfter: CFTimeInterval = 90
+    static let autoIdleAfter: CFTimeInterval = 45
+    static let handsOffAfter: CFTimeInterval = 60
 
     /// 时间是不是在走（船和飞机只有这时才会动）
     var advancing: Bool {
@@ -278,16 +284,25 @@ final class GameController: ObservableObject {
         let dt = min(0.1, t - lastTime)
         lastTime = t
         guard var e = engine else { return }
+        PerfProbe.frame(start: t)
+        defer { PerfProbe.frameEnd() }
         // 旁观模式：自动经营先做当天的决定（追击和事件也由它处理）
-        if var p = pilot, speed > 0, !modalPause, !suspended, !e.state.outcome.isOver {
+        // 1.20：AI 每秒想 6 次就够了；它改了引擎也不马上刷新整个界面（以前每帧都刷新一次，是 AI 代管发热的大头）
+        if var p = pilot, speed > 0, !modalPause, !suspended, !e.state.outcome.isOver, t - lastPilot >= Self.pilotInterval || e.state.blocked {
+            lastPilot = t
+            let blockedBefore = e.state.blocked
             let req = p.act(&e)
             pilot = p
+            publishNow = blockedBefore != e.state.blocked || req != nil
             engine = e
+            publishNow = true
             if let req, !pilotSea { pilotOpenSea(req) }
         }
         let running = advancing
         if running == linkIdle { linkIdle = !running; applyRate() }
-        let idleNow = (e.isAutoManaged || e.state.isSpectator) && t - TouchWatcher.last > Self.autoIdleAfter
+        // 1.20：自己玩的时候 60 秒没碰屏幕也算挂着；AI 代管或旁观时 45 秒
+        let idleAfter = (e.isAutoManaged || e.state.isSpectator) ? Self.autoIdleAfter : Self.handsOffAfter
+        let idleNow = t - TouchWatcher.last > idleAfter
         if idleNow != autoIdle { autoIdle = idleNow; applyRate(); objectWillChange.send() }
         if running {
             let before = e.state.routes.count
@@ -296,8 +311,9 @@ final class GameController: ObservableObject {
             engine = e
             publishNow = true
             if !(e.state.expansion?.fresh.isEmpty ?? true) { harvestAchievements() }
-            if t - lastPublish > (autoIdle ? max(1.0, energy.publishInterval) : energy.publishInterval) { lastPublish = t; objectWillChange.send() }
-            if e.state.routes.count != before || e.state.dayInt != lastStructureDay { bumpStructure() }
+            if t - lastPublish > (autoIdle ? max(1.0, energy.publishInterval) : energy.publishInterval) { lastPublish = t; PerfProbe.count(.publish); objectWillChange.send() }
+            if e.state.routes.count != before { bumpStructure() }
+            else if e.state.dayInt != lastStructureDay && t - lastDayBump >= 1.0 { lastDayBump = t; bumpStructure() }
             for r in e.state.routes where r.needsReroute && !rerouting.contains(r.id) { reroute(r.id) }
             if e.state.dayInt - lastSaveDay >= 30 { lastSaveDay = e.state.dayInt; SaveStore.save(e.state) }
             if e.state.outcome.isOver && !ended { gameEnded() }

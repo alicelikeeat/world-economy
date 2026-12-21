@@ -14,13 +14,17 @@ struct PlanetSceneView: UIViewRepresentable {
 
     func makeUIView(context: Context) -> SCNView {
         let v = SCNView()
+        let mode = EnergyMonitor.shared.effective
+        // 1.20：省电档不转、只在拖动时才画；均衡档 20 帧慢慢转；流畅档 30 帧
+        let turning = spin && mode != .saver
         v.backgroundColor = .clear
-        v.antialiasingMode = .multisampling2X
-        v.preferredFramesPerSecond = EnergyMonitor.shared.effective == .saver ? 20 : 30
+        v.antialiasingMode = mode == .smooth ? .multisampling2X : .none
+        v.preferredFramesPerSecond = mode == .smooth ? 30 : 20
         v.allowsCameraControl = true
         v.autoenablesDefaultLighting = false
-        v.scene = PlanetScene.make(body: planet, colonies: colonies, outposts: outposts, spin: spin && EnergyMonitor.shared.effective != .saver)
-        v.isPlaying = true
+        v.scene = PlanetScene.make(body: planet, colonies: colonies, outposts: outposts, spin: turning)
+        v.rendersContinuously = false
+        v.isPlaying = turning
         return v
     }
 

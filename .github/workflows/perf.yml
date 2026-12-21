@@ -92,7 +92,7 @@ jobs:
             sleep 45
             app=0; sim=0; n=0
             for i in $(seq 1 30); do
-              snap=$(ps -A -o %cpu=,command=)
+              snap=$(ps -A -ww -o %cpu=,command=)
               a=$(echo "$snap" | awk '/DarkCurrent.app\/DarkCurrent/ && !/awk/ {s+=$1} END {print s+0}')
               t=$(echo "$snap" | awk '/CoreSimulator/ && !/awk/ {s+=$1} END {print s+0}')
               app=$(echo "$app + $a" | bc); sim=$(echo "$sim + $t" | bc); n=$((n+1))

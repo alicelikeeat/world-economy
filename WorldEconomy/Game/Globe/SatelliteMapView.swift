@@ -214,9 +214,10 @@ final class GlassMarkerView: MKAnnotationView {
         layer.shadowPath = UIBezierPath(roundedRect: bounds, cornerRadius: d / 2).cgPath
         glass.layer.cornerRadius = d / 2
         glass.layer.cornerCurve = .continuous
-        glass.effect = Self.glassEffect(tint: a.tint)
+        Self.styleGlass(glass, tint: a.tint, interactive: true)
         glass.layer.borderWidth = 0.8
         glass.layer.borderColor = UIColor.white.withAlphaComponent(0.35).cgColor
+        layer.shadowOpacity = Self.liveGlass ? 0.35 : 0
 
         let cfg = UIImage.SymbolConfiguration(pointSize: d * 0.42, weight: .bold)
         icon.image = UIImage(systemName: a.symbol, withConfiguration: cfg)?.withTintColor(a.tint, renderingMode: .alwaysOriginal)
@@ -291,6 +292,41 @@ final class GlassMarkerView: MKAnnotationView {
         }
     }
 
+    /// 1.20：地图标记用不用实时玻璃。实时玻璃每个标记都要把背后的卫星图实时模糊一遍，
+    /// 地图上两三百个标记、船每秒挪几次时，这是发热的大头。均衡和省电档改成画出来的玻璃：
+    /// 半透明的底色带一点颜色、顶部一道高光、一圈亮边，看着像玻璃，但不做实时模糊。
+    static var liveGlass = false
+
+    static func styleGlass(_ g: UIVisualEffectView, tint: UIColor, interactive: Bool) {
+        let sheen = (g.contentView.layer.sublayers ?? []).first { $0.name == "sheen" } as? CAGradientLayer
+        if liveGlass {
+            g.effect = glassEffect(tint: tint, interactive: interactive)
+            g.contentView.backgroundColor = nil
+            sheen?.isHidden = true
+            return
+        }
+        g.effect = nil
+        var r: CGFloat = 0, gr: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        tint.getRed(&r, green: &gr, blue: &b, alpha: &a)
+        // 深色底上叠两成多的颜色
+        let k: CGFloat = 0.24
+        g.contentView.backgroundColor = UIColor(red: 0.07 * (1 - k) + r * k, green: 0.08 * (1 - k) + gr * k, blue: 0.11 * (1 - k) + b * k, alpha: 0.72)
+        let s = sheen ?? {
+            let l = CAGradientLayer()
+            l.name = "sheen"
+            l.colors = [UIColor.white.withAlphaComponent(0.30).cgColor, UIColor.white.withAlphaComponent(0.04).cgColor, UIColor.clear.cgColor]
+            l.locations = [0, 0.45, 1]
+            g.contentView.layer.addSublayer(l)
+            return l
+        }()
+        s.isHidden = false
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        s.frame = g.bounds
+        s.cornerRadius = g.layer.cornerRadius
+        CATransaction.commit()
+    }
+
     static func glassEffect(tint: UIColor, interactive: Bool = true) -> UIVisualEffect {
         #if compiler(>=6.2)
         if #available(iOS 26.0, *) {
@@ -346,7 +382,7 @@ final class PlaceMarkerView: MKAnnotationView {
         glass.frame = bounds
         glass.layer.cornerRadius = h / 2
         glass.layer.cornerCurve = .continuous
-        glass.effect = GlassMarkerView.glassEffect(tint: tint, interactive: false)
+        GlassMarkerView.styleGlass(glass, tint: tint, interactive: false)
         glass.layer.borderWidth = 0.6
         glass.layer.borderColor = UIColor.white.withAlphaComponent(0.3).cgColor
         let cfg = UIImage.SymbolConfiguration(pointSize: 9, weight: .bold)
@@ -577,7 +613,16 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             let first = energy == nil
             energy = mode
             GlassMarkerView.continuousPulse = mode == .smooth
+            GlassMarkerView.liveGlass = mode.liveMarkerGlass
             agentSig = ""   // 灯塔的呼吸方式变了，重建一次
+            lastStructure = -1   // 航线按新档位重画（发光线、粗细）
+            if !first, let v = map {
+                // 已经在地图上的标记按新档位重新画一次玻璃
+                for a in v.annotations {
+                    if let gv = v.view(for: a) as? GlassMarkerView { gv.configure() }
+                    if let pv = v.view(for: a) as? PlaceMarkerView { pv.configure() }
+                }
+            }
             if let l = link, linkHz != mode.vehicleHz {
                 linkHz = mode.vehicleHz
                 l.preferredFrameRateRange = CAFrameRateRange(minimum: min(4, linkHz), maximum: linkHz, preferred: linkHz)
@@ -588,7 +633,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             }
         }
         // 1.17：AI 代管挂着没人看、或开着面板时，船和飞机每秒只挪 4 次
-        let hz = (c.autoIdle || c.viewingPanel) ? min(4, mode.vehicleHz) : mode.vehicleHz
+        let hz = (c.autoIdle || c.viewingPanel) ? min(2, mode.vehicleHz) : mode.vehicleHz
         if let l = link, linkHz != hz {
             linkHz = hz
             l.preferredFrameRateRange = CAFrameRateRange(minimum: min(4, hz), maximum: hz, preferred: hz)
@@ -615,6 +660,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
 
     private func rebuild(_ e: GameEngine, selected: String?) {
         guard let v = map else { return }
+        PerfProbe.count(.rebuild)
 
         // 航线
         let ids = Set(e.state.routes.map(\.id))
@@ -624,21 +670,24 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             routeGeo[id] = nil
             if let a = vehicles[id] { v.removeAnnotation(a); vehicles[id] = nil }
         }
+        // 1.20：省电的画线方式——均衡和省电档不画外面那圈发光的粗线（航线条数减半），
+        // 流量变化时线不跟着变粗细（以前流量一变就把整条线拆了重画），线上的点最多留 160 个
+        let rich = controller?.energyMode == .smooth
         for r in e.state.routes {
             let tier = e.flowTier(r.id)
-            let sig = "\(r.path.count)-\(r.path.first?.lat ?? 0)-\(r.path.last?.lon ?? 0)-\(r.lengthKm)-\(r.smuggling)-\(tier)"
+            let sig = "\(r.path.count)-\(r.path.first?.lat ?? 0)-\(r.path.last?.lon ?? 0)-\(r.lengthKm)-\(r.smuggling)-\(rich ? tier : -1)-\(rich)"
             if routeOverlays[r.id]?.sig == sig { continue }
             if let old = routeOverlays[r.id] { v.removeOverlays(old.overlays) }
             let color = GamePalette.color(for: r)
             var ovs: [RouteOverlay] = []
-            for seg in Self.splitAtAntimeridian(r.path) where seg.count > 1 {
-                for glow in [true, false] {
+            for seg in Self.splitAtAntimeridian(Self.thinned(r.path, max: 160)) where seg.count > 1 {
+                for glow in (rich ? [true, false] : [false]) {
                     let o = RouteOverlay(coordinates: seg, count: seg.count)
                     o.routeID = r.id
                     o.color = color
                     o.dashed = r.smuggling && !glow
                     o.glow = glow
-                    o.width = 2.2 + CGFloat(tier) * 1.3
+                    o.width = rich ? 2.2 + CGFloat(tier) * 1.3 : 2.6
                     ovs.append(o)
                 }
             }
@@ -771,8 +820,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         // 1.11：国内分销线
         v.removeOverlays(distOverlays)
         distOverlays.removeAll()
-        for c in Set(e.facilities.map(\.country)).union(e.state.safehouses.map(\.country)) {
-            for l in e.distributionLines(c) {
+        // 1.20：分销线最多画几条（流畅 200、均衡 40、省电 15）
+        let distCap = controller?.energyMode == .smooth ? 200 : (controller?.energyMode == .saver ? 15 : 40)
+        for c in Set(e.facilities.map(\.country)).union(e.state.safehouses.map(\.country)).sorted() {
+            for l in e.distributionLines(c) where distOverlays.count < distCap {
                 var pts = [l.from.coordinate, l.to.coordinate]
                 distOverlays.append(DistributionOverlay(coordinates: &pts, count: 2))
             }
@@ -886,6 +937,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             // 动得太少（不到约 50 米）就不动，省掉一次重画
             if abs(c.latitude - a.coordinate.latitude) < 0.0005 && abs(c.longitude - a.coordinate.longitude) < 0.0005 { continue }
             a.coordinate = c
+            PerfProbe.count(.vehicleMove)
         }
     }
 
@@ -954,6 +1006,16 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     }
 
     /// 跨过 180° 经线的路径拆成几段，免得横穿整张地图
+    /// 1.20：点太多的航线隔几个取一个（首尾保留），画起来省很多
+    static func thinned(_ pts: [GeoPoint], max n: Int) -> [GeoPoint] {
+        guard pts.count > n, n > 2 else { return pts }
+        let step = Double(pts.count - 1) / Double(n - 1)
+        var out: [GeoPoint] = []
+        out.reserveCapacity(n)
+        for i in 0..<n { out.append(pts[min(pts.count - 1, Int((Double(i) * step).rounded()))]) }
+        return out
+    }
+
     static func splitAtAntimeridian(_ pts: [GeoPoint]) -> [[CLLocationCoordinate2D]] {
         var out: [[CLLocationCoordinate2D]] = []
         var cur: [CLLocationCoordinate2D] = []

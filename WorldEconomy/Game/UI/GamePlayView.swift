@@ -56,7 +56,8 @@ struct GamePlayView: View {
     // iOS 27 在真机主线程（只有 1 MB 栈）上解析这个类型时会把栈用完，一进游戏就闪退。
     // 现在按块用 AnyView 隔开，每块的类型都很浅。模拟器主线程栈有 8 MB，所以云端测不出来。
     var body: some View {
-        AnyView(lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(layers)))))))
+        PerfProbe.count(.body)
+        return AnyView(lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(layers)))))))
     }
 
     private var layers: some View {

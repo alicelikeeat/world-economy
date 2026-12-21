@@ -19,7 +19,7 @@ struct GlobeView: UIViewRepresentable {
         let mode = controller.energyMode
         v.antialiasingMode = mode == .smooth ? .multisampling4X : (mode == .balanced ? .multisampling2X : .none)
         v.preferredFramesPerSecond = interactive ? mode.globeFPS : min(30, mode.globeFPS)
-        v.rendersContinuously = true
+        v.rendersContinuously = !interactive || controller.advancing
         v.scene = context.coordinator.scene
         v.pointOfView = context.coordinator.cameraNode
         context.coordinator.attach(v)
@@ -285,8 +285,10 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
     func sync() {
         guard let c = controller else { return }
         link?.isPaused = c.suspended
-        view?.rendersContinuously = !c.suspended
-        view?.isPlaying = !c.suspended
+        // 1.20：时间停着、没人拖地球时不再一直重画；船在动、相机在转时 SceneKit 会自己重画
+        let live = !c.suspended && (c.advancing || !interactive)
+        view?.rendersContinuously = live
+        view?.isPlaying = live
         let mode = c.energyMode
         if mode != energy {
             energy = mode

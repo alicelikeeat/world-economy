@@ -124,8 +124,8 @@ struct GlassText: ViewModifier {
     func body(content: Content) -> some View {
         content
             .foregroundStyle(LinearGradient(colors: [tint, tint.opacity(0.78)], startPoint: .top, endPoint: .bottom))
-            .shadow(color: .white.opacity(0.35), radius: 0, x: 0, y: -0.5)
-            .shadow(color: .black.opacity(0.45), radius: 1.5, x: 0, y: 1)
+            // 1.20：原来每段字都有两层阴影，界面每刷新一次都要多画两遍；去掉顶部那层高光阴影，只留一层暗影保证可读
+            .shadow(color: .black.opacity(0.5), radius: 1.2, x: 0, y: 1)
     }
 }
 
