@@ -25,22 +25,9 @@ enum GameColor {
 
 extension View {
     /// 任意形状的玻璃（不撑满宽度）
-    @ViewBuilder
+    /// 1.20.1：包成一个修饰器，调用处的界面类型只多一层，不会因为省电档的分支变深（类型太深会在真机上栈溢出闪退）
     func gameGlass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
-        #if compiler(>=6.2)
-        if GlassBudget.drawn {
-            // 1.20.1：省电档画出来的玻璃——深色半透明底、带颜色、顶部一道高光、一圈亮边，不做实时模糊
-            self.background(DrawnGlass(shape: shape, tint: tint))
-        } else if #available(iOS 26.0, *) {
-            self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive), in: shape)
-        } else {
-            self.background(.ultraThinMaterial, in: shape)
-                .overlay(shape.stroke(.white.opacity(0.14), lineWidth: 0.8))
-        }
-        #else
-        self.background(.ultraThinMaterial, in: shape)
-            .overlay(shape.stroke(.white.opacity(0.14), lineWidth: 0.8))
-        #endif
+        modifier(GameGlassModifier(shape: shape, tint: tint, interactive: interactive))
     }
 
     func gameCapsule(tint: Color? = nil, interactive: Bool = false) -> some View {
@@ -75,6 +62,47 @@ extension View {
     }
     #endif
 }
+
+struct GameGlassModifier<S: Shape>: ViewModifier {
+    let shape: S
+    let tint: Color?
+    let interactive: Bool
+
+    @ViewBuilder
+    func body(content: Content) -> some View {
+        if GlassBudget.drawn {
+            // 1.20.1：省电档画出来的玻璃——深色半透明底、带颜色、顶部一道高光、一圈亮边，不做实时模糊
+            content.background(DrawnGlass(shape: shape, tint: tint))
+        } else {
+            live(content)
+        }
+    }
+
+    @ViewBuilder
+    private func live(_ content: Content) -> some View {
+        #if compiler(>=6.2)
+        if #available(iOS 26.0, *) {
+            content.glassEffect(View_makeGlass(tint: tint, interactive: interactive), in: shape)
+        } else {
+            content.background(.ultraThinMaterial, in: shape)
+                .overlay(shape.stroke(.white.opacity(0.14), lineWidth: 0.8))
+        }
+        #else
+        content.background(.ultraThinMaterial, in: shape)
+            .overlay(shape.stroke(.white.opacity(0.14), lineWidth: 0.8))
+        #endif
+    }
+}
+
+#if compiler(>=6.2)
+@available(iOS 26.0, *)
+private func View_makeGlass(tint: Color?, interactive: Bool) -> Glass {
+    var g = Glass.regular
+    if let tint { g = g.tint(tint.opacity(0.28)) }
+    if interactive { g = g.interactive() }
+    return g
+}
+#endif
 
 /// 1.20.1：画出来的玻璃（省电档用）。不采样背后的画面，地图动的时候它不用重画
 struct DrawnGlass<S: Shape>: View {
