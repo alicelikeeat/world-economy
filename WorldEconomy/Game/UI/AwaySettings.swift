@@ -58,7 +58,7 @@ struct OfflineCard: View {
                 .font(.caption).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
         }
         .sheetCard(tint: GameColor.sky)
-        .auroraEdge(20)
+        .auroraEdge(20, id: "offline:\(r.minutes):\(Int(r.amount))")
         .frame(maxWidth: 420)
     }
 

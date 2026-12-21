@@ -242,7 +242,7 @@ struct MedalToast: View {
         .padding(12)
         .frame(maxWidth: 420)
         .gamePanel(22, tint: MedalStyle.color(a.tier))
-        .auroraEdge(22)
+        .auroraEdge(22, id: "medal:" + a.id)
         .padding(.horizontal, 16)
     }
 }

@@ -20,9 +20,11 @@ enum GlassMotion {
 
 struct AuroraEdge: ViewModifier {
     var radius: CGFloat
-    var trigger: Int
+    /// 同一个 id 只绕一圈：界面刷新时视图会被重建，不能每次都重播
+    var id: String
     @State private var turn: Double = 0
     @State private var glow: Double = 0
+    @MainActor private static var played: [String] = []
 
     func body(content: Content) -> some View {
         content.overlay {
@@ -32,11 +34,12 @@ struct AuroraEdge: ViewModifier {
                 .allowsHitTesting(false)
         }
         .onAppear(perform: play)
-        .onChange(of: trigger) { _, _ in play() }
     }
 
     private func play() {
-        guard GlassMotion.rich else { return }
+        guard GlassMotion.rich, !Self.played.contains(id) else { return }
+        Self.played.append(id)
+        if Self.played.count > 40 { Self.played.removeFirst(Self.played.count - 40) }
         turn = 0
         glow = 0
         withAnimation(.easeOut(duration: 0.25)) { glow = 0.95 }
@@ -93,7 +96,7 @@ struct ShimmerText: View {
 
 extension View {
     /// 出现时沿着边绕一圈的流光（trigger 变了再绕一圈）
-    func auroraEdge(_ radius: CGFloat = 24, trigger: Int = 0) -> some View { modifier(AuroraEdge(radius: radius, trigger: trigger)) }
+    func auroraEdge(_ radius: CGFloat = 24, id: String) -> some View { modifier(AuroraEdge(radius: radius, id: id)) }
     /// 从轻微的模糊里浮现；delay 用来让一组卡片依次出现
     func glassEntrance(_ delay: Double = 0) -> some View { modifier(GlassEntrance(delay: delay)) }
 }

@@ -226,7 +226,7 @@ struct GamePlayView: View {
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
                 .frame(maxWidth: 460)
-                .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92)))
+                .transition(.scale(scale: 0.92).combined(with: .opacity))
         }
         if e.state.outcome.isOver {
             Color.black.opacity(0.45).ignoresSafeArea()
@@ -250,7 +250,7 @@ struct GamePlayView: View {
                     .gameCapsule(tint: GameColor.amber)
                     .padding(.bottom, 120)
             }
-            .transition(AnyTransition.move(edge: .bottom).combined(with: AnyTransition(.blurReplace)))
+            .transition(.move(edge: .bottom).combined(with: .opacity))
         }
     }
 
@@ -942,7 +942,7 @@ struct EventCard: View {
         }
         .padding(20)
         .gamePanel(30, tint: isGov ? GameColor.coral.opacity(0.35) : nil)
-        .auroraEdge(30, trigger: pending.eventID.hashValue)
+        .auroraEdge(30, id: "event:" + pending.eventID)
     }
 
     private func simpleButton(_ title: String, action: @escaping () -> Void) -> some View {
@@ -1067,7 +1067,7 @@ struct EndCard: View {
         }
         .padding(22)
         .gamePanel(32)
-        .auroraEdge(32)
+        .auroraEdge(32, id: "end:\(engine.state.seed)")
         .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
         .sheet(isPresented: $showMedals) { AchievementsSheet() }
     }

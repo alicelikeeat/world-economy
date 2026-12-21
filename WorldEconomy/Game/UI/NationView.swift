@@ -30,26 +30,10 @@ struct NationPane: View {
                 // 1.18：国家经营分成几页，每页的卡片分开包，界面结构不会太深
                 AnyView(NationTabBar(tab: $tab))
                 if n.econ?.distress != nil { AnyView(NationDistressCard(game: game, e: e)) }
-                switch tab {
-                case .budget:
-                    AnyView(NationBudgetCard(game: game, e: e))
-                case .industry:
-                    AnyView(NationParksCard(game: game, e: e))
-                    AnyView(NationPeopleCard(e: e))
-                    AnyView(lawsCard(n))
-                case .debt:
-                    AnyView(NationDebtCard(game: game, e: e))
-                    AnyView(NationCurrencyCard(game: game, e: e))
-                case .diplomacy:
-                    AnyView(diplomacyCard(n))
-                    AnyView(faithCard(n))
-                case .security:
-                    AnyView(militaryCard(n))
-                default:
-                    AnyView(overview(n))
-                    AnyView(NationLedgerCard(e: e))
-                    AnyView(treasuryCard(n))
-                }
+                // 1.20：换页时新的一页从下面轻轻浮上来（跟着页签的弹簧动画）
+                nationPage(n)
+                    .id(tab)
+                    .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
             } else {
                 beforeFounding
             }
@@ -58,6 +42,31 @@ struct NationPane: View {
                 AnyView(NationAfterCard(e: e))
             }
         }
+    }
+
+    private func nationPage(_ n: Nation) -> AnyView {
+        AnyView(VStack(spacing: 12) {
+            switch tab {
+            case .budget:
+                AnyView(NationBudgetCard(game: game, e: e))
+            case .industry:
+                AnyView(NationParksCard(game: game, e: e))
+                AnyView(NationPeopleCard(e: e))
+                AnyView(lawsCard(n))
+            case .debt:
+                AnyView(NationDebtCard(game: game, e: e))
+                AnyView(NationCurrencyCard(game: game, e: e))
+            case .diplomacy:
+                AnyView(diplomacyCard(n))
+                AnyView(faithCard(n))
+            case .security:
+                AnyView(militaryCard(n))
+            default:
+                AnyView(overview(n))
+                AnyView(NationLedgerCard(e: e))
+                AnyView(treasuryCard(n))
+            }
+        })
     }
 
     // MARK: 建国前

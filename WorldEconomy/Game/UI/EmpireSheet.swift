@@ -106,7 +106,7 @@ struct EmpireSheet: View {
 
 extension View {
     func empireCard(tint: Color? = nil) -> some View {
-        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint).glassEntrance()
+        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint)
     }
 }
 

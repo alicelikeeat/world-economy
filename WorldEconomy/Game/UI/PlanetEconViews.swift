@@ -95,6 +95,8 @@ struct PlanetNationSheet: View {
                 PlanetTabBar(tab: $tab)
                 if let e = game.engine, let n = e.spaceNation(on: bodyID), n.mine, let ec = n.econ {
                     AnyView(page(e, n, ec))
+                        .id(tab)
+                        .transition(.asymmetric(insertion: .opacity.combined(with: .offset(y: 12)), removal: .opacity))
                 } else {
                     Text(LS("这个国家已经不在了")).font(.subheadline).glassText(.white.opacity(0.7)).padding(.top, 30)
                 }
