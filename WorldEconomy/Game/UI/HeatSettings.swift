@@ -262,3 +262,31 @@ struct HeatSettingsGroup: View {
         .gameCapsule(tint: on ? GameColor.purple : nil, interactive: true)
     }
 }
+
+
+// MARK: - 1.21 设置里的「界面」：新界面（地图为主）或经典界面
+
+struct UIStyleRow: View {
+    @AppStorage(UIStyle.key) private var style = "mapFirst"
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(LS("界面")).font(.subheadline.weight(.semibold)).glassText()
+            HStack(spacing: 8) {
+                pill(LS("地图为主"), style != "classic") { style = "mapFirst" }
+                pill(LS("经典"), style == "classic") { style = "classic" }
+            }
+            Text(LS("地图为主：钱和天数在灵动岛两侧，按钮收进右下角的球，点国家出现玻璃透镜，要你决定的事占满全屏。经典：1.20 的顶栏、底栏和国家卡。"))
+                .font(.caption).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private func pill(_ t: String, _ on: Bool, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            Text(t).font(.caption.weight(.semibold)).glassText(on ? GameColor.purple : .white.opacity(0.85))
+                .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
+        }
+        .buttonStyle(GlassPressStyle())
+        .gameCapsule(tint: on ? GameColor.purple : nil, interactive: true)
+    }
+}

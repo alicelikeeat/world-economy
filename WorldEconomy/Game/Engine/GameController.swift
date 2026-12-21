@@ -685,6 +685,19 @@ final class GameController: ObservableObject {
             speed = 0
         }
         if mode == "stress" { startStress() }
+        // 1.21：新界面截图——干净的地图（没选国家）、全屏事件
+        if mode == "mapclean" { selectedCountry = nil }
+        if mode == "event", var e2 = engine {
+            selectedCountry = nil
+            e2.state.pending = PendingEvent(eventID: "demo:portmaster", title: LS("新加坡港务长想要一点「好处」"),
+                text: LS("一艘运电子件的船被拦在 3 号泊位。港务长暗示，今晚之前一切都还好商量。"),
+                concept: "institutions",
+                choices: [ChoiceDef(label: LS("付 $4M 通融"), effects: [], hint: LS("马上放行，新加坡警觉 +2"), symbol: "banknote"),
+                          ChoiceDef(label: LS("走正规手续"), effects: [], hint: LS("耽误 6 天，没有风险"), symbol: "doc.text"),
+                          ChoiceDef(label: LS("换港卸货"), effects: [], hint: LS("绕到巴生港，多花 $1.2M"), symbol: "ferry")],
+                country: "SGP", region: nil, cost: 4, symbol: "building.columns")
+            engine = e2
+        }
         bumpStructure()
         start()
     }

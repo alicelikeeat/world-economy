@@ -56,6 +56,8 @@ enum DarkShot: String {
     case gamerift, gamerifthud, gameriftworld, gameriftcold, gameriftfuture, gameriftruns, gameriftsend, gameriftechoes, gameriftchrono, gameriftincident, gameriftstart, gamerifthome
     /// 测试用：走真实的主界面流程（新开一局 / 继续这一局），不用演示数据
     case realnew, realcontinue
+    /// 1.21 新界面
+    case gamemapclean, gameevent, gamelens
 }
 
 struct DarkShotHost: View {
@@ -96,6 +98,9 @@ struct DarkShotHost: View {
         case .offlinemaps:
             OfflineMapsView()
         case .gameplay: DarkCurrentTab(autoDemo: true)
+        case .gamelens: DarkCurrentTab(autoDemo: true)
+        case .gamemapclean: DarkCurrentTab(autoDemo: true, demoMode: "mapclean")
+        case .gameevent: DarkCurrentTab(autoDemo: true, demoMode: "event")
         case .agent: DarkCurrentTab(autoDemo: true, demoSheet: .agent)
         case .gameroutes: DarkCurrentTab(autoDemo: true, demoSheet: .routes)
         case .gameupgrades: DarkCurrentTab(autoDemo: true, demoSheet: .upgrades)

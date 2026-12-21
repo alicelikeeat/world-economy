@@ -51,13 +51,17 @@ struct GamePlayView: View {
     @Namespace private var glassNS
     @AppStorage(GameMapView.modeKey) private var mapMode = "apple"
     @ObservedObject private var energy = EnergyMonitor.shared
+    /// 1.21：新界面（地图为主）还是经典界面
+    @AppStorage(UIStyle.key) private var uiStyle = "mapFirst"
+    private var mapFirst: Bool { uiStyle != "classic" }
 
     // 1.13.1：这一页的视图类型原来嵌套得太深（顶栏、面板、弹窗、菜单全叠在一个类型里），
     // iOS 27 在真机主线程（只有 1 MB 栈）上解析这个类型时会把栈用完，一进游戏就闪退。
     // 现在按块用 AnyView 隔开，每块的类型都很浅。模拟器主线程栈有 8 MB，所以云端测不出来。
     var body: some View {
         PerfProbe.count(.body)
-        return AnyView(lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(layers)))))))
+        // 1.21：新界面把钱和天数放在灵动岛两侧，系统状态栏收起来
+        return AnyView(AnyView(lifecycle(AnyView(dialogs(AnyView(sheets(AnyView(layers))))))).statusBarHidden(mapFirst))
     }
 
     private var layers: some View {
@@ -171,7 +175,20 @@ struct GamePlayView: View {
     }
 
     private func hud(_ e: GameEngine) -> AnyView {
-        AnyView(ZStack {
+        if mapFirst {
+            return AnyView(ZStack {
+                AnyView(MapFirstHUD(game: game, engine: e, open: { sheet = $0 }, menu: { showMenu = true }))
+                if let sel = game.selectedCountry, let d = e.world.country(sel) {
+                    AnyView(CountryLens(game: game, engine: e, country: d, open: { sheet = $0 }))
+                        .id(sel)
+                        .transition(.opacity)
+                        .zIndex(2)
+                }
+                AnyView(hudOverlays(e)).zIndex(3)
+            }
+            .animation(GlassMotion.spring, value: game.selectedCountry))
+        }
+        return AnyView(ZStack {
             AnyView(hudMain(e))
             AnyView(hudOverlays(e))
         })
@@ -221,7 +238,10 @@ struct GamePlayView: View {
 
     @ViewBuilder
     private func hudOverlays(_ e: GameEngine) -> some View {
-        if let p = e.state.pending, !e.autoHandles("events") {
+        if let p = e.state.pending, !e.autoHandles("events"), mapFirst {
+            AnyView(CinematicEvent(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) }))
+                .transition(.scale(scale: 0.25, anchor: .top).combined(with: .opacity))
+        } else if let p = e.state.pending, !e.autoHandles("events") {
             Color.black.opacity(0.35).ignoresSafeArea()
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
@@ -777,39 +797,7 @@ struct CountryPanel: View {
                 }
             }
         }
-        .confirmationDialog(LS("建在哪座城市？"), isPresented: Binding(get: { picking != nil }, set: { if !$0 { picking = nil } }), titleVisibility: .visible) {
-            if let kind = picking {
-                ForEach(engine.safehouseCities(id), id: \.name) { c in
-                    if kind == "house" {
-                        let n = engine.houses(inCity: c.name, country: id).count
-                        Button("\(LD(c.name))\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.safehouseCost(city: c.name, country: id)))\(LD(cityNote(c.name)))\(n > 0 ? LS(" · 已有 {0} 间", n) : "")") {
-                            if let r = engine.canBuildSafehouse(id, city: c.name) { game.showToast(r) }
-                            else { game.act { _ = $0.buildSafehouse(id, city: c.name) } }
-                        }
-                    } else {
-                        Button("\(LD(c.name))\(c.capital ? LS("（首都）") : "") · \(Money.format(engine.facilityCost(kind, city: c.name, country: id)))\(LD(cityNote(c.name)))") {
-                            if let r = engine.canBuildFacility(kind, country: id, city: c.name) { game.showToast(r) }
-                            else { game.act { _ = $0.buildFacility(kind, country: id, city: c.name) } }
-                        }
-                    }
-                }
-                Button(LS("取消"), role: .cancel) {}
-            }
-        } message: {
-            if picking == "house" { Text(LS("价格跟着城市房价走。同一座城的安全屋越多，包围圈越难合拢；同国内搬家又快又便宜。点地图上的城市还能看到更多城市。")) }
-            else if let k = picking, let f = engine.cfg.business.facility(k) { Text(LS("{0}的价格跟着城市房价走，每天维护 {1}。{2}", f.name, Money.format(f.upkeep), f.text)) }
-        }
-        .confirmationDialog(LS("开哪种设施？"), isPresented: $pickFacility, titleVisibility: .visible) {
-            ForEach(engine.cfg.business.facilities) { f in
-                Button(LS("{0} · {1}起{2}", f.name, Money.format(minFacilityCost(f.id)), f.needsPort == true && country.port == nil ? LS("（需要港口）") : "")) {
-                    DispatchQueue.main.async { picking = f.id }
-                }
-            }
-            Button(LS("取消"), role: .cancel) {}
-        } message: {
-            Text(LD(engine.facilities(in: id).isEmpty ? LS("这个国家还没有设施。每座城市每种设施只能开一处。")
-                 : LS("已有：") + engine.facilities(in: id).map { "\(LD($0.city))\(LD(engine.cfg.business.facility($0.kind)?.name ?? ""))" }.joined(separator: LS("、"))))
-        }
+        .modifier(CountryPickers(game: game, engine: engine, country: country, picking: $picking, pickFacility: $pickFacility))
     }
 
     /// 这个国家里最便宜的那座城市的价格

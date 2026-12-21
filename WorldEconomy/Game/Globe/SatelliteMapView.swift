@@ -585,7 +585,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         case .hq:
             c.selectedCountry = e.state.hq
         case .beacon:
-            c.selectedCountry = e.state.agent.location
+            if UIStyle.mapFirst { c.requestedSheet = .agent } else { c.selectedCountry = e.state.agent.location }
         case .customs(let id):
             c.selectedCountry = id
             c.requestedSheet = .flow(.customs)
@@ -739,9 +739,17 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             want[d.id] = (cs.penetration, color, symbol)
         }
         for (id, a) in countryMarks where want[id] == nil { v.removeAnnotation(a); countryMarks[id] = nil }
+        // 1.21 新界面：渗透最高的几个国家一直显示国名和进度（流畅 12 个、均衡 8 个、省电 5 个，省电和均衡按 5% 一档）
+        let mode = controller?.energyMode ?? .balanced
+        var labeled = Set<String>()
+        if UIStyle.mapFirst {
+            let n = mode == .smooth ? 12 : mode == .balanced ? 8 : 5
+            labeled = Set(want.filter { $0.value.0 >= 0.05 }.sorted { $0.value.0 > $1.value.0 }.prefix(n).map(\.key))
+        }
         for (id, w) in want {
             guard let d = e.world.country(id) else { continue }
-            let label = id == selected ? "\(LD(d.name)) \(Int(w.0 * 100))%" : nil
+            let pct = mode == .smooth ? Int(w.0 * 100) : Int(w.0 * 20) * 5
+            let label = id == selected ? "\(LD(d.name)) \(Int(w.0 * 100))%" : (labeled.contains(id) ? "\(LD(d.name)) \(pct)%" : nil)
             if let a = countryMarks[id] {
                 // 1.20.1：进度环变化不到 2%（流畅 0.5%）不重画，以前几乎每天都把一圈国家标记重画一遍
                 let changed = a.tint != w.1 || a.symbol != w.2 || abs((a.progress ?? 0) - w.0) > progressStep || a.label != label
@@ -781,7 +789,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         agentKey += "|"
         agentKey += rivalKeys.joined(separator: ",")
         agentKey += "|" + e.ex.wars.map(\.country).joined(separator: ",") + "|\(e.ex.alienContact)"
-        agentKey += "|" + e.mapFlowSig(rich: false) + "|" + e.baseMapSig
+        agentKey += "|" + e.mapFlowSig(rich: false) + "|" + e.baseMapSig + "|" + (Self.beaconLabel(e) ?? "")
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
@@ -890,7 +898,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             fresh.append(GameAnnotation(kind: .safehouse(rn.host), coordinate: rn.capital.coordinate, symbol: "flag.fill",
                                              tint: rivalTints[rn.color % rivalTints.count], label: selected == rn.host ? LD(rn.name) : nil, size: 26))
         }
-        fresh.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
+        fresh.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber,
+                                    label: Self.beaconLabel(e), size: 34))
         // 1.20.1：只换真的变了的标记（以前每次都整批拆掉再放回去，灯塔还会重新呼吸一遍）
         var next: [String: GameAnnotation] = [:]
         var add: [GameAnnotation] = []
@@ -904,6 +913,14 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         if !add.isEmpty { v.addAnnotations(add) }
         agentMarkByKey = next
         agentMarks = Array(next.values)
+    }
+
+    /// 1.21 新界面：灯塔的状态直接写在地图上的灯塔旁边（代号、身份、包围圈倒计时）
+    static func beaconLabel(_ e: GameEngine) -> String? {
+        guard UIStyle.mapFirst else { return nil }
+        var s = LD(e.protagonist.codename) + " · " + LD(e.identityDef?.name ?? LS("身份已暴露"))
+        if let d = e.daysUntilCaptured { s += " · " + LS("包围圈 {0} 天", d) }
+        return s
     }
 
     /// 标记的内容：种类、位置、图标、颜色、文字、大小、进度（按 5%）
