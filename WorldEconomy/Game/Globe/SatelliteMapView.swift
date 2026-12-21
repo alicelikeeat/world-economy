@@ -404,6 +404,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     static var markCount = 0
     /// 1.20.1：地图上有多少条线（发热记录用）
     static var overlayCount = 0
+    /// 1.20.1：圆圈（领土、包围圈）要不要画虚线：只在流畅档
+    static var dashedCircles = false
     weak var controller: GameController?
     private weak var map: MKMapView?
     private var link: CADisplayLink?
@@ -629,6 +631,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             let first = energy == nil
             energy = mode
             GlassMarkerView.continuousPulse = mode == .smooth
+            Self.dashedCircles = mode == .smooth
+            territorySig = ""; ringSig = ""   // 圆圈按新档位重画
             GlassMarkerView.liveGlass = mode.liveMarkerGlass || UserDefaults.standard.bool(forKey: "dcForceLiveGlass")
             agentSig = ""   // 灯塔的呼吸方式变了，重建一次
             distSig = ""    // 分销线条数上限跟档位走
@@ -938,7 +942,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         var want: [(GeoPoint, Double, UIColor, Bool)] = []
         if let n = e.myNation { want.append((n.capital, n.radiusKm, GamePalette.mint, true)) }
         for rn in e.rivalNations { want.append((rn.capital, rn.radiusKm, rivalTints[rn.color % rivalTints.count], false)) }
-        let sig = want.map { "\(Int($0.0.lat * 10)),\(Int($0.0.lon * 10)),\(Int($0.1)),\($0.3)" }.joined(separator: "|")
+        // 1.20.1：领土半径每变 25 公里才重画（以前变 1 公里就整圈重画）
+        let sig = want.map { "\(Int($0.0.lat * 10)),\(Int($0.0.lon * 10)),\(Int($0.1 / 25)),\($0.3)" }.joined(separator: "|")
         guard sig != territorySig else { return }
         territorySig = sig
         if !territories.isEmpty { v.removeOverlays(territories); territories = [] }
@@ -955,7 +960,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         rebuildTerritory(e)
         guard let v = map else { return }
         let wantRing = e.state.agent.huntLevel >= 2 ? e.state.agent.huntCenter : nil
-        let sig = wantRing.map { "\(Int($0.lat * 10))-\(Int($0.lon * 10))-\(Int(e.state.agent.huntRadius / 20))" } ?? ""
+        let sig = wantRing.map { "\(Int($0.lat * 5))-\(Int($0.lon * 5))-\(Int(e.state.agent.huntRadius / 50))" } ?? ""
         if sig != ringSig {
             ringSig = sig
             if let r = ring { v.removeOverlay(r); ring = nil }
@@ -1026,7 +1031,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             r.strokeColor = t.color.withAlphaComponent(0.95)
             r.fillColor = t.color.withAlphaComponent(t.mine ? 0.16 : 0.11)
             r.lineWidth = t.mine ? 2.5 : 1.8
-            if !t.mine { r.lineDashPattern = [4, 4] }
+            // 1.20.1：圆圈上的虚线是地图最费 CPU 的一项（每块地图瓦片都要把整圈切成几千段），只在流畅档画虚线
+            if !t.mine && Self.dashedCircles { r.lineDashPattern = [4, 4] }
+            if !t.mine && !Self.dashedCircles { r.strokeColor = t.color.withAlphaComponent(0.6) }
             return r
         }
         if let c = overlay as? HuntRingOverlay {
@@ -1034,7 +1041,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             r.strokeColor = GamePalette.coral.withAlphaComponent(0.9)
             r.fillColor = GamePalette.coral.withAlphaComponent(0.08)
             r.lineWidth = 2
-            r.lineDashPattern = [8, 6]
+            if Self.dashedCircles { r.lineDashPattern = [8, 6] }
             return r
         }
         return MKOverlayRenderer(overlay: overlay)
