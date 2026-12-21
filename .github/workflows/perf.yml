@@ -79,6 +79,11 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -skipPackagePluginValidation build | tee xcodebuild.log | grep -E "error:|BUILD (SUCCEEDED|FAILED)" || true
           test -d build/Build/Products/Release-iphonesimulator/DarkCurrent.app
 
+      - name: Get newest profiling script
+        run: |
+          git fetch --depth 1 origin main
+          git show origin/main:scripts/perf_sample.py > /tmp/perf_sample.py
+
       - name: Measure
         env:
           SCENES: ${{ inputs.scenes }}
@@ -111,7 +116,7 @@ jobs:
             if [ "$SAMPLE" = "yes" ] && [ -n "$PID" ]; then
               sample "$PID" 8 -mayDie -file "sample-$name-$map.txt" >/dev/null 2>&1 || true
               echo "== sample $name $map =="
-              python3 scripts/perf_sample.py "sample-$name-$map.txt" || true
+              python3 /tmp/perf_sample.py "sample-$name-$map.txt" || true
             fi
             A=$(echo "scale=1; $app / $n" | bc); T=$(echo "scale=1; $sim / $n" | bc); R=$(echo "scale=1; $rnd / $n" | bc)
             running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)

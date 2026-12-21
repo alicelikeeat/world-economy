@@ -47,14 +47,28 @@ def selftime(t):
         out[k] += max(0, n - child)
     return out
 
-for t in sorted(threads, key=lambda t: -t["total"])[:4]:
-    s = selftime(t)
-    idle = sum(v for k, v in s.items() if "mach_msg" in k or "__psynch_cvwait" in k or "__workq_kernreturn" in k or "kevent" in k or "__semwait" in k)
-    print(f"--- thread {t['name'] or '?'} samples={t['total']} idle≈{idle}")
-    print("  self time:")
-    for k, v in s.most_common(18):
+IDLE=("mach_msg","__psynch_cvwait","__workq_kernreturn","kevent","__semwait","semaphore_timedwait_trap","semaphore_wait_trap","__select","__ulock_wait")
+def isidle(k): return any(x in k for x in IDLE)
+allself=collections.Counter(); bylib=collections.Counter(); rows=[]
+for t in threads:
+    s_=selftime(t)
+    busy=sum(v for k,v in s_.items() if not isidle(k))
+    rows.append((busy,t,s_))
+    for k,v in s_.items():
+        if isidle(k): continue
+        allself[k]+=v
+        bylib[k.rsplit("[",1)[-1].rstrip("]")]+=v
+total_busy=sum(r[0] for r in rows)
+n_main=max((t["total"] for t in threads), default=1)
+print(f"== busy samples across all threads: {total_busy} (one full core ≈ {n_main})")
+print("== busy by library:")
+for k,v in bylib.most_common(14): print(f"   {v:6d} {k}")
+print("== busiest functions (self):")
+for k,v in allself.most_common(25): print(f"   {v:6d} {k}")
+for busy,t,s_ in sorted(rows, key=lambda r:-r[0])[:6]:
+    print(f"--- thread {t['name'] or '?'} busy={busy}")
+    for k,v in [(k,v) for k,v in s_.most_common(40) if not isidle(k)][:10]:
         print(f"   {v:5d} {k}")
-    print("  inclusive (app code):")
-    app = [(v, k) for k, v in t["incl"].items() if "[DarkCurrent" in k]
-    for v, k in sorted(app, reverse=True)[:22]:
-        print(f"   {v:5d} {k}")
+    app=[(v,k) for k,v in t["incl"].items() if "[DarkCurrent" in k]
+    for v,k in sorted(app, reverse=True)[:8]:
+        print(f"   incl {v:5d} {k}")
