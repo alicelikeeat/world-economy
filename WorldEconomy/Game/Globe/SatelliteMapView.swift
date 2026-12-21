@@ -601,7 +601,9 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     }
 
     static func configuration(for mode: EnergyMode) -> MKMapConfiguration {
-        MKImageryMapConfiguration(elevationStyle: mode.realisticElevation ? .realistic : .flat)
+        // 测试开关：-dcForceElevation 1 强制立体地形（只在量耗电时用）
+        let elev = mode.realisticElevation || UserDefaults.standard.bool(forKey: "dcForceElevation")
+        return MKImageryMapConfiguration(elevationStyle: elev ? .realistic : .flat)
     }
 
     func sync() {
@@ -613,7 +615,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             let first = energy == nil
             energy = mode
             GlassMarkerView.continuousPulse = mode == .smooth
-            GlassMarkerView.liveGlass = mode.liveMarkerGlass
+            GlassMarkerView.liveGlass = mode.liveMarkerGlass || UserDefaults.standard.bool(forKey: "dcForceLiveGlass")
             agentSig = ""   // 灯塔的呼吸方式变了，重建一次
             lastStructure = -1   // 航线按新档位重画（发光线、粗细）
             if !first, let v = map {

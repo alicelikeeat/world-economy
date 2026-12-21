@@ -85,23 +85,27 @@ jobs:
           BID=com.alicelikeeat.darkcurrent
           echo "commit $(git rev-parse --short HEAD), energy $ENERGY" | tee -a "$GITHUB_STEP_SUMMARY"
           for s in $SCENES; do
-            name=${s%%:*}; map=${s#*:}
+            name=$(echo "$s" | cut -d: -f1); map=$(echo "$s" | cut -d: -f2); opt=$(echo "$s" | cut -d: -f3)
+            EXTRA=""
+            [ "$opt" = "elev" ] && EXTRA="-dcForceElevation 1"
+            [ "$opt" = "glass" ] && EXTRA="-dcForceLiveGlass 1"
             xcrun simctl terminate "$UDID" $BID 2>/dev/null || true
             sleep 3
-            xcrun simctl launch --console-pty "$UDID" $BID -shot "$name" -darkcurrent.mapMode "$map" -darkcurrent.energy "$ENERGY" -dcperf 1 > "console-$name-$map.log" 2>&1 &
+            xcrun simctl launch --console-pty "$UDID" $BID -shot "$name" -darkcurrent.mapMode "$map" -darkcurrent.energy "$ENERGY" -dcperf 1 $EXTRA > "console-$name-$map.log" 2>&1 &
             sleep 45
-            app=0; sim=0; n=0
+            app=0; sim=0; rnd=0; n=0
             for i in $(seq 1 30); do
               snap=$(ps -A -ww -o %cpu=,command=)
               a=$(echo "$snap" | awk '/DarkCurrent.app\/DarkCurrent/ && !/awk/ {s+=$1} END {print s+0}')
               t=$(echo "$snap" | awk '/CoreSimulator/ && !/awk/ {s+=$1} END {print s+0}')
-              app=$(echo "$app + $a" | bc); sim=$(echo "$sim + $t" | bc); n=$((n+1))
+              g=$(echo "$snap" | awk '(/simruntime.*backboardd/ || /SimRenderingServices/) && !/awk/ {s+=$1} END {print s+0}')
+              app=$(echo "$app + $a" | bc); sim=$(echo "$sim + $t" | bc); rnd=$(echo "${rnd:-0} + $g" | bc); n=$((n+1))
               [ $i -eq 15 ] && echo "$snap" | sort -rn | head -6 | cut -c1-140 > "top-$name-$map.txt"
               sleep 2
             done
-            A=$(echo "scale=1; $app / $n" | bc); T=$(echo "scale=1; $sim / $n" | bc)
+            A=$(echo "scale=1; $app / $n" | bc); T=$(echo "scale=1; $sim / $n" | bc); R=$(echo "scale=1; $rnd / $n" | bc)
             running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)
-            line="PERF $name map=$map app_cpu=${A}% sim_total_cpu=${T}% running=$running"
+            line="PERF $name map=$map opt=${opt:-none} app_cpu=${A}% render_cpu=${R}% sim_total_cpu=${T}% running=$running"
             echo "$line"; echo "::notice title=perf::$line"; echo "- $line" >> "$GITHUB_STEP_SUMMARY"
             echo "top processes:"; cat "top-$name-$map.txt"
             grep -a "DCPERF" "console-$name-$map.log" | tail -6 || true
