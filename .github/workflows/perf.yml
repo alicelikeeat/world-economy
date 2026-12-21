@@ -20,6 +20,9 @@ on:
       energy:
         description: "画面档位 smooth / balanced / saver"
         default: balanced
+      sample:
+        description: "用 sample 抓 8 秒调用栈 yes / no"
+        default: "no"
 
 jobs:
   perf:
@@ -80,6 +83,7 @@ jobs:
         env:
           SCENES: ${{ inputs.scenes }}
           ENERGY: ${{ inputs.energy }}
+          SAMPLE: ${{ inputs.sample }}
         run: |
           xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/DarkCurrent.app
           BID=com.alicelikeeat.darkcurrent
@@ -103,6 +107,12 @@ jobs:
               [ $i -eq 15 ] && echo "$snap" | sort -rn | head -6 | cut -c1-140 > "top-$name-$map.txt"
               sleep 2
             done
+            PID=$(pgrep -f "DarkCurrent.app/DarkCurrent" | head -1)
+            if [ "$SAMPLE" = "yes" ] && [ -n "$PID" ]; then
+              sample "$PID" 8 -mayDie -file "sample-$name-$map.txt" >/dev/null 2>&1 || true
+              echo "== sample $name $map =="
+              python3 scripts/perf_sample.py "sample-$name-$map.txt" || true
+            fi
             A=$(echo "scale=1; $app / $n" | bc); T=$(echo "scale=1; $sim / $n" | bc); R=$(echo "scale=1; $rnd / $n" | bc)
             running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)
             line="PERF $name map=$map opt=${opt:-none} app_cpu=${A}% render_cpu=${R}% sim_total_cpu=${T}% running=$running"
@@ -122,4 +132,5 @@ jobs:
           path: |
             console-*.log
             top-*.txt
+            sample-*.txt
             xcodebuild.log
