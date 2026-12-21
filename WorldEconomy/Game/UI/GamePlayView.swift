@@ -226,7 +226,7 @@ struct GamePlayView: View {
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
                 .frame(maxWidth: 460)
-                .transition(.blurReplace.combined(with: .scale(scale: 0.92)))
+                .transition(AnyTransition(.blurReplace).combined(with: .scale(scale: 0.92)))
         }
         if e.state.outcome.isOver {
             Color.black.opacity(0.45).ignoresSafeArea()
@@ -250,7 +250,7 @@ struct GamePlayView: View {
                     .gameCapsule(tint: GameColor.amber)
                     .padding(.bottom, 120)
             }
-            .transition(.move(edge: .bottom).combined(with: .blurReplace))
+            .transition(AnyTransition.move(edge: .bottom).combined(with: AnyTransition(.blurReplace)))
         }
     }
 
