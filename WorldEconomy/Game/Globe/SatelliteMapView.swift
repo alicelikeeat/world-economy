@@ -418,6 +418,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var agentMarkByKey: [String: GameAnnotation] = [:]
     private var distSig = ""
     private var lastStaticMove: CFTimeInterval = 0
+    private var staticVehicleCount = -1
     private var routeOverlays: [Int: (sig: String, overlays: [RouteOverlay])] = [:]
     private var distOverlays: [DistributionOverlay] = []
     private var lastFlowSig = ""
@@ -783,8 +784,11 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
 
         rebuildDistribution(e)
-        // 船不动时，结构变了（新航线等）顺手把船放到现在的位置
-        if !ShipMotion.moving(controller?.energyMode ?? .balanced) { moveVehicles(e) }
+        // 船不动时，有新航线才顺手把船放到现在的位置（地图每秒都会核对一次，不能每次都挪）
+        if !ShipMotion.moving(controller?.energyMode ?? .balanced), vehicles.count != staticVehicleCount {
+            staticVehicleCount = vehicles.count
+            moveVehicles(e)
+        }
 
         // 包围圈
         rebuildRing(e)
