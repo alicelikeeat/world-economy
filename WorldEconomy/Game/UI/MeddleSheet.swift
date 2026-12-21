@@ -96,7 +96,7 @@ struct MeddleSheet: View {
                         .padding(10).frame(maxWidth: .infinity, minHeight: 92, alignment: .topLeading)
                         .contentShape(RoundedRectangle(cornerRadius: 18))
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gamePanel(18, tint: kind == k ? GameColor.amber.opacity(0.35) : nil, interactive: true)
                 }
             }
@@ -121,7 +121,7 @@ struct MeddleSheet: View {
                             .glassText(group == g ? c : .white)
                             .padding(.horizontal, 14).padding(.vertical, 8).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: group == g ? c.opacity(0.5) : nil, interactive: true)
                     }
                 }
@@ -181,7 +181,7 @@ struct MeddleSheet: View {
                     }
                     .padding(.vertical, 6).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 GlassDivider()
             }
         }
@@ -211,7 +211,7 @@ struct MeddleSheet: View {
                 Text(LS("花 {0} 点：{1}", kind.cost, kind.title)).font(.headline).glassText(reason == nil ? .white : .white.opacity(0.5))
                     .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: reason == nil ? GameColor.amber.opacity(0.6) : nil, interactive: true)
             if let reason {
                 Text(LD(reason)).font(.caption).glassText(.white.opacity(0.65))

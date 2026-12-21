@@ -49,19 +49,8 @@ enum NationText {
 struct NationTabBar: View {
     @Binding var tab: NationTab
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(NationTab.allCases) { t in
-                    Button { tab = t } label: {
-                        Label(t.title, systemImage: t.symbol).font(.caption.weight(.semibold)).lineLimit(1)
-                            .glassText(tab == t ? GameColor.mint : .white.opacity(0.75))
-                            .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .gameCapsule(tint: tab == t ? GameColor.mint : nil, interactive: true)
-                }
-            }
-        }
+        // 1.20：选中的那块玻璃像液体一样流到新页签上
+        GlassTabs(items: NationTab.allCases, selection: $tab, title: { $0.title }, symbol: { $0.symbol })
     }
 }
 

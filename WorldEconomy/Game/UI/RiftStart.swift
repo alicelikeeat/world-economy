@@ -20,7 +20,7 @@ struct RiftHomeStrip: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? RiftColor.main : nil, interactive: true)
     }
 }
@@ -70,7 +70,7 @@ struct RiftStartSheet: View {
             Text(LS("打开裂隙，开始多重宇宙篇")).font(.headline).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: RiftColor.main, interactive: true)
     }
 }
@@ -225,7 +225,7 @@ struct RiftSendSheet: View {
                 Text(LS("发货")).font(.headline).glassText()
                     .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: reason == nil ? GameColor.mint : nil, interactive: true)
             if let reason { Text(LD(reason)).font(.caption).glassText(GameColor.amber) }
         }
@@ -361,7 +361,7 @@ struct RiftChip: View {
             .glassText(on ? RiftColor.main : .white)
             .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? RiftColor.main : nil, interactive: true)
     }
 }

@@ -104,7 +104,7 @@ struct OfflineMapsView: View {
                         Label(LS("现在缓存我的据点"), systemImage: "arrow.down.circle").font(.footnote.weight(.semibold)).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .disabled(!net.online || cache.working != nil)
                     .gameCapsule(tint: GameColor.sky, interactive: true)
                 }
@@ -113,7 +113,7 @@ struct OfflineMapsView: View {
                         Label(LS("清空"), systemImage: "trash").font(.footnote.weight(.semibold)).glassText(GameColor.coral)
                             .padding(.horizontal, 16).padding(.vertical, 10).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(interactive: true)
                 }
             }
@@ -164,7 +164,7 @@ struct OfflineMapsView: View {
                             .glassText(on ? GameColor.mint : .white)
                             .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: on ? GameColor.mint : nil, interactive: true)
                     }
                 }
@@ -177,7 +177,7 @@ struct OfflineMapsView: View {
                                 .glassText(radius == r ? GameColor.mint : .white.opacity(0.85))
                                 .frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: radius == r ? GameColor.mint : nil, interactive: true)
                     }
                 }
@@ -198,7 +198,7 @@ struct OfflineMapsView: View {
                         Label(LS("下载"), systemImage: "arrow.down").font(.subheadline.weight(.bold)).glassText()
                             .padding(.horizontal, 16).padding(.vertical, 9).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .disabled(!est.allowed || !net.online)
                     .gameCapsule(tint: GameColor.mint, interactive: true)
                 }
@@ -264,7 +264,7 @@ struct OfflineMapsView: View {
             Image(systemName: symbol).font(.caption.weight(.bold)).glassText(tint)
                 .frame(width: 32, height: 32).contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameGlass(Circle(), interactive: true)
     }
 

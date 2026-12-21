@@ -49,7 +49,7 @@ struct OfflineCard: View {
                 Button(action: close) {
                     Image(systemName: "xmark").font(.caption.weight(.bold)).glassText(.white.opacity(0.8)).padding(8).contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: nil, interactive: true)
             }
             Text(LS("你离开了 {0}，AI 代管替你赚了 {1}。", OfflineCard.duration(r.minutes), Money.format(r.amount)))
@@ -58,6 +58,7 @@ struct OfflineCard: View {
                 .font(.caption).glassText(.white.opacity(0.7)).fixedSize(horizontal: false, vertical: true)
         }
         .sheetCard(tint: GameColor.sky)
+        .auroraEdge(20)
         .frame(maxWidth: 420)
     }
 

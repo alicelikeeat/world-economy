@@ -71,7 +71,7 @@ struct AIStrengthCard: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             if let lead = e.leaderName {
                 Label(LS("现在领头：{0}", lead), systemImage: "flag.checkered").font(.caption2.weight(.semibold)).glassText(GameColor.amber)
             }
@@ -129,7 +129,7 @@ struct AIStrengthCard: View {
                         .glassText(on ? tint : .white.opacity(0.7))
                         .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: on ? tint : nil, interactive: true)
                 }
             }
@@ -164,7 +164,7 @@ struct AIStartPicker: View {
                 }
                 .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: rubber ? GameColor.mint : nil, interactive: true)
             Text(LD(spectator ? LS("开局后在「干预」或「帝国 › 商战」里随时能调。") : LS("开局后在「帝国 › 商战」里还能调。比难度默认低，这一局就不上排行榜。")))
                 .font(.caption2).glassText(.white.opacity(0.6)).fixedSize(horizontal: false, vertical: true)
@@ -192,7 +192,7 @@ struct AIStartPicker: View {
             .glassText(on ? tint : .white.opacity(0.7))
             .frame(maxWidth: .infinity).padding(.vertical, 7).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? tint : nil, interactive: true)
     }
 }

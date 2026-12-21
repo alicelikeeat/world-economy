@@ -129,14 +129,14 @@ struct DarkCurrentHome: View {
                 .glassText(GameColor.amber)
                 .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: GameColor.amber, interactive: true)
             .gameGlassID("medal-chip", in: ns)
             Button { sheet = .settings } label: {
                 Image(systemName: "gearshape.fill").font(.subheadline.weight(.bold)).glassText()
                     .frame(width: 36, height: 36).contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameGlass(Circle(), interactive: true)
             .gameGlassID("settings", in: ns)
         }
@@ -173,7 +173,7 @@ struct DarkCurrentHome: View {
                     Text(LS("安全打开")).font(.caption.weight(.bold)).glassText(GameColor.amber)
                         .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).gameCapsule(tint: GameColor.amber, interactive: true)
+                .buttonStyle(GlassPressStyle()).gameCapsule(tint: GameColor.amber, interactive: true)
                 Button {
                     crashed = false
                     _ = game.continueGame()
@@ -181,7 +181,7 @@ struct DarkCurrentHome: View {
                     Text(LS("照常打开")).font(.caption.weight(.semibold)).glassText(.white.opacity(0.85))
                         .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
                 }
-                .buttonStyle(.plain).gameCapsule(tint: nil, interactive: true)
+                .buttonStyle(GlassPressStyle()).gameCapsule(tint: nil, interactive: true)
             }
         }
         .padding(14)
@@ -216,7 +216,7 @@ struct DarkCurrentHome: View {
                 }
                 .padding(16).contentShape(RoundedRectangle(cornerRadius: 28))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gamePanel(28, tint: GameColor.mint, interactive: true)
             .gameGlassID("hero", in: ns)
         } else {
@@ -233,7 +233,7 @@ struct DarkCurrentHome: View {
                 }
                 .padding(16).contentShape(RoundedRectangle(cornerRadius: 28))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gamePanel(28, tint: GameColor.amber, interactive: true)
             .gameGlassID("hero", in: ns)
         }
@@ -272,7 +272,7 @@ struct DarkCurrentHome: View {
             .padding(12)
             .contentShape(RoundedRectangle(cornerRadius: 24))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(24, interactive: true)
         .gameGlassID(id, in: ns)
     }
@@ -300,7 +300,7 @@ struct DarkCurrentHome: View {
             }
             .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
     }
 
     // MARK: 面板
@@ -427,7 +427,7 @@ struct DarkCurrentSettings: View {
                                 }
                                 .padding(.vertical, 6).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(GlassPressStyle())
                         }
                         group(LS("闪退报告"), "ladybug.fill", GameColor.coral) {
                             if reports.isEmpty {
@@ -441,7 +441,7 @@ struct DarkCurrentSettings: View {
                                         Text(LS("导出闪退报告")).font(.caption.weight(.bold)).glassText(GameColor.coral)
                                             .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
                                     }
-                                    .buttonStyle(.plain).gameCapsule(tint: GameColor.coral, interactive: true)
+                                    .buttonStyle(GlassPressStyle()).gameCapsule(tint: GameColor.coral, interactive: true)
                                     choice(LS("清除"), false, GameColor.coral) {
                                         CrashGuard.clearReports()
                                         reports = CrashGuard.reports()
@@ -484,7 +484,7 @@ struct DarkCurrentSettings: View {
                 .glassText(on ? c : .white.opacity(0.85))
                 .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? c : nil, interactive: true)
     }
 }

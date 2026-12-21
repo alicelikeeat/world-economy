@@ -88,7 +88,7 @@ struct GlassIconButton: View {
                 .frame(width: size, height: size)
                 .contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameGlass(Circle(), tint: tint, interactive: true)
     }
 }

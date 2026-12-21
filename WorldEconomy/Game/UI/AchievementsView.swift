@@ -165,7 +165,7 @@ struct AchievementsSheet: View {
                     }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
             }
         }
         .padding(4)
@@ -242,6 +242,7 @@ struct MedalToast: View {
         .padding(12)
         .frame(maxWidth: 420)
         .gamePanel(22, tint: MedalStyle.color(a.tier))
+        .auroraEdge(22)
         .padding(.horizontal, 16)
     }
 }

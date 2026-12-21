@@ -20,7 +20,7 @@ struct SpaceHomeStrip: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.sky : nil, interactive: true)
     }
 }
@@ -58,7 +58,7 @@ struct SpaceStartSheet: View {
             Text(LS("点火，开始太空篇")).font(.headline).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: GameColor.sky, interactive: true)
     }
 }
@@ -128,7 +128,7 @@ struct SpaceDifficultyChip: View {
             .glassText(on ? GameColor.sky : .white.opacity(open ? 1 : 0.45))
             .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.sky : nil, interactive: true)
     }
 }
@@ -165,7 +165,7 @@ struct SpaceSiteRow: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.sky : nil, interactive: true)
     }
 }

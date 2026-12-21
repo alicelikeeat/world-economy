@@ -147,7 +147,7 @@ struct FlowSheet: View {
                     }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
             }
         }
         .padding(4)
@@ -193,7 +193,7 @@ struct FlowSheet: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             if open {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(Array(b.trail.enumerated()), id: \.offset) { i, t in
@@ -260,7 +260,7 @@ struct FlowSheet: View {
                             Text(LD(label(k, lot, e))).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.75)
                                 .glassText(tint(k)).frame(maxWidth: .infinity).frame(height: 32).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: tint(k), interactive: true)
                         .disabled(spectator)
                         .opacity(spectator ? 0.45 : 1)

@@ -143,7 +143,7 @@ struct CoronaExchangeRow: View {
                 Text(LS("交换")).font(.caption.weight(.semibold)).glassText(reason == nil ? CoronaColor.sun : .white.opacity(0.5))
                     .padding(.horizontal, 14).padding(.vertical, 8).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: reason == nil ? CoronaColor.sun : nil, interactive: true)
         }
     }

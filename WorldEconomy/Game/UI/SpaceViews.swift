@@ -99,7 +99,7 @@ struct SpaceTabBar: View {
                         .glassText(tab == t ? GameColor.sky : .white.opacity(0.8))
                         .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: tab == t ? GameColor.sky : nil, interactive: true)
             }
         }
@@ -173,7 +173,7 @@ struct SpaceBanner: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: GameColor.sky, interactive: true)
     }
 }
@@ -188,11 +188,11 @@ struct SpaceMapPane: View {
             AnyView(SolarSystemCard(e: e, d: d))
             if d.corona != nil {
                 NavigationLink(value: "corona") { CoronaRow(e: e) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
             }
             ForEach(d.bodies) { b in
                 NavigationLink(value: b.id) { SpaceBodyRow(e: e, d: d, b: b) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
             }
         }
     }
@@ -537,7 +537,7 @@ struct SpaceActionButton: View {
             Label(title, systemImage: symbol).font(.caption.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.6)
                 .glassText(tint).frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: tint, interactive: true)
     }
 }
@@ -767,7 +767,7 @@ struct LaunchSheet: View {
                 Text(LS("点火发射")).font(.headline).glassText()
                     .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: reason == nil ? GameColor.mint : nil, interactive: true)
             if let reason { Text(LD(reason)).font(.caption).glassText(GameColor.amber) }
         }
@@ -808,7 +808,7 @@ struct LaunchColonyChip: View {
             .glassText(on ? GameColor.sky : .white.opacity(open ? 1 : 0.5))
             .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.sky : nil, interactive: true)
     }
 }
@@ -848,7 +848,7 @@ struct LaunchGoodChip: View {
             .glassText(on ? GameColor.sky : .white)
             .frame(maxWidth: .infinity).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.sky : nil, interactive: true)
     }
 }
@@ -940,7 +940,7 @@ struct SpaceRocketButton: View {
             Image(systemName: "airplane.departure").font(.subheadline.weight(.bold)).glassText(GameColor.sky)
                 .frame(width: 50, height: 50).contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameGlass(Circle(), tint: GameColor.sky, interactive: true)
     }
 }

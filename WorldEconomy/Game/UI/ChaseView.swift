@@ -141,7 +141,7 @@ struct ChaseView: View {
                     .frame(maxWidth: .infinity).frame(height: 48)
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .disabled(selected == nil)
             .gameCapsule(tint: selected == nil ? nil : GameColor.mint, interactive: true)
         }
@@ -183,7 +183,7 @@ struct ChaseView: View {
             .frame(width: 58, height: 40)
             .contentShape(RoundedRectangle(cornerRadius: 12))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(12, tint: on ? c : nil, interactive: true)
     }
 
@@ -223,7 +223,7 @@ struct ChaseView: View {
                 Text(LD(chase.captured ? LS("看结局") : LS("回到地图"))).font(.headline).glassText()
                     .frame(maxWidth: .infinity).frame(height: 48).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: r.escaped ? GameColor.mint : GameColor.coral, interactive: true)
         }
         .padding(18)

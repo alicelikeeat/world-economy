@@ -107,7 +107,7 @@ struct CityTag: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             GlassIconButton(symbol: "xmark", size: 26) { game.selectedPlace = nil }
         }
         .padding(.leading, 12).padding(.trailing, 8).padding(.vertical, 8)
@@ -299,7 +299,7 @@ struct CitySheet: View {
                         }
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                 } else {
                     row("house.fill", h.label ?? LS("安全屋"), e.agent.houseID == h.id ? LS("灯塔在这里") : LS("第 {0} 天买下", h.builtDay))
                 }
@@ -373,7 +373,7 @@ struct CitySheet: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 9).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(16, tint: reason == nil ? GameColor.amber.opacity(0.2) : nil, interactive: true)
     }
 

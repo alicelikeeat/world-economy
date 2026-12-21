@@ -33,19 +33,7 @@ enum PlanetPane {
 struct PlanetTabBar: View {
     @Binding var tab: PlanetTab
     var body: some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 6) {
-                ForEach(PlanetTab.allCases) { t in
-                    Button { tab = t } label: {
-                        Label(t.title, systemImage: t.symbol).font(.caption.weight(.semibold)).lineLimit(1)
-                            .glassText(tab == t ? GameColor.mint : .white.opacity(0.75))
-                            .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
-                    }
-                    .buttonStyle(.plain)
-                    .gameCapsule(tint: tab == t ? GameColor.mint : nil, interactive: true)
-                }
-            }
-        }
+        GlassTabs(items: PlanetTab.allCases, selection: $tab, title: { $0.title }, symbol: { $0.symbol })
     }
 }
 

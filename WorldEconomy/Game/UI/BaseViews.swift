@@ -63,7 +63,7 @@ struct BasesPane: View {
             intro
             ForEach(e.bases) { b in
                 Button { game.requestedSheet = .base(b.id) } label: { BaseCardRow(e: e, b: b) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
             }
             convertible
             rivalCard
@@ -269,7 +269,7 @@ struct BaseSheet: View {
                     }
                     .padding(.horizontal, 14).padding(.vertical, 10).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gamePanel(18, tint: reason == nil ? GameColor.amber.opacity(0.2) : nil, interactive: true)
             }
         }
@@ -342,7 +342,7 @@ struct BaseSheet: View {
                         }
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                 }
             }
             .padding(4).gameCapsule(interactive: true)
@@ -357,7 +357,7 @@ struct BaseSheet: View {
                             .glassText(b.cut == c.id ? GameColor.amber : .white.opacity(0.7))
                             .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: b.cut == c.id ? GameColor.amber : nil, interactive: true)
                 }
             }

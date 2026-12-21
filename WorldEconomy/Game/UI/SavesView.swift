@@ -200,7 +200,7 @@ struct SavesView: View {
             Label(LD(t), systemImage: sym).font(.subheadline.weight(.semibold)).glassText(c)
                 .padding(.horizontal, 14).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: c.opacity(0.35), interactive: true)
     }
 
@@ -276,7 +276,7 @@ struct SavesView: View {
             Label(LD(t), systemImage: sym).font(.caption.weight(.semibold)).lineLimit(1).glassText(c)
                 .padding(.horizontal, 10).frame(height: 32).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: c == .white ? nil : c.opacity(0.3), interactive: true)
     }
 }

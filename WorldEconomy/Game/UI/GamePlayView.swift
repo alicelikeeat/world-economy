@@ -195,7 +195,7 @@ struct GamePlayView: View {
                     AnyView(Button { sheet = .empire(.rivals) } label: {
                         StandingsCard(e: e, compact: true).frame(maxWidth: 380)
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameGlassID("standings", in: glassNS)
                     .frame(maxWidth: .infinity, alignment: .leading))
                 }
@@ -226,7 +226,7 @@ struct GamePlayView: View {
             EventCard(pending: p, engine: e, onChoose: { game.resolveEvent($0) }, onConcept: { sheet = .concept($0) })
                 .padding(24)
                 .frame(maxWidth: 460)
-                .transition(.scale.combined(with: .opacity))
+                .transition(.blurReplace.combined(with: .scale(scale: 0.92)))
         }
         if e.state.outcome.isOver {
             Color.black.opacity(0.45).ignoresSafeArea()
@@ -250,7 +250,7 @@ struct GamePlayView: View {
                     .gameCapsule(tint: GameColor.amber)
                     .padding(.bottom, 120)
             }
-            .transition(.move(edge: .bottom).combined(with: .opacity))
+            .transition(.move(edge: .bottom).combined(with: .blurReplace))
         }
     }
 
@@ -284,7 +284,7 @@ struct GamePlayView: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: GameColor.coral, interactive: true)
         .gameGlassID("wanted", in: glassNS)
     }
@@ -325,7 +325,7 @@ struct GamePlayView: View {
             .frame(maxWidth: 520)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: a.huntLevel >= 2 ? danger : nil, interactive: true)
         .gameGlassID("agent", in: glassNS)
     }
@@ -370,7 +370,7 @@ struct GamePlayView: View {
                     .background { if paused { Circle().fill(GameColor.amber.opacity(0.18)).overlay(Circle().strokeBorder(GameColor.amber.opacity(0.5), lineWidth: 0.7)) } }
                     .contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             Button {
                 let all = GameController.speeds
                 let next = all[((all.firstIndex(of: lastSpeed) ?? 0) + 1) % all.count]
@@ -383,11 +383,11 @@ struct GamePlayView: View {
                     .background { if !paused { Capsule().fill(GameColor.mint.opacity(0.16)).overlay(Capsule().strokeBorder(GameColor.mint.opacity(0.45), lineWidth: 0.7)) } }
                     .contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             Button { showMenu = true } label: {
                 Image(systemName: "ellipsis").font(.caption.weight(.bold)).frame(width: 30, height: 30).glassText().contentShape(Circle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
         }
         .padding(3)
         .fixedSize()
@@ -424,7 +424,7 @@ struct GamePlayView: View {
             .frame(maxWidth: 520)
             .contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(interactive: true)
         .gameGlassID("news", in: glassNS)
         .id(n.id)
@@ -466,7 +466,7 @@ struct GamePlayView: View {
                         .padding(.horizontal, 14).frame(height: 50)
                         .contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: GameColor.amber, interactive: true)
                     .gameGlassID("new", in: glassNS)
                 } else {
@@ -482,7 +482,7 @@ struct GamePlayView: View {
                         .padding(.horizontal, 14).frame(height: 50)
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: GameColor.mint, interactive: true)
                 .gameGlassID("new", in: glassNS)
                 Button { sheet = .autoManage } label: {
@@ -490,7 +490,7 @@ struct GamePlayView: View {
                         .glassText(e.isAutoManaged ? GameColor.mint : .white.opacity(0.85))
                         .frame(width: 50, height: 50).contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameGlass(Circle(), tint: e.isAutoManaged ? GameColor.mint : nil, interactive: true)
                 .gameGlassID("autoBtn", in: glassNS)
                 if e.isSpaceGame { AnyView(SpaceRocketButton(open: { sheet = .space(.flights) }).gameGlassID("rocket", in: glassNS)) }
@@ -512,7 +512,7 @@ struct GamePlayView: View {
             .frame(maxWidth: .infinity, minHeight: 42)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
     }
 
     private func hasAffordableUpgrade(_ e: GameEngine) -> Bool {
@@ -612,7 +612,7 @@ struct CountryPanel: View {
                     Label(LS("运货到这里"), systemImage: "arrow.down.forward.circle").font(.subheadline.weight(.semibold)).glassText()
                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: GameColor.mint, interactive: true)
                 .disabled(isHQ && engine.origins.count == 1)
                 if branch {
@@ -620,7 +620,7 @@ struct CountryPanel: View {
                         Label(LS("从这里出发"), systemImage: "arrow.up.forward.circle").font(.subheadline.weight(.semibold)).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(interactive: true)
                 }
             }
@@ -685,7 +685,7 @@ struct CountryPanel: View {
                     }
                     .frame(maxWidth: .infinity).padding(.vertical, 6).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: lv >= 1 ? c.opacity(0.35) : nil, interactive: true)
             }
         }
@@ -755,7 +755,7 @@ struct CountryPanel: View {
                     Button { open(.empire(.rivals)) } label: {
                         Text(LS("商战")).font(.caption2.weight(.bold)).glassText(GameColor.coral).padding(.horizontal, 8).padding(.vertical, 3).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain).gameCapsule(tint: GameColor.coral, interactive: true)
+                    .buttonStyle(GlassPressStyle()).gameCapsule(tint: GameColor.coral, interactive: true)
                 }
             }
             HStack(spacing: 8) {
@@ -841,7 +841,7 @@ struct CountryPanel: View {
                 .glassText(reason == nil ? .white : .white.opacity(0.5))
                 .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: reason == nil ? tint : nil, interactive: true)
     }
 
@@ -917,7 +917,7 @@ struct EventCard: View {
                     .padding(.horizontal, 14).padding(.vertical, 9)
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: .cyan, interactive: true)
             }
             if isGov {
@@ -942,6 +942,7 @@ struct EventCard: View {
         }
         .padding(20)
         .gamePanel(30, tint: isGov ? GameColor.coral.opacity(0.35) : nil)
+        .auroraEdge(30, trigger: pending.eventID.hashValue)
     }
 
     private func simpleButton(_ title: String, action: @escaping () -> Void) -> some View {
@@ -949,7 +950,7 @@ struct EventCard: View {
             Text(LD(title)).font(.subheadline.weight(.semibold)).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: GameColor.mint, interactive: true)
     }
 
@@ -976,7 +977,7 @@ struct EventCard: View {
             .padding(.horizontal, simple ? 0 : 14).padding(.vertical, simple ? 12 : 9)
             .contentShape(RoundedRectangle(cornerRadius: 18))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .disabled(blocked != nil)
         .gameGlass(RoundedRectangle(cornerRadius: 18, style: .continuous),
                    tint: blocked != nil ? nil : (prominent ? GameColor.mint : nil), interactive: blocked == nil)
@@ -1066,6 +1067,7 @@ struct EndCard: View {
         }
         .padding(22)
         .gamePanel(32)
+        .auroraEdge(32)
         .sheet(isPresented: $showBoard) { LeaderboardView(game: game) }
         .sheet(isPresented: $showMedals) { AchievementsSheet() }
     }
@@ -1099,7 +1101,7 @@ struct EndCard: View {
         Button(action: action) {
             Text(LD(t)).font(.subheadline.weight(.semibold)).glassText().frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: tint, interactive: true)
     }
 }

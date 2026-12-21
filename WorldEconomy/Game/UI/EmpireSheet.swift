@@ -94,7 +94,7 @@ struct EmpireSheet: View {
                     }
                     .contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
             }
         }
         .padding(4)
@@ -106,7 +106,7 @@ struct EmpireSheet: View {
 
 extension View {
     func empireCard(tint: Color? = nil) -> some View {
-        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint)
+        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(22, tint: tint).glassEntrance()
     }
 }
 
@@ -135,7 +135,7 @@ struct MiniGlassButton: View {
             Text(LD(title)).font(.caption.weight(.semibold)).lineLimit(1).glassText(enabled ? .white : .white.opacity(0.45))
                 .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: enabled ? tint : nil, interactive: true)
     }
 }
@@ -527,7 +527,7 @@ private struct MarketPane: View {
                         Text(LD(Money.format(v))).font(.caption.weight(.semibold)).glassText(amount == v ? GameColor.mint : .white.opacity(0.75))
                             .padding(.horizontal, 9).padding(.vertical, 5).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: amount == v ? GameColor.mint : nil, interactive: true)
                 }
             }

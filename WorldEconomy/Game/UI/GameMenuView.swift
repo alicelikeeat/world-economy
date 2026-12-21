@@ -138,7 +138,7 @@ struct GameMenuView: View {
             .padding(.horizontal, 14).padding(.vertical, 10)
             .contentShape(RoundedRectangle(cornerRadius: 22))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(24, tint: GameColor.amber, interactive: true)
         .gameGlassID("weekly", in: ns)
     }
@@ -148,7 +148,7 @@ struct GameMenuView: View {
             Label(LD(title), systemImage: symbol).font(.headline).glassText()
                 .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: tint, interactive: true)
         .gameGlassID(id, in: ns)
     }
@@ -204,7 +204,7 @@ struct NewGameSheet: View {
                                         .glassText(difficulty == d.id ? tint : .white.opacity(open ? 1 : 0.45))
                                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                                     }
-                                    .buttonStyle(.plain)
+                                    .buttonStyle(GlassPressStyle())
                                     .gameCapsule(tint: difficulty == d.id ? tint : nil, interactive: true)
                                 }
                             }
@@ -225,7 +225,7 @@ struct NewGameSheet: View {
                                     }
                                     .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(GlassPressStyle())
                                 .gameCapsule(tint: startPicks.contains(o.id) ? GameColor.amber : nil, interactive: true)
                             }
                         }
@@ -266,7 +266,7 @@ struct NewGameSheet: View {
                                 }
                                 .padding(.vertical, 7).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(GlassPressStyle())
                             GlassDivider()
                         }
                     }
@@ -276,7 +276,7 @@ struct NewGameSheet: View {
                         Text(LD(mode == 2 ? LS("开始观战") : LS("在{0}开张", world.country(hq)?.name ?? hq))).font(.headline).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: GameColor.mint, interactive: true)
                 }
                 .padding(16)
@@ -302,7 +302,7 @@ struct NewGameSheet: View {
             .glassText(on ? GameColor.purple : .white)
             .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.purple : nil, interactive: true)
     }
 
@@ -379,7 +379,7 @@ struct LeaderboardView: View {
             Text(LD(t)).font(.subheadline.weight(.semibold)).glassText(on ? GameColor.mint : .white.opacity(0.8))
                 .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: on ? GameColor.mint : nil, interactive: true)
     }
 }

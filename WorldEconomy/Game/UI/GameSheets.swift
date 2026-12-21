@@ -58,7 +58,7 @@ extension View {
 /// 面板里的玻璃卡片
 extension View {
     func sheetCard(tint: Color? = nil) -> some View {
-        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(20, tint: tint)
+        self.padding(14).frame(maxWidth: .infinity, alignment: .leading).gamePanel(20, tint: tint).glassEntrance()
     }
 }
 
@@ -97,7 +97,7 @@ struct RoutesSheet: View {
                             Label(LS("开一条新航线"), systemImage: "plus").font(.headline).glassText()
                                 .frame(maxWidth: .infinity).padding(.vertical, 14).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: GameColor.mint, interactive: true)
                     }
                     .padding(.horizontal, 16).padding(.bottom, 30)
@@ -131,7 +131,7 @@ struct RoutesSheet: View {
             }
             .padding(12).contentShape(RoundedRectangle(cornerRadius: 20))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(20, tint: stock > 0 ? GameColor.amber : nil, interactive: true)
     }
 
@@ -152,14 +152,14 @@ struct RoutesSheet: View {
                     Label(LS("调整"), systemImage: "slider.horizontal.3").font(.caption.weight(.semibold)).glassText(GameColor.mint)
                         .padding(.horizontal, 10).frame(height: 28).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: GameColor.mint, interactive: true)
                 .disabled(e.state.isSpectator)
                 .opacity(e.state.isSpectator ? 0.4 : 1)
                 Button { closing = r } label: {
                     Image(systemName: "trash").font(.caption).glassText(.white.opacity(0.7)).frame(width: 28, height: 28).contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
             }
             RouteSnapshotThumb(route: r, tint: tint)
             HStack(spacing: 0) {
@@ -224,7 +224,7 @@ struct RoutesSheet: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: cur == nil ? nil : GameColor.sky, interactive: true)
     }
 
@@ -307,7 +307,7 @@ struct NewRouteSheet: View {
                                         .font(.subheadline.weight(.semibold)).glassText(GameColor.sky)
                                         .frame(maxWidth: .infinity).padding(.vertical, 10).contentShape(Capsule())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(GlassPressStyle())
                                 .gameCapsule(tint: GameColor.sky, interactive: true)
                             }
                         } else {
@@ -322,13 +322,17 @@ struct NewRouteSheet: View {
                         if let error { Text(LD(error)).font(.footnote).glassText(GameColor.coral).sheetCard(tint: GameColor.coral) }
                         Button { Task { await submit() } } label: {
                             HStack {
-                                if working || game.computingRoute { ProgressView().tint(.white) }
-                                Text(LD(working ? LS("正在规划航线…") : editing != nil ? LS("保存修改") : LS("开通航线"))).font(.headline)
+                                if working || game.computingRoute {
+                                    ProgressView().tint(.white)
+                                    ShimmerText(text: LS("正在规划航线…")).font(.headline)
+                                } else {
+                                    Text(LD(editing != nil ? LS("保存修改") : LS("开通航线"))).font(.headline)
+                                }
                             }
                             .glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 15).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: GameColor.mint, interactive: true)
                         .disabled(dest == nil || working)
                         .opacity(dest == nil ? 0.5 : 1)
@@ -460,7 +464,7 @@ struct NewRouteSheet: View {
                         .padding(.vertical, 6)
                         .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     GlassDivider()
                 }
             }
@@ -527,7 +531,7 @@ struct NewRouteSheet: View {
                     .padding(10)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gamePanel(14, tint: goodID == g.id ? (g.isContraband ? GameColor.coral : GameColor.mint) : nil, interactive: true)
                 .opacity(unlocked ? 1 : 0.6)
             }
@@ -550,7 +554,7 @@ struct NewRouteSheet: View {
             Button { open(.concept("tariff")) } label: {
                 Label(LS("经济学小卡：关税是什么？"), systemImage: "graduationcap").font(.caption.weight(.semibold)).glassText(.cyan)
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
         }
         .sheetCard(tint: smuggling ? GameColor.purple : nil)
     }
@@ -608,7 +612,7 @@ struct NewRouteSheet: View {
             Text(LD(title)).font(.footnote.weight(.semibold)).lineLimit(1).glassText(selected ? tint : .white.opacity(0.85))
                 .padding(.horizontal, 12).padding(.vertical, 8).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: selected ? tint : nil, interactive: true)
     }
 }
@@ -657,7 +661,7 @@ struct UpgradesSheet: View {
                     .glassText(reason == nil ? GameColor.amber : .white.opacity(0.5))
                     .padding(.horizontal, 14).padding(.vertical, 7).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: reason == nil ? GameColor.amber : nil, interactive: true)
             .disabled(reason != nil)
         }
@@ -700,7 +704,7 @@ struct UpgradesSheet: View {
                             .glassText(ok ? GameColor.mint : .white.opacity(0.5))
                             .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(tint: ok ? GameColor.mint : nil, interactive: true)
                     .disabled(!ok)
                 } else {
@@ -711,7 +715,7 @@ struct UpgradesSheet: View {
                     Text("\(u.cost)").font(.subheadline.weight(.bold)).monospacedDigit().glassText(st.available ? GameColor.amber : .white.opacity(0.5))
                         .padding(.horizontal, 14).padding(.vertical, 7).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: st.available ? GameColor.amber : nil, interactive: true)
                 .disabled(!st.available)
             }
@@ -845,7 +849,7 @@ struct AgentSheet: View {
                                 .glassText(reason == nil ? GameColor.amber : .white.opacity(0.5))
                                 .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: reason == nil ? GameColor.amber : nil, interactive: true)
                     }
                 }
@@ -930,7 +934,7 @@ struct AgentSheet: View {
                 .glassText(enabled ? .white : .white.opacity(0.5))
                 .frame(maxWidth: .infinity).padding(.vertical, 11).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: enabled ? tint : nil, interactive: true)
         .disabled(!enabled)
     }
@@ -940,7 +944,7 @@ struct AgentSheet: View {
             Text(LD(t)).font(.caption.weight(.semibold)).glassText(enabled ? .white : .white.opacity(0.45))
                 .padding(.horizontal, 10).padding(.vertical, 6).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: enabled ? tint : nil, interactive: true)
     }
 }
@@ -1002,7 +1006,7 @@ struct WorldSheet: View {
                                 }
                                 .padding(.vertical, 8).contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(GlassPressStyle())
                             GlassDivider()
                         }
                     }
@@ -1069,7 +1073,7 @@ struct IntelSheet: View {
                                             Text(LS("经济学小卡：{0}", c.term)).font(.caption2.weight(.semibold)).glassText(.cyan)
                                                 .padding(.horizontal, 10).padding(.vertical, 4).contentShape(Capsule())
                                         }
-                                        .buttonStyle(.plain)
+                                        .buttonStyle(GlassPressStyle())
                                         .gameCapsule(tint: .cyan, interactive: true)
                                     }
                                 }
@@ -1084,7 +1088,7 @@ struct IntelSheet: View {
                         Label(LS("怎么玩"), systemImage: "questionmark.circle").font(.subheadline.weight(.semibold)).glassText()
                             .frame(maxWidth: .infinity).padding(.vertical, 12).contentShape(Capsule())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
                     .gameCapsule(interactive: true)
                 }
                 .padding(.horizontal, 16).padding(.bottom, 30)
@@ -1208,7 +1212,7 @@ struct CheatSheet: View {
                                     }
                                     .padding(.vertical, 8).contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(GlassPressStyle())
                                 if c != GameEngine.Cheat.allCases.last { GlassDivider() }
                             }
                         }

@@ -97,7 +97,7 @@ struct RoutePanel: View {
             .frame(maxWidth: .infinity).frame(height: 50)
             .contentShape(RoundedRectangle(cornerRadius: 16))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gamePanel(16, tint: tint.opacity(0.3), interactive: true)
         .disabled(disabled)
         .opacity(disabled ? 0.4 : 1)
@@ -121,7 +121,7 @@ struct AutoManageSheet: View {
                                 .font(.headline).glassText(a.on ? GameColor.amber : GameColor.mint)
                                 .frame(maxWidth: .infinity).padding(.vertical, 14).contentShape(Capsule())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(GlassPressStyle())
                         .gameCapsule(tint: a.on ? GameColor.amber : GameColor.mint, interactive: true)
 
                         VStack(alignment: .leading, spacing: 4) {
@@ -175,13 +175,13 @@ struct AutoManageBanner: View {
                 }
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             Spacer(minLength: 4)
             Button { game.setAutoManage(false) } label: {
                 Text(LS("接管")).font(.caption.weight(.heavy)).glassText(GameColor.amber)
                     .padding(.horizontal, 12).frame(height: 28).contentShape(Capsule())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(GlassPressStyle())
             .gameCapsule(tint: GameColor.amber, interactive: true)
         }
         .padding(.leading, 12).padding(.trailing, 5).padding(.vertical, 5)

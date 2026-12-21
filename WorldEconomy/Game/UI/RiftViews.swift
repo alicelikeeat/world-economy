@@ -104,7 +104,7 @@ struct RiftTabBar: View {
                         .glassText(tab == t ? RiftColor.main : .white.opacity(0.8))
                         .frame(maxWidth: .infinity).padding(.vertical, 9).contentShape(Capsule())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(GlassPressStyle())
                 .gameCapsule(tint: tab == t ? RiftColor.main : nil, interactive: true)
             }
         }
@@ -178,7 +178,7 @@ struct RiftBanner: View {
             }
             .padding(.horizontal, 12).padding(.vertical, 7).contentShape(Capsule())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameCapsule(tint: RiftColor.main, interactive: true)
     }
 }
@@ -191,7 +191,7 @@ struct RiftButton: View {
             Image(systemName: "hourglass").font(.subheadline.weight(.bold)).glassText(RiftColor.main)
                 .frame(width: 50, height: 50).contentShape(Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(GlassPressStyle())
         .gameGlass(Circle(), tint: RiftColor.main, interactive: true)
     }
 }
@@ -207,7 +207,7 @@ struct RiftWorldsPane: View {
                 .font(.caption).glassText(.white.opacity(0.75)).frame(maxWidth: .infinity, alignment: .leading)
             ForEach(d.worlds) { w in
                 NavigationLink(value: w.id) { RiftWorldRow(e: e, w: w) }
-                    .buttonStyle(.plain)
+                    .buttonStyle(GlassPressStyle())
             }
         }
     }
