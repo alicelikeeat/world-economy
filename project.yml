@@ -56,8 +56,8 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.alicelikeeat.darkcurrent
         PRODUCT_NAME: DarkCurrent
-        MARKETING_VERSION: "1.20.0"
-        CURRENT_PROJECT_VERSION: "26"
+        MARKETING_VERSION: "1.20.1"
+        CURRENT_PROJECT_VERSION: "27"
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: 暗流
         INFOPLIST_KEY_UILaunchScreen_Generation: YES

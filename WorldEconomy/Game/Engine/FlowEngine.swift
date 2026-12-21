@@ -125,6 +125,15 @@ extension GameEngine {
         return tiers + "|" + q
     }
 
+    /// 1.20.1：地图用的流量签名。只看哪些国家的海关在排队、堵没堵；航线粗细只在「流畅」档才看流量档。
+    /// 以前排队数一过 1 就把地图上的标记全拆了重建，是地图一直在忙的原因之一
+    func mapFlowSig(rich: Bool) -> String {
+        guard let f = state.flow, let d = flowDef else { return "" }
+        let q = f.queue.filter { $0.value >= 1 }.map { "\($0.key)\($0.value > d.queueCapacity ? "!" : "")" }.sorted().joined(separator: ",")
+        guard rich else { return q }
+        return state.routes.map { "\($0.id):\(flowTier($0.id))" }.joined(separator: ",") + "|" + q
+    }
+
     func hasOwnWarehouse(_ country: String) -> Bool {
         facilities.contains { $0.country == country && ($0.kind == "warehouse" || $0.kind == "dock" || $0.kind == "depot") }
     }

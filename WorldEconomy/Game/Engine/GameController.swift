@@ -74,6 +74,8 @@ final class GameController: ObservableObject {
     init() {
         if SaveSlots.thumbnailer == nil { SaveSlots.thumbnailer = SaveThumbnail.render }
         energy = EnergyMonitor.shared.effective
+        GlassBudget.update(energy)
+        HeatRecorder.shared.startIfNeeded()
         energySub = EnergyMonitor.shared.objectWillChange.sink { [weak self] _ in
             // objectWillChange 在改值之前发，下一轮再读
             DispatchQueue.main.async { self?.energyChanged() }
@@ -86,6 +88,7 @@ final class GameController: ObservableObject {
         guard new != energy else { return }
         let wasForced = energy != .saver && new == .saver && m.forcedSaver
         energy = new
+        GlassBudget.update(new)
         applyRate()
         objectWillChange.send()
         if wasForced && engine != nil {
@@ -281,10 +284,12 @@ final class GameController: ObservableObject {
     }
 
     fileprivate func frame(_ t: CFTimeInterval) {
-        let dt = min(0.1, t - lastTime)
+        // 1.20.1：省电档每秒只算 6 次，每次的时间差会到 0.17 秒，上限放到 0.25 秒，游戏速度不变
+        let dt = min(0.25, t - lastTime)
         lastTime = t
         guard var e = engine else { return }
         PerfProbe.frame(start: t)
+        if PerfProbe.recording { HeatRecorder.speed = advancing ? speed : 0 }
         defer { PerfProbe.frameEnd() }
         // 旁观模式：自动经营先做当天的决定（追击和事件也由它处理）
         // 1.20：AI 每秒想 6 次就够了；它改了引擎也不马上刷新整个界面（以前每帧都刷新一次，是 AI 代管发热的大头）

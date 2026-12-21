@@ -402,6 +402,8 @@ final class PlaceMarkerView: MKAnnotationView {
 final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     /// 测试用：地图上现在有多少个标注
     static var markCount = 0
+    /// 1.20.1：地图上有多少条线（发热记录用）
+    static var overlayCount = 0
     weak var controller: GameController?
     private weak var map: MKMapView?
     private var link: CADisplayLink?
@@ -412,6 +414,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     private var vehicles: [Int: GameAnnotation] = [:]
     private var bubbles: [Int: GameAnnotation] = [:]
     private var agentMarks: [GameAnnotation] = []
+    /// 1.20.1：据点标记按内容记下来，只换真的变了的那几个
+    private var agentMarkByKey: [String: GameAnnotation] = [:]
+    private var distSig = ""
+    private var lastStaticMove: CFTimeInterval = 0
     private var routeOverlays: [Int: (sig: String, overlays: [RouteOverlay])] = [:]
     private var distOverlays: [DistributionOverlay] = []
     private var lastFlowSig = ""
@@ -435,6 +441,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
 
     func attach(_ v: MKMapView) {
         map = v
+        HeatRecorder.mapKind = "apple"
         let tap = UITapGestureRecognizer(target: self, action: #selector(onTap(_:)))
         tap.cancelsTouchesInView = false
         v.addGestureRecognizer(tap)
@@ -609,14 +616,21 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
     func sync() {
         guard let c = controller else { return }
         // 只有时间在走、船和飞机真的在动时才逐帧刷新；暂停或看面板时地图完全静止
-        link?.isPaused = !c.advancing
         let mode = c.energyMode
+        // 1.20.1：船不动时（省电档默认）逐帧刷新整个关掉，船每 20 秒挪一次位置
+        let moving = ShipMotion.moving(mode)
+        link?.isPaused = !c.advancing || !moving
+        if !moving, c.advancing, let e = c.engine, CACurrentMediaTime() - lastStaticMove > 20 {
+            lastStaticMove = CACurrentMediaTime()
+            moveVehicles(e)
+        }
         if mode != energy {
             let first = energy == nil
             energy = mode
             GlassMarkerView.continuousPulse = mode == .smooth
             GlassMarkerView.liveGlass = mode.liveMarkerGlass || UserDefaults.standard.bool(forKey: "dcForceLiveGlass")
             agentSig = ""   // 灯塔的呼吸方式变了，重建一次
+            distSig = ""    // 分销线条数上限跟档位走
             lastStructure = -1   // 航线按新档位重画（发光线、粗细）
             if !first, let v = map {
                 // 已经在地图上的标记按新档位重新画一次玻璃
@@ -647,7 +661,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             c.pendingFocus = nil
             v.setCamera(MKMapCamera(lookingAtCenter: f.point.coordinate, fromDistance: f.distance, pitch: 0, heading: 0), animated: false)
         }
-        let fsig = e.flowMapSig
+        let fsig = e.mapFlowSig(rich: mode == .smooth)
         if fsig != lastFlowSig { lastFlowSig = fsig; rebuild(e, selected: c.selectedCountry) }
         if c.structureVersion != lastStructure || c.selectedCountry != lastSelected {
             // 点的是城市或建筑时，镜头留在原地，不跳去国家中心
@@ -710,6 +724,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
 
         // 国家标记：已进入的国家显示渗透环，颜色随警觉变化
+        let progressStep = controller?.energyMode == .smooth ? 0.005 : 0.02
         var want: [String: (Double, UIColor, String)] = [:]
         for (i, cs) in e.state.countries.enumerated() where cs.penetration > 0.02 || e.world.countries[i].id == selected {
             let d = e.world.countries[i]
@@ -723,7 +738,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             guard let d = e.world.country(id) else { continue }
             let label = id == selected ? "\(LD(d.name)) \(Int(w.0 * 100))%" : nil
             if let a = countryMarks[id] {
-                let changed = a.tint != w.1 || a.symbol != w.2 || abs((a.progress ?? 0) - w.0) > 0.005 || a.label != label
+                // 1.20.1：进度环变化不到 2%（流畅 0.5%）不重画，以前几乎每天都把一圈国家标记重画一遍
+                let changed = a.tint != w.1 || a.symbol != w.2 || abs((a.progress ?? 0) - w.0) > progressStep || a.label != label
                 if changed {
                     a.tint = w.1; a.symbol = w.2; a.progress = w.0; a.label = label
                     if let view = v.view(for: a) as? GlassMarkerView { view.configure() }
@@ -747,7 +763,8 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         }
 
         // 总部、安全屋、灯塔：只有真的变了才换，免得每天把玻璃标记拆了重建
-        let hqPen = Int((e.cstate(e.state.hq)?.penetration ?? 0) * 200)
+        // 1.20.1：总部的进度环每 5% 才算变了；排队数也不再算进来（海关标记按自己的内容换）
+        let hqPen = Int((e.cstate(e.state.hq)?.penetration ?? 0) * 20)
         let houseIDs: [String] = e.state.safehouses.map { String($0.id) }
         let facIDs: [String] = e.facilities.map { String($0.id) }
         let rivalKeys: [String] = e.rivalsAlive.map { $0.id + $0.relation.rawValue + (selected == $0.hq ? "*" : "") }
@@ -759,14 +776,20 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         agentKey += "|"
         agentKey += rivalKeys.joined(separator: ",")
         agentKey += "|" + e.ex.wars.map(\.country).joined(separator: ",") + "|\(e.ex.alienContact)"
-        agentKey += "|" + e.flowMapSig + "|" + e.baseMapSig
+        agentKey += "|" + e.mapFlowSig(rich: false) + "|" + e.baseMapSig
         if agentKey != agentSig {
             agentSig = agentKey
             rebuildAgentMarks(e, selected: selected)
         }
 
+        rebuildDistribution(e)
+        // 船不动时，结构变了（新航线等）顺手把船放到现在的位置
+        if !ShipMotion.moving(controller?.energyMode ?? .balanced) { moveVehicles(e) }
+
         // 包围圈
         rebuildRing(e)
+        Self.markCount = v.annotations.count
+        Self.overlayCount = v.overlays.count
     }
 
     /// 建筑标记的颜色（和城市标签一致）
@@ -782,11 +805,10 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
 
     private func rebuildAgentMarks(_ e: GameEngine, selected: String?) {
         guard let v = map else { return }
-        v.removeAnnotations(agentMarks)
-        agentMarks.removeAll()
+        var fresh: [GameAnnotation] = []
         if let hq = e.world.country(e.state.hq) {
             let pen = e.cstate(hq.id)?.penetration ?? 0
-            agentMarks.append(GameAnnotation(kind: .hq, coordinate: hq.labelPoint.coordinate, symbol: "star.fill", tint: GamePalette.mint,
+            fresh.append(GameAnnotation(kind: .hq, coordinate: hq.labelPoint.coordinate, symbol: "star.fill", tint: GamePalette.mint,
                                              label: selected == hq.id ? LS("{0} 总部", hq.name) : nil, progress: pen, size: 32))
         }
         // 对手总部（旁观和商战时一眼看到谁在哪）
@@ -795,7 +817,7 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
         for r in e.rivalsAlive {
             guard let d = e.world.country(r.hq) else { continue }
             let p = GeoPoint(lat: d.labelPoint.lat + 1.6, lon: d.labelPoint.lon - 1.6)
-            agentMarks.append(GameAnnotation(kind: .safehouse(r.hq), coordinate: p.coordinate, symbol: "flag.2.crossed.fill",
+            fresh.append(GameAnnotation(kind: .safehouse(r.hq), coordinate: p.coordinate, symbol: "flag.2.crossed.fill",
                                              tint: rivalTints[r.color % rivalTints.count], label: selected == r.hq ? r.short : nil, size: 26))
         }
         // 1.10：每样设施各画一个标记，用它自己的图标和颜色；老存档里叠在一起的错开一点
@@ -810,39 +832,27 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
                 let ang = Double(k) * 1.9, km = 2.5 + Double(k) * 1.2
                 p = GeoPoint(lat: p.lat + km / 111 * sin(ang), lon: p.lon + km / (111 * max(0.2, cos(p.lat * .pi / 180))) * cos(ang))
             }
-            agentMarks.append(GameAnnotation(kind: .facility(f.id), coordinate: p.coordinate, symbol: d?.symbol ?? "shippingbox.fill",
+            fresh.append(GameAnnotation(kind: .facility(f.id), coordinate: p.coordinate, symbol: d?.symbol ?? "shippingbox.fill",
                                              tint: Self.buildingTint(d?.symbol ?? ""), size: 22))
         }
         // 1.11：海关排队点，堵了变红
         for p in e.customsPoints.prefix(12) {
-            agentMarks.append(GameAnnotation(kind: .customs(p.country), coordinate: p.point.coordinate, symbol: p.jammed ? "exclamationmark.triangle.fill" : "building.columns.fill",
+            fresh.append(GameAnnotation(kind: .customs(p.country), coordinate: p.point.coordinate, symbol: p.jammed ? "exclamationmark.triangle.fill" : "building.columns.fill",
                                              tint: p.jammed ? GamePalette.coral : GamePalette.purple,
                                              label: p.jammed ? LS("海关堵了") : (selected == p.country ? LS("海关排队") : nil), size: 24))
         }
-        // 1.11：国内分销线
-        v.removeOverlays(distOverlays)
-        distOverlays.removeAll()
-        // 1.20：分销线最多画几条（流畅 200、均衡 40、省电 15）
-        let distCap = controller?.energyMode == .smooth ? 200 : (controller?.energyMode == .saver ? 15 : 40)
-        for c in Set(e.facilities.map(\.country)).union(e.state.safehouses.map(\.country)).sorted() {
-            for l in e.distributionLines(c) where distOverlays.count < distCap {
-                var pts = [l.from.coordinate, l.to.coordinate]
-                distOverlays.append(DistributionOverlay(coordinates: &pts, count: 2))
-            }
-        }
-        v.addOverlays(distOverlays, level: .aboveRoads)
         // 安全屋画在所在城市的街区上
         // 1.12：基地（金色，带等级），AI 商会的基地用它们自己的颜色
         let baseHouses = Set(e.bases.map(\.houseID))
         for b in e.bases {
             let p = GeoPoint(lat: b.point.lat + 0.012, lon: b.point.lon + 0.016)
-            agentMarks.append(GameAnnotation(kind: .base(b.id), coordinate: p.coordinate, symbol: b.boss == nil ? "house.lodge" : "house.lodge.fill",
+            fresh.append(GameAnnotation(kind: .base(b.id), coordinate: p.coordinate, symbol: b.boss == nil ? "house.lodge" : "house.lodge.fill",
                                              tint: GamePalette.amber, label: selected == b.country ? LS("{0}基地 {1} 级", b.city, b.level) : LS("{0} 级", b.level), size: 26 + CGFloat(b.level) * 2))
         }
         for rb in e.rivalBases {
             guard let r = e.rival(rb.rival) else { continue }
             let p = GeoPoint(lat: rb.point.lat - 0.012, lon: rb.point.lon - 0.016)
-            agentMarks.append(GameAnnotation(kind: .rivalBase(rb.id), coordinate: p.coordinate, symbol: "shield.lefthalf.filled",
+            fresh.append(GameAnnotation(kind: .rivalBase(rb.id), coordinate: p.coordinate, symbol: "shield.lefthalf.filled",
                                              tint: rivalTints[r.color % rivalTints.count], label: selected == rb.country ? LS("{0} {1} 级", r.short, rb.level) : nil, size: 24))
         }
         for h in e.state.safehouses where h.id != e.state.agent.houseID && !baseHouses.contains(h.id) {
@@ -850,31 +860,70 @@ final class SatelliteMapCoordinator: NSObject, MKMapViewDelegate {
             if let hp = h.point { p = hp }
             else if let d = e.world.country(h.country) { p = GeoPoint(lat: d.labelPoint.lat - 1.4, lon: d.labelPoint.lon + 1.4) }
             else { continue }
-            agentMarks.append(GameAnnotation(kind: .house(h.id), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
+            fresh.append(GameAnnotation(kind: .house(h.id), coordinate: p.coordinate, symbol: "house.fill", tint: GamePalette.purple, size: 24))
         }
         // 战区：在国家中心画一团火
         for z in e.ex.wars {
             guard let d = e.world.country(z.country) else { continue }
-            agentMarks.append(GameAnnotation(kind: .safehouse(z.country), coordinate: d.labelPoint.coordinate, symbol: "flame.fill",
+            fresh.append(GameAnnotation(kind: .safehouse(z.country), coordinate: d.labelPoint.coordinate, symbol: "flame.fill",
                                              tint: GamePalette.coral, label: selected == z.country ? z.title : nil, size: 28))
         }
         // 外星站：收到信号以后才出现在南太平洋
         if e.ex.alienContact {
-            agentMarks.append(GameAnnotation(kind: .station, coordinate: e.alienPoint.coordinate, symbol: "sparkles",
+            fresh.append(GameAnnotation(kind: .station, coordinate: e.alienPoint.coordinate, symbol: "sparkles",
                                              tint: GamePalette.mint, label: e.exDef.alien.stationName, size: 30))
         }
         // 1.9：国家的旗帜
         if let n = e.myNation {
-            agentMarks.append(GameAnnotation(kind: .safehouse(n.host), coordinate: n.capital.coordinate, symbol: "flag.fill",
+            fresh.append(GameAnnotation(kind: .safehouse(n.host), coordinate: n.capital.coordinate, symbol: "flag.fill",
                                              tint: GamePalette.mint, label: LD(n.name), size: 30))
         }
         for rn in e.rivalNations {
-            agentMarks.append(GameAnnotation(kind: .safehouse(rn.host), coordinate: rn.capital.coordinate, symbol: "flag.fill",
+            fresh.append(GameAnnotation(kind: .safehouse(rn.host), coordinate: rn.capital.coordinate, symbol: "flag.fill",
                                              tint: rivalTints[rn.color % rivalTints.count], label: selected == rn.host ? LD(rn.name) : nil, size: 26))
         }
-        agentMarks.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
-        v.addAnnotations(agentMarks)
-        Self.markCount = v.annotations.count
+        fresh.append(GameAnnotation(kind: .beacon, coordinate: e.agentPoint.coordinate, symbol: "light.beacon.max.fill", tint: GamePalette.amber, size: 34))
+        // 1.20.1：只换真的变了的标记（以前每次都整批拆掉再放回去，灯塔还会重新呼吸一遍）
+        var next: [String: GameAnnotation] = [:]
+        var add: [GameAnnotation] = []
+        for a in fresh {
+            let k = Self.markKey(a)
+            guard next[k] == nil else { continue }
+            if let old = agentMarkByKey[k] { next[k] = old } else { next[k] = a; add.append(a) }
+        }
+        let gone = agentMarkByKey.filter { next[$0.key] == nil }.map(\.value)
+        if !gone.isEmpty { v.removeAnnotations(gone) }
+        if !add.isEmpty { v.addAnnotations(add) }
+        agentMarkByKey = next
+        agentMarks = Array(next.values)
+    }
+
+    /// 标记的内容：种类、位置、图标、颜色、文字、大小、进度（按 5%）
+    private static func markKey(_ a: GameAnnotation) -> String {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, al: CGFloat = 0
+        a.tint.getRed(&r, green: &g, blue: &b, alpha: &al)
+        let c = a.coordinate
+        return "\(a.kind)|\(Int(c.latitude * 10000))|\(Int(c.longitude * 10000))|\(a.symbol)|\(Int(r * 255)),\(Int(g * 255)),\(Int(b * 255))|\(a.label ?? "")|\(Int(a.size))|\(a.progress.map { Int($0 * 20) } ?? -1)"
+    }
+
+    /// 1.11：国内分销线。1.20.1：只有据点所在的国家、城市变了才重画
+    private func rebuildDistribution(_ e: GameEngine) {
+        guard let v = map else { return }
+        let distCap = controller?.energyMode == .smooth ? 200 : (controller?.energyMode == .saver ? 15 : 40)
+        let countries = Set(e.facilities.map(\.country)).union(e.state.safehouses.map(\.country)).sorted()
+        var sig = "\(distCap)|"
+        for c in countries { sig += c + ":" + e.myCities(in: c).joined(separator: "+") + ";" }
+        guard sig != distSig else { return }
+        distSig = sig
+        v.removeOverlays(distOverlays)
+        distOverlays.removeAll()
+        for c in countries {
+            for l in e.distributionLines(c) where distOverlays.count < distCap {
+                var pts = [l.from.coordinate, l.to.coordinate]
+                distOverlays.append(DistributionOverlay(coordinates: &pts, count: 2))
+            }
+        }
+        v.addOverlays(distOverlays, level: .aboveRoads)
     }
 
     /// 领土：自己的国家用薄荷绿，AI 商会的国家用它们的颜色

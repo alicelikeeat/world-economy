@@ -383,6 +383,7 @@ struct DarkCurrentSettings: View {
                             }
                             Text(LD(energy.effective != energy.chosen ? energy.label : GamePlayView.energyHint(energy.chosen)))
                                 .font(.caption).glassText(.white.opacity(0.7))
+                            AnyView(HeatSettingsGroup())
                         }
                         group(LS("时间"), "clock.fill", GameColor.sky) {
                             Toggle(isOn: $pauseOnView) {

@@ -24,7 +24,8 @@ enum EnergyMode: String, CaseIterable, Identifiable {
     /// 时间推进（模拟）每秒几次
     var simFPS: Float {
         // 1.20：模拟是按时间差算的，帧数低一点不影响结果；地图上的船每秒也只挪几次，用不着 60 次
-        switch self { case .smooth: return 30; case .balanced: return 15; case .saver: return 10 }
+        // 1.20.1：省电档再降到每秒 6 次
+        switch self { case .smooth: return 30; case .balanced: return 15; case .saver: return 6 }
     }
     /// 卫星图上的船、飞机、卡车每秒挪几次
     var vehicleHz: Float {
@@ -32,7 +33,8 @@ enum EnergyMode: String, CaseIterable, Identifiable {
     }
     /// 顶部数字（日期、资金）多久刷新一次
     var publishInterval: CFTimeInterval {
-        switch self { case .smooth: return 0.25; case .balanced: return 0.5; case .saver: return 1.0 }
+        // 1.20.1：均衡 0.75 秒、省电 2 秒（顶部的日期和资金跳得慢一点，整个界面少重算一半）
+        switch self { case .smooth: return 0.25; case .balanced: return 0.75; case .saver: return 2.0 }
     }
     /// 卫星图视野里最多放几个城市、港口、机场
     var placeCap: Int {

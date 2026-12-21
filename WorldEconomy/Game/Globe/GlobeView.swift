@@ -45,6 +45,7 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
     private let overlay = SCNNode()
     private let routesNode = SCNNode()
     private let vehiclesNode = SCNNode()
+    private var lastStaticMove: CFTimeInterval = 0
     private let bubblesNode = SCNNode()
     private let markersNode = SCNNode()
     private weak var view: SCNView?
@@ -269,7 +270,11 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
             velLat *= decay; velLon *= decay
             updateCamera()
         }
-        if let e = controller?.engine { moveVehicles(e) }
+        // 1.20.1：船不动时（省电档默认）每 20 秒才挪一次
+        if let c = controller, let e = c.engine, ShipMotion.moving(c.energyMode) || t - lastStaticMove > 20 {
+            lastStaticMove = t
+            moveVehicles(e)
+        }
     }
 
     private func updateCamera() {
@@ -286,7 +291,9 @@ final class GlobeCoordinator: NSObject, UIGestureRecognizerDelegate {
         guard let c = controller else { return }
         link?.isPaused = c.suspended
         // 1.20：时间停着、没人拖地球时不再一直重画；船在动、相机在转时 SceneKit 会自己重画
-        let live = !c.suspended && (c.advancing || !interactive)
+        // 1.20.1：船不动时，时间在走也不用一直重画
+        let live = !c.suspended && ((c.advancing && ShipMotion.moving(c.energyMode)) || !interactive)
+        if interactive { HeatRecorder.mapKind = "globe" }
         view?.rendersContinuously = live
         view?.isPlaying = live
         let mode = c.energyMode

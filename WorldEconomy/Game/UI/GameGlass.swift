@@ -28,7 +28,10 @@ extension View {
     @ViewBuilder
     func gameGlass<S: Shape>(_ shape: S, tint: Color? = nil, interactive: Bool = false) -> some View {
         #if compiler(>=6.2)
-        if #available(iOS 26.0, *) {
+        if GlassBudget.drawn {
+            // 1.20.1：省电档画出来的玻璃——深色半透明底、带颜色、顶部一道高光、一圈亮边，不做实时模糊
+            self.background(DrawnGlass(shape: shape, tint: tint))
+        } else if #available(iOS 26.0, *) {
             self.glassEffect(Self.makeGlass(tint: tint, interactive: interactive), in: shape)
         } else {
             self.background(.ultraThinMaterial, in: shape)
@@ -71,6 +74,20 @@ extension View {
         return g
     }
     #endif
+}
+
+/// 1.20.1：画出来的玻璃（省电档用）。不采样背后的画面，地图动的时候它不用重画
+struct DrawnGlass<S: Shape>: View {
+    let shape: S
+    let tint: Color?
+    var body: some View {
+        shape.fill(Color(red: 0.06, green: 0.08, blue: 0.13).opacity(0.78))
+            .overlay(shape.fill((tint ?? .white).opacity(tint == nil ? 0.06 : 0.20)))
+            .overlay(shape.fill(LinearGradient(colors: [.white.opacity(0.20), .white.opacity(0.02), .clear],
+                                               startPoint: .top, endPoint: .center)))
+            .overlay(shape.stroke(LinearGradient(colors: [.white.opacity(0.45), .white.opacity(0.10), (tint ?? .white).opacity(0.30)],
+                                                 startPoint: .topLeading, endPoint: .bottomTrailing), lineWidth: 0.9))
+    }
 }
 
 /// 圆形玻璃图标按钮

@@ -166,7 +166,7 @@ struct GamePlayView: View {
         switch m {
         case .smooth: return LS("动画最顺，手机会热一些")
         case .balanced: return LS("顺滑和发热之间折中")
-        case .saver: return LS("最凉最省电，地图平面、标记少一些")
+        case .saver: return LS("最凉最省电：船停着不动、玻璃是画出来的、地图平面、标记少一些")
         }
     }
 
