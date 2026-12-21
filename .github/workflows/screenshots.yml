@@ -114,11 +114,13 @@ jobs:
             EXTRA=""
             [ "$s" = "gamechaseoffline" ] && EXTRA="-offline"
             case "$s" in *_zh) EXTRA="$EXTRA -AppleLanguages (zh-Hans) -AppleLocale zh_CN" ;; esac
+            # 1.20.1：名字后面加 _saver 就用省电档拍
+            case "$s" in *_saver) EXTRA="$EXTRA -darkcurrent.energy saver"; s="${s%_saver}"; f_suffix="-saver" ;; *) f_suffix="" ;; esac
             case "$s" in
               real*|gamespacesim) xcrun simctl launch --console-pty "$UDID" $BID -shot "$s" $EXTRA > "console-$s.log" 2>&1 & ;;
               *) xcrun simctl launch "$UDID" $BID -shot "$s" $EXTRA ;;
             esac
-            f="shots/$(printf %02d $i)-$s.png"
+            f="shots/$(printf %02d $i)-$s$f_suffix.png"
             TRIES=8
             case "$s" in gamespectate*|gamemeddle|gameaistrength|gameautomanage) TRIES=16 ;; esac
             case "$s" in gamestress*|gameload*|real*|gamespacesim) for m in 1 2 3 4 5 6 7 8; do sleep 30; echo "$s minute check $m: running=$(xcrun simctl spawn "$UDID" launchctl list | grep -c -i darkcurrent || true)"; done ;; esac
