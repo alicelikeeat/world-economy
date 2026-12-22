@@ -199,7 +199,7 @@ struct CountryLens: View {
             let wide = geo.size.width > geo.size.height
             ZStack {
                 // 点透镜外面就收起
-                Color.black.opacity(0.38).ignoresSafeArea()
+                Color.black.opacity(0.66).ignoresSafeArea()
                     .contentShape(Rectangle())
                     .onTapGesture { game.selectedCountry = nil }
                 if full {

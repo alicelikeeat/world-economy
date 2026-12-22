@@ -190,7 +190,8 @@ struct MapFirstHUD: View {
                     .transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
             }
             HStack(alignment: .bottom) {
-                AnyView(leftCluster)
+                // 留出地图左下角的 Apple 标志和“法律”链接
+                AnyView(leftCluster).padding(.bottom, 30)
                 Spacer(minLength: 0)
                 AnyView(OrbMenu(game: game, engine: engine, open: open, petals: $petals))
             }
